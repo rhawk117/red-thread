@@ -8,7 +8,7 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
-    "cyclopts==5.5.3",
+    "cyclopts==5.7.3",
     "msgspec>=0.22.0",
     "pyyaml>=6.0.2",
     "red-thread-casefile",
