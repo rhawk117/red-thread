@@ -20,6 +20,7 @@ TEXT_ENCODING = 'utf-8'
 UNREADABLE = (msgspec.DecodeError, ValueError, LookupError, AttributeError)
 LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
 COMMENT = re.compile(r'[ \t]+#(?P<word>\S)?')
+WRAPPED_COMMENT = re.compile(r'\s*\n[ \t]+#\w')
 CUT_VALUE = 'line {line}: " #" starts a comment in YAML and would cut this value short: quote it'
 REPEATED_KEY = (
     'line {line}: the key {key!r} is there already, and only one of the two would be read'
@@ -45,10 +46,14 @@ class PlainValue(DTO, frozen=True, kw_only=True, gc=False):
     line: int
 
     def is_cut_in(self, document: str) -> bool:
+        has_words = ' ' in self.text
+        if has_words and WRAPPED_COMMENT.match(document, self.end):
+            return True
+
         comment = COMMENT.match(document, self.end)
         if comment is None:
             return False
-        return ' ' in self.text or comment['word'] is not None
+        return has_words or comment['word'] is not None
 
 
 def list_plain_values(document: str) -> Iterator[PlainValue]:

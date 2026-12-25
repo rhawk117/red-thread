@@ -9,7 +9,9 @@ from red_thread_core.dto import DTO
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-CODE_FENCE = re.compile(r'\s*(?P<mark>`{3,}|~{3,})(?P<info>.*)')
+FENCE = r'(?P<mark>`{3,}|~{3,})(?P<info>.*)'
+CODE_FENCE = re.compile(rf'\s*{FENCE}')
+OPENING_FENCE = re.compile(rf'\s*(?:(?:[-*+]|\d+[.)])\s+)*{FENCE}')
 
 
 class Line(DTO, frozen=True, kw_only=True, gc=False):
@@ -45,7 +47,8 @@ def number_lines(lines: Sequence[str], start: int) -> tuple[Line, ...]:
 
 
 def follow_fence(opened: str, text: str) -> str:
-    fence = CODE_FENCE.fullmatch(text)
+    line = CODE_FENCE if opened else OPENING_FENCE
+    fence = line.fullmatch(text)
     if fence is None:
         return opened
 

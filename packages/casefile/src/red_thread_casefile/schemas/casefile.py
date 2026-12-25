@@ -170,10 +170,9 @@ class LedgerReader:
             return (MissingBlockError(location=location),)
 
         stray = filter(None, map(self.judge_loose, lines[closing + 1 :]))
-        record = decode_record(
-            self.codec, '\n'.join(line.text for line in lines[1:closing]), location
-        )
-        return (record, *stray)
+        above = '\n' * lines[0].number
+        block = '\n'.join(line.text for line in lines[1:closing])
+        return (decode_record(self.codec, f'{above}{block}', location), *stray)
 
     def read_finding(self, cut: Cut, stamp: RoundStamp) -> tuple[Reading, ...]:
         matched = FINDING_HEADING.fullmatch(cut.head.mark)
@@ -285,7 +284,7 @@ class CaseFileSchema:
             kept = () if split == 'no_closing' else every
             return Front(body=kept, problems=(problem,))
 
-        decoded = self.decode_case('\n'.join(split.front))
+        decoded = self.decode_case('\n'.join(('', *split.front)))
         body = every[split.closing + 1 :]
         if isinstance(decoded, MalformedFrontmatterError):
             return Front(body=body, problems=(decoded,))

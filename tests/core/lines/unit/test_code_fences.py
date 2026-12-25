@@ -31,7 +31,11 @@ def fence_opening_cases() -> pytest.MarkDecorator:
             FenceStep(name='with-a-language', text=f'{BACKTICKS}sh', after=BACKTICKS),
             FenceStep(name='indented', text=f'  {BACKTICKS}', after=BACKTICKS),
             FenceStep(name='tildes-then-code', text=f'{TILDES} `a`', after=TILDES),
+            FenceStep(name='item-of-a-list', text=f'- {BACKTICKS}sh', after=BACKTICKS),
+            FenceStep(name='item-of-a-numbered-list', text=f'  1. {TILDES}', after=TILDES),
+            FenceStep(name='item-of-an-inner-list', text=f'- 2) {BACKTICKS}', after=BACKTICKS),
             FenceStep(name='two-backticks', text='``'),
+            FenceStep(name='code-span-in-an-item', text=f'- {BACKTICKS}sh{BACKTICKS} runs it'),
             FenceStep(name='code-span', text=f'{BACKTICKS}sh{BACKTICKS} runs it'),
             FenceStep(name='below-text', text=f'run {BACKTICKS}'),
         )),
@@ -46,6 +50,9 @@ def fence_closing_cases() -> pytest.MarkDecorator:
             FenceStep(name='indented', opened=TILDES, text=f'  {TILDES}'),
             FenceStep(
                 name='with-a-language', opened=BACKTICKS, text=f'{BACKTICKS}sh', after=BACKTICKS
+            ),
+            FenceStep(
+                name='item-of-a-list', opened=BACKTICKS, text=f'- {BACKTICKS}', after=BACKTICKS
             ),
             FenceStep(name='tildes', opened=BACKTICKS, text=TILDES, after=BACKTICKS),
             FenceStep(name='backticks', opened=TILDES, text=BACKTICKS, after=TILDES),
@@ -95,6 +102,12 @@ class TestFencedLines:
         opening = len(above) + 1
 
         assert find_fenced(lines) == frozenset(range(opening, opening + len(held) + 2))
+        assert find_open_fence(lines) is None
+
+    def test_a_block_in_a_list_item_ends_at_its_closing_fence(self) -> None:
+        lines = number_lines(('- ```sh', '  make test', '  ```', '- run it'), 1)
+
+        assert find_fenced(lines) == frozenset({1, 2, 3})
         assert find_open_fence(lines) is None
 
     @given(fence=fences, above=texts, held=texts)

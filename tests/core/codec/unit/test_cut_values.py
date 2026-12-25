@@ -38,6 +38,10 @@ def cut_value_cases() -> pytest.MarkDecorator:
         'second-line-of-a-value': ('delivers: keeps its count\n  as asked in #12', 2),
         'item-of-a-list': ('delivers:\n  - see #12', 2),
         'windows-line-ends': ('slug: cap\r\ndelivers: see #12\r\n', 2),
+        'wrapped-line': ('delivers: as asked in the one\n  #12', 1),
+        'wrapped-item-of-a-list': ('delivers:\n  - as asked in\n    #12 and kept', 2),
+        'wrapped-below-a-blank-line': ('delivers: as asked in\n\n  #12', 1),
+        'wrapped-with-windows-line-ends': ('delivers: as asked in\r\n  #12\r\n', 1),
     }
     cut = (CutValue(name=name, text=text, line=line) for name, (text, line) in cases.items())
     return pytest.mark.parametrize('cut', as_params(cut))
@@ -47,6 +51,8 @@ def whole_value_cases() -> pytest.MarkDecorator:
     cases = {
         'remark-after-one-word': ('value: draft  # or accepted', 'draft'),
         'line-of-its-own': ('# what it brings\nvalue: keeps its count', 'keeps its count'),
+        'remark-below': ('value: keeps its count\n  # the owner said so', 'keeps its count'),
+        'key-commented-out-below': ('value: keeps its count\n#other: 12', 'keeps its count'),
         'hash-inside-a-word': ('value: a repo#12 reference', 'a repo#12 reference'),
         'quoted': ('value: "see #12"  # the owner', 'see #12'),
         'block': ('value: |-\n  see #12', 'see #12'),
