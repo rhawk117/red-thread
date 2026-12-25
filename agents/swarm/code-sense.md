@@ -100,7 +100,7 @@ RateLimiter is defined in src/api/limits.py and uses a Redis backend.
 Frontmatter keys (all four are required):
 
 - `verdict`: one of
-  - VERIFIED: you opened the line and it answers the question.
+  - VERIFIED: you opened the line, or read it in the output of `git`, `gh` or the command the briefing names, and it answers the question.
   - INFERRED: the evidence is strong but indirect (a search hit you did not open, a possible alias, a value set at runtime).
   - NEEDS-ANALYSIS: the question needs judgment, not lookup.
   - BLOCKED: the briefing is missing something, a needed command is not allowed, or the answer is outside the repository.
