@@ -109,7 +109,7 @@ EOF
 
 - The round heading carries ROUND, TODAY as YYYY-MM-DD, and HEAD from the first command.
 - Number your findings on from your last finding heading, with no gap and no repeat. Their finding ids are THREAD and the number, such as `T1.e1` and `T1.e2`. Your report points at those finding ids.
-- Write a value as a `|-` block whenever it quotes code or a command, or holds a colon, a `#`, a quote mark or a bracket, or starts with a sign. A block is the key, then `|-`, then the value indented two spaces on the next line, as `quote` in e1 above. A `path:line`, a URL and the list in `supersedes` need no block.
+- Write a value as a `|-` block whenever it quotes code or a command, or holds a colon, a `#`, a quote mark or a bracket, or starts with a sign. A block is the key, then `|-`, then the value indented two spaces on the next line, as `quote` in e1 above. Three values need no block: a URL, the list in `supersedes`, and a `path:line` that starts with a letter, a digit, a dot or an underscore.
 
 Third, check:
 
