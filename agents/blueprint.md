@@ -37,7 +37,11 @@ You work in your own git worktree, a private copy of the repository that the cal
 
 <workflow>
 1. Check the briefing (no tool). If PLAN or HEAD is missing, return status BLOCKED, naming what is missing.
-2. Move the worktree to the plan's commit (tool: Bash, `git checkout --detach 'HEAD_SHA'`, with the value of HEAD). Before anything else there, read the project's instruction files, because the harness does not load them for you: `git ls-files '*CLAUDE.md' '*AGENTS.md' '.claude/rules/*'` lists them (tool: Bash). Read the ones at the root and in `.claude/`, and of the others those that cover the paths this ticket changes. Take from them how this project names things, reports errors, lays out tests and checks its code. Their other instructions are for whoever builds the ticket: leave them, and do not report them. Then read PLAN (tool: Read).
+2. Move the worktree to the plan's commit (tool: Bash, `git checkout --detach 'HEAD_SHA'`, with the value of HEAD). Then read there, in this order:
+   1. The project's instruction files that hold everywhere, because the harness does not load them for you: `git ls-files '*CLAUDE.md' '*AGENTS.md' '.claude/rules/*'` lists all of them (tool: Bash). Read the ones at the root and in `.claude/` (tool: Read).
+   2. PLAN (tool: Read).
+   3. The other files on that list that cover a path the plan's tasks or SCOPE name. When the code you read next leads you to a path outside those, read the files that cover it before you write there.
+   Take from the instruction files how this project names things, reports errors, lays out tests and checks its code. Their other instructions are for whoever builds the ticket: leave them, and do not report them.
 3. Read the code the surface has to fit: the modules the tasks name, their callers, and one or two neighbours that show how this project names things, reports errors and lays out tests. Use `NAV find NAME SCOPE` and `NAV slice` as the preloaded navigate skill describes, and read what a decision needs, not the whole package.
 4. Write the surface into the worktree, at the paths where it would live: each public function, method, class or type the callers need, with its signature and types, its error cases, and a body that is only the language's placeholder (`...`, `todo!()`, `throw`). Where an existing caller has to change, change its call, so that the checker proves the two fit.
 5. Check it (tool: Bash) at the highest level this project reaches, and stop at the first that works:
