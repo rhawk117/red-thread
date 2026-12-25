@@ -122,6 +122,28 @@ class TestExclusion:
 
         assert read_exclusions(git_repository) == ['build/', EXCLUDED]
 
+    def test_a_linked_directory_is_hidden_from_git_status(
+        self, git_repository: GitRepository
+    ) -> None:
+        elsewhere = git_repository.root.parent.joinpath('elsewhere')
+        elsewhere.mkdir()
+        link = git_repository.root.joinpath('.red-thread')
+        link.symlink_to(elsewhere, target_is_directory=True)
+
+        git_repository.tree.exclude(EXCLUDED)
+
+        assert git_repository.run('status', '--porcelain') == ''
+
+    def test_an_exclude_file_that_is_not_utf_8_is_extended(
+        self, git_repository: GitRepository
+    ) -> None:
+        exclude = git_repository.root.joinpath('.git', 'info', 'exclude')
+        exclude.write_bytes(b'# caf\xe9\n')
+
+        git_repository.tree.exclude(EXCLUDED)
+
+        assert exclude.read_bytes() == b'# caf\xe9\n.red-thread/\n'
+
     def test_directory_outside_any_repository_is_left_alone(self, tmp_path: Path) -> None:
         plain = tmp_path.joinpath('plain')
         plain.mkdir()

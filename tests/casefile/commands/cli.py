@@ -72,7 +72,7 @@ class CliHarness:
         )
         assert result.code == 0, result.err
         created = result.out.splitlines()[0].removeprefix('created ')
-        return self.git.root.joinpath(created).resolve()
+        return self.git.root.joinpath(created)
 
     def write(self, case: Path, *records: Mapping[str, object], thread: str | None = None) -> None:
         lines = read_file_lines(case, thread)

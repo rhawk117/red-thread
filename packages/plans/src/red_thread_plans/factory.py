@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from red_thread_core.codec import create_yaml_codec
 from red_thread_core.dto import DTO
+from red_thread_core.places import make_absolute
 from red_thread_core.redaction import create_secret_patterns
 from red_thread_core.store import DirectoryPageStore, GitSourceTree
 from red_thread_core.timekeeping import SystemClock
@@ -35,10 +36,9 @@ class Placement(DTO, frozen=True, kw_only=True, gc=False):
 
 
 def locate(path: Path) -> Placement:
-    resolved = path.resolve()
-    file = next(filter(is_placed, (resolved, path.absolute())), None)
-    if file is None:
-        raise MisplacedFileError(path=resolved)
+    file = make_absolute(path)
+    if not is_placed(file):
+        raise MisplacedFileError(path=file)
 
     return Placement(file=file, state=file.parents[STATE_DEPTH], root=file.parents[ROOT_DEPTH])
 
@@ -65,7 +65,7 @@ class Plans:
         placement = locate(path)
         return IssueDesk(
             tracker=GhIssueTracker(root=placement.root, program=self.gh),
-            bodies=DirectoryPageStore(directory=placement.file.parent.joinpath(BODY_HOME)),
+            bodies=DirectoryPageStore(directory=placement.file.parent, home=BODY_HOME),
             patterns=create_secret_patterns(),
             wording=load_issue_wording(),
             codec=self.codec,

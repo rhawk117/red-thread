@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from red_thread_core.store import create_exclusive
+from red_thread_core.store import create_exclusive, guard_access, read_document
 
 from red_thread_casefile.domain import (
     CASE_FILE,
@@ -52,7 +52,8 @@ class DirectoryCaseRepository:
         return self.case_file.is_file()
 
     def create(self, text: str) -> None:
-        self.thread_home.mkdir(parents=True, exist_ok=True)
+        with guard_access(self.case_file, 'written'):
+            self.thread_home.mkdir(parents=True, exist_ok=True)
         if (error := create_exclusive(self.case_file, text)) is not None:
             raise CaseExistsError(case_id=self.directory.name) from error
 
@@ -60,7 +61,7 @@ class DirectoryCaseRepository:
         name = path.relative_to(self.directory).as_posix()
         thread = None if path == self.case_file else path.stem
         try:
-            text = path.read_text(encoding='utf-8')
+            text = read_document(path)
         except UnicodeDecodeError as error:
             raise UndecodableFileError(path=path) from error
         return LedgerSource(name=name, thread=thread, text=text)

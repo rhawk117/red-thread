@@ -35,7 +35,9 @@ A case lives in the repository under investigation:
   out/               brief.md, issue.md, handoff.md, report.md and their HTML
 ```
 
-A case id is the UTC date and a slug of the target, such as `20261121-retry-queue-slowdown`. The slug holds up to five words in the letters a to z and digits, with accents dropped. When the target has no such word, pass `--slug`. `init` adds `.red-thread/` to the repository's local git exclude file, so a case is never committed.
+A case id is the UTC date and a slug of the target, such as `20261121-retry-queue-slowdown`. The slug holds up to five words in the letters a to z and digits, with accents dropped. When the target has no such word, pass `--slug`. `init` adds `.red-thread/` to the repository's local git exclude file, so a case is never committed. When it cannot write that file it still creates the case, and a line on standard error says to keep `.red-thread` out of commits.
+
+`.red-thread` may be a symlink to a directory elsewhere. The case still belongs to the repository that holds the link: `init` prints a path under it, and the commit and the citations are read from it.
 
 ## Commands
 
@@ -46,7 +48,7 @@ A case id is the UTC date and a slug of the target, such as `20261121-retry-queu
 | `check --case DIR` | reads every file of the case and reports each fault as `file:line finding id: problem` with its fix, then resolves every live citation against the current tree; it changes no file and exits 1 on a fault |
 | `export --case DIR --lens L [--selection F] [--html]` | writes one output to `out/` from the findings, with every secret pattern it knows replaced; `--lens` is `brief`, `issue`, `handoff` or `report` |
 
-`--case` takes the directory `init` printed. `init` writes the frontmatter, the `# target` title and the `## Round 0` heading. Round 0 is framing, and the rounds count up from there. `render` and `export` refuse a case whose files cannot be read and point at `check`.
+`--case` takes the directory `init` printed. `init` writes the frontmatter, the `# target` title and the `## Round 0` heading. Round 0 is framing, and the rounds count up from there. `render` and `export` refuse a case whose files cannot be read and point at `check`. A file the system refuses to read or write ends the command with exit code 1 and one line that names the path.
 
 Each output has a line budget, and `export` fails when the output runs over it: 60 lines for a brief, 80 for an issue, 40 for a handoff and 200 for a report. The selection it reads is a JSON object with an optional `title`, `goal`, `include` and `blocking`, the last two as lists of finding ids such as `["e3", "T1.e2"]`.
 
@@ -59,13 +61,13 @@ A finding is a `### e<n>` heading over one fenced `yaml` block, under a `## Roun
 1. A `known` needs a citation. A claim with no citation is `open`.
 2. A `decision` comes only from the owner.
 3. A finding is corrected where it stands until a gate or a report has shown it. After that, a later finding retires it by naming it, and it is never edited.
-4. Every file is read whole, and each fault is named with its `file:line`, its finding id and its fix, not just the first one.
+4. Every file is read whole, and each fault is named with its `file:line`, its finding id and its fix, not just the first one. A value that a ` #` would cut short is named by its own line in the file.
 5. Text matching a secret pattern is a fault, in a finding, the target or the bar, and `check` prints the text with the secret replaced, to put in its place. The secret stays in the file until somebody does that.
 6. A finding whose round commit differs from the current HEAD is a lead to re-verify, not evidence.
 7. A `hypothesis` needs a `refute` line.
 8. A `ruled_out` finding needs a citation or the owner as its source.
 
-It also opens every `path:line` and compares `quote` with the cited line; a `path:line` cite without `quote` is a fault, and `check` prints the line to paste. An absolute path or one containing `..` is never read and stays unchecked. Text outside a round heading, a finding heading or a block is a fault, and so is a field that is present but blank. Round headings in one file go up, one heading for each round. A thread can retire only its own findings, a finding from `user` or a `decision` belongs in `case.md`, an `INFERRED` finding needs `rests_on`, a `known` can't carry a verdict weaker than `VERIFIED`, and `page_url`, when set, must be an https link.
+It also opens every `path:line` and compares `quote` with the cited line; a `path:line` cite without `quote` is a fault, and `check` prints the line to paste. An absolute path or one containing `..` is never read and stays unchecked. A path that leaves the repository through a symlink is not read either: it is a fault, as if the file were gone. Text outside a round heading, a finding heading or a block is a fault, and so is a field that is present but blank. Round headings in one file go up, one heading for each round. A thread can retire only its own findings, a finding from `user` or a `decision` belongs in `case.md`, an `INFERRED` finding needs `rests_on`, a `known` can't carry a verdict weaker than `VERIFIED`, and `page_url`, when set, must be an https link.
 
 ## The citation check
 
@@ -84,7 +86,9 @@ This answers the question a later session has to ask first: which of these claim
 
 `render --html` and `export --html` write HTML pages from the case file. The board page opens with the case facts (bar, kind, round, commit, languages, finding counts, threads and the totals of the citation check), then one panel per section, then a mermaid map of the case: each thread is a line of its findings, and a retired finding has a dashed outline with an edge from the finding that retired it. A folded list of retired findings closes the page. Lens pages share the panels and finding details but leave out the facts and the retired list.
 
-A page loads two scripts from cdnjs, each pinned to an exact version with an integrity hash: the Tailwind browser build for styling and mermaid for diagrams. Offline, a page still reads top to bottom with every finding in the HTML. The page's own script, `page.js` in `red-thread-core`, uses no library. It filters findings by kind and thread, folds sections, copies a finding id or a citation, and redraws diagrams when the theme changes. Finding text reaches the page only as escaped text.
+A page loads two scripts from cdnjs, each pinned to an exact version with an integrity hash: the Tailwind browser build for styling and mermaid for diagrams. Offline, a page still reads top to bottom with every finding in the HTML. The page's own script, `page.js` in `red-thread-core`, uses no library. It filters findings by kind and thread, folds sections, copies a finding id or a citation, and redraws diagrams when the theme changes. Finding text reaches the page only as escaped text. A Content-Security-Policy in the page keeps a diagram from loading a picture, a font or a style from an address. A diagram that shows a picture from the web is not drawn.
+
+A page or an output is never written through a symlink inside the case directory. The command stops, names the link and leaves the file behind it as it was.
 
 The skeleton, styles and script are in `red-thread-core` under `src/red_thread_core/assets/`. This package keeps its own files under `src/red_thread_casefile/assets/`: the map header, `wording.yaml` and `lenses.yaml`. `wording.yaml` holds the words the board and the lens outputs use: the section headings with their notes, the prefixes of a finding's notes, the notes of the map and retired sections, and the glossary. `lenses.yaml` holds each lens's parts in order, its line budget and the lines of How to read. Edit either file to change the wording; a key the code does not know is refused when the file loads. Colors are tokens in `page.css` in core, one set per theme, and `tailwind.css` maps them to Tailwind utilities, so a palette change touches one file.
 

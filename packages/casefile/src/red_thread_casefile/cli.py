@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Annotated
 from cyclopts import Parameter
 from red_thread_core.cli import EXIT_OK, run_app
 from red_thread_core.cli import create_app as create_shared_app
+from red_thread_core.places import make_absolute
 
 from red_thread_casefile.domain import (
     CASE_FILE,
@@ -98,7 +99,7 @@ class InitCommand:
 
     def run(self, arguments: InitArguments) -> int:
         case_id = build_case_id(self.cases.clock.now(), arguments.slug or arguments.target)
-        directory = Path(arguments.root).joinpath(STATE_DIRECTORY, case_id)
+        directory = make_absolute(Path(arguments.root).joinpath(STATE_DIRECTORY, case_id))
         framing = Framing(
             id=case_id,
             target=arguments.target,
@@ -108,9 +109,9 @@ class InitCommand:
         )
         case = self.cases.bind(directory).frame(framing)
         languages = ', '.join(case.capabilities.languages) or 'none detected'
-        print(f'created {directory.resolve()}')
+        print(f'created {directory}')
         print(f'languages: {languages}')
-        print(f'write findings in {directory.resolve().joinpath(CASE_FILE)}, then run check')
+        print(f'write findings in {directory.joinpath(CASE_FILE)}, then run check')
         return EXIT_OK
 
 

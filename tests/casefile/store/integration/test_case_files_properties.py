@@ -29,6 +29,7 @@ type Threads = dict[str, list[CaseFinding]]
 SEPARATED = create_finding(
     finding_number=1, text='a\x85b\N{LINE SEPARATOR}c\N{PARAGRAPH SEPARATOR}d'
 )
+BYTE_ORDER_MARK = '\N{ZERO WIDTH NO-BREAK SPACE}'
 NO_CARRIAGE_RETURN = st.characters(blacklist_categories=('Cs',), blacklist_characters='\r')
 
 
@@ -89,8 +90,10 @@ class TestCaseFilesProperties:
         numbered = [name_file(f'T{number}') for number in sorted(numbers)]
         assert names == ['case.md', *numbered, *sorted(map(name_file, strays))]
 
+    @pytest.mark.regression
     @given(text=texts)
-    def test_a_file_reads_back_as_the_text_written_to_it(
+    @example(text=f'{BYTE_ORDER_MARK}---')
+    def test_a_file_reads_back_as_the_text_written_to_it_without_a_byte_order_mark(
         self, tmp_path_factory: pytest.TempPathFactory, text: str
     ) -> None:
         repository = self.create_repository(tmp_path_factory)
@@ -98,7 +101,8 @@ class TestCaseFilesProperties:
 
         [source] = repository.read()
 
-        assert (source.name, source.thread, source.text) == ('case.md', None, text)
+        expected = text.removeprefix(BYTE_ORDER_MARK)
+        assert (source.name, source.thread, source.text) == ('case.md', None, expected)
 
     @given(text=texts)
     def test_any_case_md_reads_to_a_case_or_to_the_problems_that_stop_it(

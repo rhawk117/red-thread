@@ -5,6 +5,7 @@ from itertools import islice
 from typing import TYPE_CHECKING
 
 from red_thread_core.codec import create_json_codec, create_yaml_codec
+from red_thread_core.places import make_absolute
 from red_thread_core.store import DirectoryPageStore, GitSourceTree
 from red_thread_core.timekeeping import SystemClock
 
@@ -33,10 +34,10 @@ class CaseFiles:
     json: Codec = field(default_factory=create_json_codec)
 
     def bind(self, directory: Path) -> CaseFile:
-        resolved = directory.resolve()
-        root = next(islice(resolved.parents, ROOT_DEPTH, None), resolved)
+        case = make_absolute(directory)
+        root = next(islice(case.parents, ROOT_DEPTH, None), case)
         return CaseFile(
-            repository=DirectoryCaseRepository(directory=resolved),
+            repository=DirectoryCaseRepository(directory=case),
             tree=GitSourceTree(root=root),
             clock=self.clock,
             wording=self.wording,
@@ -44,9 +45,9 @@ class CaseFiles:
         )
 
     def open_press(self, directory: Path) -> Press:
-        resolved = directory.resolve()
+        case = make_absolute(directory)
         return Press(
-            record=self.bind(resolved),
-            pages=DirectoryPageStore(directory=resolved),
+            record=self.bind(case),
+            pages=DirectoryPageStore(directory=case),
             book=self.book,
         )

@@ -8,7 +8,7 @@ from red_thread_casefile.domain import STATE_DIRECTORY
 from red_thread_casefile.errors import MalformedCaseError
 from red_thread_casefile.schemas import CaseFileSchema, load_record
 from red_thread_casefile.store import DirectoryCaseRepository
-from red_thread_core.store import create_exclusive
+from red_thread_core.store import create_exclusive, read_document
 
 from red_thread_plans.domain import EPIC_HOME, TICKET_HOME
 from red_thread_plans.errors import (
@@ -61,7 +61,7 @@ class FilePlanRepository:
             raise MissingPlanError(path=self.path)
 
         try:
-            return self.path.read_text(encoding='utf-8')
+            return read_document(self.path)
         except UnicodeDecodeError as error:
             raise UnreadableTextError(path=self.path) from error
 

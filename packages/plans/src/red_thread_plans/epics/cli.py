@@ -84,7 +84,7 @@ class CheckCommand:
 
     def run(self, arguments: EpicArguments) -> int:
         epic = self.epics.open_publisher(arguments.path).check()
-        print(f'checked {arguments.path.resolve()}: {write_soundness(epic)}')
+        print(f'checked {locate(arguments.path).file}: {write_soundness(epic)}')
         return EXIT_OK
 
 

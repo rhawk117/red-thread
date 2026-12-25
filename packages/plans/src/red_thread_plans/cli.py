@@ -97,7 +97,7 @@ class CheckCommand:
         path = locate_plan(arguments.plan)
         checked = self.plans.open_publisher(path).check()
         counts = f'{checked.criteria} criteria rest on {checked.findings} findings'
-        print(f'checked {path.resolve()}: {counts}')
+        print(f'checked {locate(path).file}: {counts}')
         return EXIT_OK
 
 

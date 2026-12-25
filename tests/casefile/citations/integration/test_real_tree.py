@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from red_thread_casefile.errors import UnresolvedCitationError
+from red_thread_core.store import GitSourceTree
 
 from tests.casefile.citations.cases import SLEEP_CITE, SLEEP_LINE
 from tests.casefile.ledger.builders import QUEUE_LINES, QUEUE_PATH, create_valid_finding
@@ -36,6 +37,36 @@ class TestGitSourceTreeReads:
 
         assert lines is not None
         assert (lines[0], lines[2]) == ('ok', 'end')
+
+
+class TestLinkedFiles:
+    @pytest.fixture
+    def linked(self, git_repository: GitRepository) -> GitRepository:
+        outside = git_repository.root.parent.joinpath('outside')
+        outside.mkdir()
+        outside.joinpath('notes.md').write_text(f'{OUTSIDE_TEXT}\n', encoding='utf-8')
+        root = git_repository.root
+        root.joinpath('notes.md').symlink_to(outside.joinpath('notes.md'))
+        root.joinpath('docs').symlink_to(outside, target_is_directory=True)
+        root.joinpath('queue.py').symlink_to(root.joinpath(QUEUE_PATH))
+        return git_repository
+
+    @pytest.mark.parametrize('path', ['notes.md', 'docs/notes.md'])
+    def test_a_link_that_leaves_the_repository_has_no_lines(
+        self, linked: GitRepository, path: str
+    ) -> None:
+        assert linked.tree.read_lines(path) is None
+
+    def test_a_link_inside_the_repository_is_followed(self, linked: GitRepository) -> None:
+        assert linked.tree.read_lines('queue.py') == QUEUE_LINES
+
+    def test_a_repository_reached_through_a_link_is_read(
+        self, git_repository: GitRepository
+    ) -> None:
+        link = git_repository.root.parent.joinpath('link')
+        link.symlink_to(git_repository.root, target_is_directory=True)
+
+        assert GitSourceTree(root=link).read_lines(QUEUE_PATH) == QUEUE_LINES
 
 
 class TestLineNumbering:
@@ -96,6 +127,19 @@ class TestCitationsAgainstRealFiles:
         [problem] = harness.check().problems
 
         assert isinstance(problem, UnresolvedCitationError)
+
+    def test_a_citation_that_leaves_through_a_link_is_unresolved_and_its_text_is_not_shown(
+        self, harness: DirectoryHarness
+    ) -> None:
+        outside = harness.git.root.parent.joinpath('outside.txt')
+        outside.write_text(f'{OUTSIDE_TEXT}\n', encoding='utf-8')
+        harness.git.root.joinpath('notes.txt').symlink_to(outside)
+        harness.seed(None, self.create_cited(harness, 'notes.txt:1', None))
+
+        [problem] = harness.check().problems
+
+        assert isinstance(problem, UnresolvedCitationError)
+        assert OUTSIDE_TEXT not in str(problem)
 
     @pytest.mark.parametrize('style', ['parent', 'absolute'])
     def test_a_file_outside_the_repository_is_never_read(
