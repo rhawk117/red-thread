@@ -3,7 +3,7 @@
 from collections import Counter
 from dataclasses import dataclass
 from operator import attrgetter
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 from red_thread_core.dto import DTO
 from red_thread_core.util import squeeze
@@ -28,7 +28,7 @@ from red_thread_casefile.errors import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Iterator
 
     from red_thread_casefile.domain import CaseFinding, FindingLocation
     from red_thread_casefile.errors import CaseFileError
@@ -174,11 +174,20 @@ def tally_states(citation_checks: Iterable[CitationCheck]) -> Counter[CitationSt
     return Counter(map(attrgetter('state'), citation_checks))
 
 
+@runtime_checkable
+class SourceLines(Protocol):
+    def __len__(self) -> int: ...
+
+    def __getitem__(self, index: int, /) -> str: ...
+
+    def __iter__(self) -> Iterator[str]: ...
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class CitationReader:
     quote: str
     line: int
-    lines: tuple[str, ...] | None
+    lines: SourceLines | None
     is_outside: bool = False
 
     @property

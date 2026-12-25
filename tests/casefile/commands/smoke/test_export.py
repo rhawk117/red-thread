@@ -109,6 +109,18 @@ class TestExport:
 
         assert list_finding_ids(read_brief(case), 'Open') == ['e1', 'e2', 'e3']
 
+    def test_a_retired_finding_is_not_exported(self, cli: CliHarness, case: Path) -> None:
+        cli.write(case, *create_open_records(1))
+        cli.write(
+            case, {'kind': 'open', 'text': 'replacement', 'source': 'scout', 'supersedes': ['e1']}
+        )
+
+        cli.export(case, 'brief')
+
+        assert list_finding_ids(read_brief(case), 'Open') == ['e2']
+
+
+class TestExportSecrets:
     def test_a_secret_in_the_selection_is_redacted_before_it_is_written(
         self, cli: CliHarness, case: Path
     ) -> None:
@@ -121,15 +133,14 @@ class TestExport:
             assert 'AKIAIOSFODNN7EXAMPLE' not in written
             assert '[REDACTED:aws-access-key]' in written
 
-    def test_a_retired_finding_is_not_exported(self, cli: CliHarness, case: Path) -> None:
-        cli.write(case, *create_open_records(1))
-        cli.write(
-            case, {'kind': 'open', 'text': 'replacement', 'source': 'scout', 'supersedes': ['e1']}
-        )
+    def test_a_secret_in_a_finding_is_redacted_before_it_is_written(
+        self, cli: CliHarness, case: Path
+    ) -> None:
+        cli.write(case, {'kind': 'open', 'text': 'why DB_PASS=hunter2hunter2', 'source': 'scout'})
 
         cli.export(case, 'brief')
 
-        assert list_finding_ids(read_brief(case), 'Open') == ['e2']
+        assert 'why DB_PASS=[REDACTED:secret-keyword]' in read_brief(case)
 
 
 class TestExportRefusals:

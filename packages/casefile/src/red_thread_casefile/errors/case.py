@@ -93,6 +93,16 @@ class InvalidPageUrlError(CaseFileError):
         )
 
 
+class SecretInCaseError(CaseFileError):
+    def __init__(self, *, field: str, scrubbed: str) -> None:
+        self.field = field
+        self.scrubbed = scrubbed
+        places = 'target, and the # title line that repeats it,' if field == 'target' else field
+        super().__init__(
+            f'case.md: {places} holds what looks like a secret. Replace the value with: {scrubbed}'
+        )
+
+
 class UnreadableInputError(CaseFileError):
     def __init__(self, *, path: str, reason: str) -> None:
         self.path = path

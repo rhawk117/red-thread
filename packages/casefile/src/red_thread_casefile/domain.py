@@ -62,7 +62,8 @@ ROUND_HEADING = re.compile(
 )
 FINDING_HEADING = re.compile(r'###\s+e(?P<finding_number>[1-9]\d*)')
 OPTIONAL_TEXT_FIELDS = ('cite', 'quote', 'addr', 'rests_on', 'refute', 'diagram')
-TEXT_FIELDS = ('text', *OPTIONAL_TEXT_FIELDS)
+TEXT_FIELDS = ('text', 'source', *OPTIONAL_TEXT_FIELDS)
+CASE_TEXT_FIELDS = ('target', 'bar')
 
 
 def order_thread(name: str) -> int:

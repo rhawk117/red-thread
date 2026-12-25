@@ -42,9 +42,10 @@ class Press:
 
     def gather(self) -> Edition:
         record = self.record.load()
+        cleaned = self.record.scrubber.clean_record(record)
         return Edition(
-            case=record.case,
-            ledger=record.ledger,
+            case=cleaned.case,
+            ledger=cleaned.ledger,
             head=self.record.tree.get_head(),
             citation_checks=self.record.find_citations(record.ledger),
         )

@@ -9,15 +9,13 @@ from red_thread_core.redaction import create_secret_patterns
 
 from red_thread_casefile.domain import (
     STATE_DIRECTORY,
-    TEXT_FIELDS,
     Capabilities,
     Case,
-    CaseFinding,
     CaseKind,
     Citation,
     is_current,
 )
-from red_thread_casefile.errors import MalformedCaseError, SecretInFindingError
+from red_thread_casefile.errors import MalformedCaseError
 from red_thread_casefile.policy import (
     CitationCheck,
     CitationPolicy,
@@ -27,6 +25,8 @@ from red_thread_casefile.policy import (
     get_page_problem,
 )
 from red_thread_casefile.schemas import CaseFileSchema, load_record
+from red_thread_casefile.services.cited import CitedFiles
+from red_thread_casefile.services.scrubbing import Scrubber
 from red_thread_casefile.util import rank_languages
 from red_thread_casefile.views import Board, BoardOptions
 
@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from red_thread_core.timekeeping import Clock
 
     from red_thread_casefile.documents import Wording
-    from red_thread_casefile.domain import CaseLedger, CaseRecord, LocatedFinding
+    from red_thread_casefile.domain import CaseFinding, CaseLedger, CaseRecord, LocatedFinding
     from red_thread_casefile.errors import CaseFileError
     from red_thread_casefile.schemas import CaseReading
     from red_thread_casefile.store import CaseRepository
@@ -62,16 +62,10 @@ class Checked(DTO, frozen=True, kw_only=True, gc=False):
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class Inspector:
-    tree: SourceTree
-    patterns: SecretPatterns
+    files: CitedFiles
+    scrubber: Scrubber
     ledger: CaseLedger
     head: str | None
-
-    def read_scrubbed(self, path: str) -> tuple[str, ...] | None:
-        lines = self.tree.read_lines(path)
-        if lines is None:
-            return None
-        return tuple(map(self.patterns.scrub_text, lines))
 
     def probe(self, finding: CaseFinding) -> CitationReader | None:
         citation = Citation(raw=finding.citation or '')
@@ -80,8 +74,8 @@ class Inspector:
         return CitationReader(
             quote=finding.quote or '',
             line=citation.line,
-            lines=self.read_scrubbed(citation.path),
-            is_outside=self.tree.is_outside(citation.path),
+            lines=self.files.read(citation.path),
+            is_outside=self.files.is_outside(citation.path),
         )
 
     def inspect(self, finding: CaseFinding) -> CitationCheck:
@@ -113,23 +107,13 @@ class Inspector:
         )
         return policy.get_citation_problem()
 
-    def find_secret_problems(self, located: LocatedFinding) -> tuple[SecretInFindingError, ...]:
-        fields = (field for field in CaseFinding.fields() if field.encode_name in TEXT_FIELDS)
-        present = ((field.encode_name, getattr(located.finding, field.name)) for field in fields)
-        scrubbed = ((name, self.patterns.scrub(value)) for name, value in present if value)
-        return tuple(
-            SecretInFindingError(location=located.location, field=name, scrubbed=found.text)
-            for name, found in scrubbed
-            if found.hits
-        )
-
     def find_problems(self, located: LocatedFinding) -> Problems:
         supersede = SupersedePolicy(
             finding=located.finding,
             location=located.location,
             known_finding_ids=self.ledger.finding_ids,
         ).get_supersede_problem()
-        always = (*filter(None, (supersede,)), *self.find_secret_problems(located))
+        always = (*filter(None, (supersede,)), *self.scrubber.find_finding_problems(located))
         if located.finding.finding_id in self.ledger.retired:
             return always
 
@@ -138,12 +122,6 @@ class Inspector:
         ).get_finding_issues()
         citation = self.get_citation_problem(located)
         return (*rules, *filter(None, (citation,)), *always)
-
-
-def find_case_problems(case: Case | None) -> Problems:
-    if case is None or case.page_url is None:
-        return ()
-    return tuple(filter(None, (get_page_problem(case.page_url),)))
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -184,20 +162,33 @@ class CaseFile:
             raise record
         return record
 
+    @property
+    def scrubber(self) -> Scrubber:
+        return Scrubber(patterns=self.patterns)
+
     def create_inspector(self, ledger: CaseLedger) -> Inspector:
         return Inspector(
-            tree=self.tree, patterns=self.patterns, ledger=ledger, head=self.tree.get_head()
+            files=CitedFiles(tree=self.tree, patterns=self.patterns),
+            scrubber=self.scrubber,
+            ledger=ledger,
+            head=self.tree.get_head(),
         )
 
     def find_citations(self, ledger: CaseLedger) -> tuple[CitationCheck, ...]:
         return self.create_inspector(ledger).find_citations()
+
+    def find_case_problems(self, case: Case | None) -> Problems:
+        if case is None:
+            return ()
+        page = None if case.page_url is None else get_page_problem(case.page_url)
+        return (*filter(None, (page,)), *self.scrubber.find_case_problems(case))
 
     def check(self) -> Checked:
         reading = self.read()
         inspector = self.create_inspector(reading.ledger)
         found = chain.from_iterable(map(inspector.find_problems, reading.located))
         return Checked(
-            problems=(*reading.problems, *find_case_problems(reading.case), *found),
+            problems=(*reading.problems, *self.find_case_problems(reading.case), *found),
             citation_checks=inspector.find_citations(),
         )
 

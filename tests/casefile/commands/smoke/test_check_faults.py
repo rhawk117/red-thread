@@ -123,6 +123,18 @@ class TestCheckFaults:
         assert LEAKED not in result.out
         assert LEAKED in self.read_case_text(case)
 
+    def test_a_secret_in_the_target_is_named_with_the_title_line_that_repeats_it(
+        self, cli: CliHarness
+    ) -> None:
+        case = cli.init(f'why {LEAKED} is in the log')
+
+        result = cli.check(case)
+
+        assert result.code == 1
+        assert 'case.md: target, and the # title line that repeats it,' in result.out
+        assert 'why [REDACTED:aws-access-key] is in the log' in result.out
+        assert LEAKED not in result.out
+
     def test_a_citation_without_a_quote_names_the_line_to_quote(
         self, cli: CliHarness, case: Path
     ) -> None:
