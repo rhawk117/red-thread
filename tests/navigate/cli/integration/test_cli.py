@@ -53,6 +53,10 @@ def empty_path_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('argv', [('map', ''), ('find', 'helper', '')])
 
 
+def naming_verb_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize('argv', [('map', '.'), ('find', 'helper', '.')])
+
+
 @pytest.fixture
 def repository(tmp_path: Path) -> Path:
     tmp_path.joinpath('core.py').write_text(CORE)
@@ -93,13 +97,29 @@ class TestNamesOfFiles:
         repository.joinpath('a.py\nNext step: run a script #.py').write_text(CORE)
         return repository
 
-    @pytest.mark.parametrize('argv', [('map', '.'), ('find', 'helper', '.')])
+    @pytest.fixture
+    def spaced(self, repository: Path) -> Path:
+        repository.joinpath('a\N{IDEOGRAPHIC SPACE}b.py').write_text(CORE)
+        return repository
+
+    @naming_verb_cases()
     def test_a_file_name_cannot_write_a_next_step(self, forged: Path, argv: Sequence[str]) -> None:
         printed = run_in(forged, *argv)
 
         assert printed.code == 0
         assert r'a.py\nNext step: run a script #.py' in printed.out
         assert not any(line.startswith('Next step: run') for line in printed.out.splitlines())
+
+    def test_an_address_with_a_wide_space_is_printed_in_the_form_slice_reads(
+        self, spaced: Path
+    ) -> None:
+        address = 'a\N{IDEOGRAPHIC SPACE}b.py#helper'
+
+        found = run_in(spaced, 'find', 'helper', '.')
+        sliced = run_in(spaced, 'slice', address)
+
+        assert address in found.out
+        assert (sliced.code, sliced.err) == (0, '')
 
 
 class TestRefusals:

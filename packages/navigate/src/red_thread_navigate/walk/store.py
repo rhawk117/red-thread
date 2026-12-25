@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import unicodedata
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
@@ -23,6 +24,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from red_thread_navigate.walk.domain import SkipKind, SkipTally
+
+
+ESCAPED_CATEGORIES = frozenset({'Cc', 'Cf', 'Cs', 'Zl', 'Zp'})
 
 
 def run_git(git: str, root: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
@@ -74,7 +78,7 @@ def read_limited(target: Path) -> bytes | SkipKind:
 
 
 def escape_character(character: str) -> str:
-    if character.isprintable():
+    if unicodedata.category(character) not in ESCAPED_CATEGORIES:
         return character
     return character.encode('unicode_escape').decode('ascii')
 

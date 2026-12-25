@@ -165,17 +165,20 @@ class TestNamesThatDoNotPrint:
         tree.write('c\x1b[2K.py')
         return tree
 
+    @pytest.fixture
+    def tracked(self, named: Tree) -> Tree:
+        named.init_git()
+        named.commit_all()
+        return named
+
     def test_a_directory_walk_escapes_them_and_still_reads_the_files(self, named: Tree) -> None:
         result = walk(named.root)
 
         assert paths_of(result) == [r'a\nb.py', r'c\x1b[2K.py']
         assert [file.text for file in result.files] == ['x = 1\n', 'x = 1\n']
 
-    def test_a_git_walk_escapes_them(self, named: Tree) -> None:
-        named.init_git()
-        named.commit_all()
-
-        assert paths_of(walk(named.root)) == [r'a\nb.py', r'c\x1b[2K.py']
+    def test_a_git_walk_escapes_them(self, tracked: Tree) -> None:
+        assert paths_of(walk(tracked.root)) == [r'a\nb.py', r'c\x1b[2K.py']
 
 
 class TestSymlinksOutsideTheRoot:
