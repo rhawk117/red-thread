@@ -12,6 +12,7 @@ from red_thread_core.documents import Document, Flowchart, Paragraph, Section, p
 from tests.casefile.pages.html_reading import (
     MERMAID_URL,
     TAILWIND_URL,
+    find_tags,
     list_scripts,
     list_styles,
     list_tag_names,
@@ -30,6 +31,21 @@ CDN_SCRIPT = re.compile(
 INTEGRITY = re.compile(r'sha512-[A-Za-z0-9+/]+={0,2}')
 OUTSIDE_URL = re.compile(r'https?://[^\s"\'<>)]+')
 PLACEHOLDER = re.compile(r'\$\w+')
+POLICY = {
+    'img-src': 'data:',
+    'media-src': "'none'",
+    'font-src': "'none'",
+    'style-src': "'unsafe-inline'",
+    'object-src': "'none'",
+    'frame-src': "'none'",
+}
+
+
+def read_policy(page: str) -> dict[str, str]:
+    [meta] = [tag for tag in find_tags(page, 'meta') if 'http-equiv' in tag]
+    assert meta['http-equiv'] == 'Content-Security-Policy'
+    directives = (directive.strip() for directive in meta['content'].split(';'))
+    return {name: allowed for name, _, allowed in (part.partition(' ') for part in directives)}
 
 
 def create_rich_document() -> Document:
@@ -129,6 +145,13 @@ class TestPagePromise:
         assert 'link' not in list_tag_names(page)
         assert 'url(' not in page.lower()
         assert sorted(OUTSIDE_URL.findall(page)) == sorted([TAILWIND_URL, MERMAID_URL])
+
+    @page_cases()
+    def test_the_browser_may_not_fetch_a_picture_a_font_or_a_style_a_diagram_names(
+        self, page: str
+    ) -> None:
+        assert read_policy(page) == POLICY
+        assert page.index('Content-Security-Policy') < page.index('<style')
 
     @page_cases()
     def test_no_placeholder_of_the_skeleton_survives(self, page: str) -> None:
