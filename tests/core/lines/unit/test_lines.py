@@ -48,6 +48,15 @@ class TestCutAt:
     def test_no_mark_leaves_every_line_in_the_preamble(self) -> None:
         assert cut_at(self.lines, '## ') == Cuts(preamble=self.lines, parts=())
 
+    def test_a_passed_line_opens_no_part(self) -> None:
+        second = self.lines[3]
+
+        cuts = cut_at(self.lines, '# ', passed=frozenset({second.number}))
+
+        assert cuts == Cuts(
+            preamble=self.lines[:1], parts=(Cut(head=self.lines[1], body=self.lines[2:]),)
+        )
+
 
 class TestTrim:
     @pytest.mark.parametrize(

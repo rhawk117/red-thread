@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 
 def primary_skill_cases() -> pytest.MarkDecorator:
-    names = ('investigate', 'debug', 'distill', 'game-plan', 'course-correction')
+    names = ('investigate', 'debug', 'distill', 'game-plan', 'epic', 'course-correction')
     return pytest.mark.parametrize('skill', [pytest.param(name, id=name) for name in names])
 
 

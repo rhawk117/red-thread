@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from tests.plugin.frontmatter import read_flow_list, read_frontmatter_lines, read_scalar
-from tests.plugin.roster.cases import LEAD, SCOUTS, SKEPTIC
+from tests.plugin.roster.cases import DRAFTER, LEAD, SCOUTS, SKEPTIC
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -13,12 +13,12 @@ if TYPE_CHECKING:
 
 
 def roster_agent_cases() -> pytest.MarkDecorator:
-    names = (LEAD, SKEPTIC, *SCOUTS)
+    names = (LEAD, SKEPTIC, DRAFTER, *SCOUTS)
     return pytest.mark.parametrize('agent', [pytest.param(name, id=name) for name in names])
 
 
 def primary_skill_cases() -> pytest.MarkDecorator:
-    names = ('investigate', 'debug', 'game-plan', 'course-correction')
+    names = ('investigate', 'debug', 'game-plan', 'epic', 'course-correction')
     return pytest.mark.parametrize('skill', [pytest.param(name, id=name) for name in names])
 
 

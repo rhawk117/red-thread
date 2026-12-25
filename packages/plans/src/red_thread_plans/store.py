@@ -1,4 +1,4 @@
-"""Where a plan lives: one plan.md per ticket, and the cases beside it that it reads."""
+"""Where a plan or an epic lives: one Markdown file each, and the cases beside it."""
 
 from dataclasses import dataclass
 from pathlib import PurePath
@@ -9,8 +9,8 @@ from red_thread_casefile.schemas import CaseFileSchema, load_record
 from red_thread_casefile.store import DirectoryCaseRepository
 from red_thread_core.store import create_exclusive
 
-from red_thread_plans.domain import TICKET_HOME
-from red_thread_plans.errors import MissingPlanError, PlanExistsError
+from red_thread_plans.domain import EPIC_HOME, TICKET_HOME
+from red_thread_plans.errors import MissingPlanError, PlanExistsError, UnreadableTextError
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -18,11 +18,14 @@ if TYPE_CHECKING:
     from red_thread_casefile.domain import CaseRecord
     from red_thread_core.codec import Codec
 
-NOT_CASES = frozenset({'.', '..', TICKET_HOME, 'plans'})
+NOT_CASES = frozenset({'.', '..', EPIC_HOME, TICKET_HOME, 'plans'})
 
 
 @runtime_checkable
 class PlanRepository(Protocol):
+    @property
+    def path(self) -> Path: ...
+
     def exists(self) -> bool: ...
 
     def read(self) -> str: ...
@@ -45,7 +48,11 @@ class FilePlanRepository:
     def read(self) -> str:
         if not self.exists():
             raise MissingPlanError(path=self.path)
-        return self.path.read_text(encoding='utf-8')
+
+        try:
+            return self.path.read_text(encoding='utf-8')
+        except UnicodeDecodeError as error:
+            raise UnreadableTextError(path=self.path) from error
 
     def create(self, text: str) -> Path:
         if (error := create_exclusive(self.path, text)) is not None:

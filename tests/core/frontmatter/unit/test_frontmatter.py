@@ -43,6 +43,10 @@ class TestSplitFrontmatter:
     def test_find_closing_finds_the_fence_after_the_first_line(self) -> None:
         assert find_closing(('---', 'x', '---')) == 2
 
+    @pytest.mark.regression
+    def test_an_indented_fence_belongs_to_the_value_yaml_wrapped(self) -> None:
+        assert find_closing(('---', 'title: Cap the attempts', '  ---', '---')) == 3
+
 
 class TestFenceReasons:
     def test_each_fence_problem_maps_to_its_own_reason(self) -> None:

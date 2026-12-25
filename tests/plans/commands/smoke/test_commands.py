@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.casefile.ledger.builders import KNOWN
+from tests.casefile.launcher.launcher import list_tree
 from tests.plans.document.builders import (
     CRITERION,
     SOUND_SECTIONS,
@@ -17,21 +17,8 @@ from tests.plans.document.builders import (
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from tests.casefile.commands.cli import CliHarness, CliRun
+    from tests.casefile.commands.cli import CliRun
     from tests.plans.commands.cli import PlanHarness
-
-DECISION = {'kind': 'decision', 'text': 'cap each job at five attempts', 'source': 'user'}
-
-
-def list_state(root: Path) -> list[str]:
-    state = root.joinpath('.red-thread')
-    return sorted(str(path.relative_to(state)) for path in state.rglob('*'))
-
-
-@pytest.fixture
-def grounded(cli: CliHarness, case: Path) -> Path:
-    cli.write(case, KNOWN, DECISION)
-    return case
 
 
 @pytest.fixture
@@ -54,18 +41,30 @@ class TestInit:
         result = planner.init()
 
         assert result.code == 1
-        assert 'the plan names no case' in result.err
+        assert 'no case is named' in result.err
 
     def test_a_plan_on_an_unknown_case_is_refused_and_nothing_written(
         self, planner: PlanHarness, grounded: Path
     ) -> None:
-        before = list_state(planner.root)
+        before = list_tree(planner.root)
 
         result = planner.init(grounded.name, '20261126-no-such-case')
 
         assert result.code == 1
         assert 'case 20261126-no-such-case is not under .red-thread/' in result.err
-        assert list_state(planner.root) == before
+        assert list_tree(planner.root) == before
+
+    @pytest.mark.regression
+    def test_a_plan_with_a_blank_title_is_refused_and_nothing_written(
+        self, planner: PlanHarness, grounded: Path
+    ) -> None:
+        before = list_tree(planner.root)
+
+        result = planner.init(grounded.name, title=' ')
+
+        assert result.code == 1
+        assert "title ' ' is blank" in result.err
+        assert list_tree(planner.root) == before
 
     @pytest.mark.usefixtures('plan')
     def test_a_second_plan_with_the_same_id_is_refused(

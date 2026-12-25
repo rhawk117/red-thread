@@ -4,7 +4,7 @@ from datetime import date
 
 import msgspec
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_core.codec import Codec, create_json_codec, create_yaml_codec
 from red_thread_core.errors import MalformedDocumentError
@@ -39,6 +39,8 @@ def malformed_cases() -> pytest.MarkDecorator:
 
 
 class TestCodec:
+    tags = st.sampled_from(('int', 'float', 'bool', 'timestamp', 'binary'))
+    mistagged = st.builds('title: !!{} {}'.format, tags, st.text(max_size=8))
     headers = st.builds(
         Header,
         title=st.text(),
@@ -79,3 +81,16 @@ class TestCodec:
 
         assert isinstance(decoded, MalformedDocumentError)
         assert '$.title' in decoded.reason
+
+    @pytest.mark.regression
+    @codec_cases()
+    @given(data=st.binary() | st.text() | mistagged)
+    @example(data=b'{"title":"\xff"}')
+    @example(data='created: 2026-02-30')
+    @example(data='title: !!int x')
+    @example(data='title: !!bool x')
+    @example(data='title: !!timestamp x')
+    def test_input_that_cannot_be_read_is_a_returned_error(
+        self, codec: Codec, data: bytes | str
+    ) -> None:
+        assert isinstance(codec.decode(data, Header), MalformedDocumentError)

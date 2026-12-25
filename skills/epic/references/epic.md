@@ -1,0 +1,126 @@
+# The epic
+
+An epic is one Markdown file, `EPIC`, at `.red-thread/epics/<epic-id>/epic.md`. `EPICS init` writes its frontmatter and its headings, and you write everything else by hand. `EPICS check --epic EPIC` reads the file with its cases and its tickets' plans, an accepted plan as strictly as its own check does, names every fault with its fix, and changes nothing. The consistency check below finds what the script cannot.
+
+## Frontmatter
+
+| Key | What it holds | Who writes it |
+| --- | --- | --- |
+| `id` | the epic's id, the name of its directory | init; never change it |
+| `title` | the goal of the work, in one line; the title of its issue | init, from `--title` |
+| `status` | `draft` until the owner accepts the cut, then `accepted`; `done` once every ticket has landed | you, at the gate and at the close |
+| `revision` | 1 at first; one more for each change after the owner accepted it | you, with a line under Changes |
+| `created` | the day init ran | init; never change it |
+| `head` | the commit the epic was written against | init; you, on a revision that checked the cases again |
+| `base` | the branch the work lands on | init, from `--base` |
+| `cases` | each case the epic rests on, by alias: `C1: <case-id>` | init, from each `--case` in order |
+| `issue` | the address of the epic's issue, `null` until it is published | you, from the address `gh issue create` prints |
+
+Add no key: check refuses one it does not know.
+
+## Sections
+
+| Section | What it holds |
+| --- | --- |
+| Intent | what is different once every ticket has landed, in one paragraph. It opens the issue, so write it for a reader who never saw the case |
+| Non-goals | what the whole of the work leaves out, one `- ` line each, with its reason |
+| Tickets | one block per ticket |
+| Changes | one line per revision after the first, with the decision behind it |
+
+Intent and Tickets must have text. A finding id in any section has to be a live finding of its case.
+
+## A ticket
+
+A heading with the ticket's slug, then one `yaml` block and nothing after it:
+
+| Key | What it holds |
+| --- | --- |
+| `delivers` | what is there once this ticket lands, in one sentence |
+| `why` | the reason it is a ticket of its own, ending with the ids of the findings that ask for it, each a `decision` or a `known` |
+| `worktree` | the worktree it is built in, as a slug |
+| `owns` | the paths it may change, from the repository root: a file, a directory with everything below it, or a pattern with `*`, `?` and `**`. Check refuses two worktrees that can both change one path |
+| `after` | the slugs of the tickets it needs, in the same worktree; leave it out when there are none |
+| `plan` | the id of its plan, `null` until it has one. The plan's `epic` names this epic, and check refuses either half without the other |
+| `dropped` | the reason, once the ticket is no longer wanted; leave it out until then |
+
+The block is YAML. Quote a value that holds `: ` or ` #`, or that starts with a quote mark, a bracket or `*`, as in `owns: ["*.md"]`, or put a sentence in a block: the key, then `|-`, then the text indented on the next line. An issue number is the usual trap: everything after ` #` is a comment in YAML, and check refuses the sentence it would cut.
+
+A slug is lowercase words joined by hyphens. It names the ticket in the epic, so say what the ticket is: `count-attempts`, not `ticket-1`. Within a worktree the stack follows `after`, and tickets with no order between them keep the order of the file.
+
+## Example
+
+````markdown
+---
+id: 20261127-stop-endless-retries
+title: Stop endless retries
+status: accepted
+revision: 1
+created: 2026-11-27
+head: 1a2b3c4
+base: main
+cases:
+  C1: 20261126-retry-pool
+issue: null
+---
+
+# Stop endless retries
+
+## Intent
+
+A failing job can no longer keep a worker busy without end: it gives up after five attempts, and an operator can see that it did.
+
+## Non-goals
+
+- A separate pool for retries: the owner chose to keep one pool (C1.e2).
+
+## Tickets
+
+### count-attempts
+
+```yaml
+delivers: Each job carries the number of times it ran.
+why: The cap needs a count, and the count can land alone. (C1.e1)
+worktree: queue
+owns: [src/jobs/record.py, tests/jobs/test_record.py]
+plan: 20261127-count-the-attempts
+```
+
+### stop-at-the-cap
+
+```yaml
+delivers: A job that failed five times is not run again.
+why: The owner set the cap at five attempts. (C1.e2)
+worktree: queue
+owns: [src/jobs/retry.py, tests/jobs/test_retry.py]
+after: [count-attempts]
+plan: null
+```
+
+### show-spent-jobs
+
+```yaml
+delivers: The status page lists the jobs that gave up.
+why: The owner wants operators to see a dropped job without reading logs. (C1.e3)
+worktree: status-page
+owns: [src/status/]
+plan: null
+```
+
+## Changes
+````
+
+## Consistency check
+
+Run it before the owner sees the epic, together with `EPICS check`. Each item is a yes or no question.
+
+- Every decision in the cases that bears on the intent is delivered by a ticket or named under Non-goals.
+- Each ticket's reason follows from the findings it names.
+- Once every live ticket has landed, the intent is true, and no ticket could be left out without making it false.
+- The repository passes after each ticket, in the order `EPICS check` prints.
+- Each ticket could be explained to a reviewer in one breath and has one to four things to promise.
+- Every path under `owns` exists in the tree or is one the ticket creates, and tests are listed beside the code they cover.
+- A ticket that needs something from another worktree has said so by joining it.
+
+## Showing the epic
+
+At the gate, give the path of EPIC, then the intent, then one group per worktree with its tickets in the order check printed: the slug, what it delivers, why, and the paths it owns, each finding id followed by its kind. Say which worktrees can run at the same time and what each ticket waits for. End with the non-goals. When the epic was accepted before, open with what changed since that revision.

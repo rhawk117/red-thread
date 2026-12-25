@@ -1,7 +1,9 @@
 """casefile check on findings written by hand: each fault named at its file and line."""
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pytest
 from red_thread_casefile.domain import CASE_FILE, PROGRAM
 
 from tests.casefile.findings.blocks import ROUND, write_block_finding
@@ -11,8 +13,6 @@ from tests.casefile.redaction.cases import LEAKED
 from tests.casefile.rules.places import place_finding
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from tests.casefile.commands.cli import CliHarness
 
 OPEN = {'kind': 'open', 'text': 'what stalls the queue', 'source': 'scout'}
@@ -147,9 +147,21 @@ class TestCheckFaults:
         assert result.code == 1
         assert 'src/queue.py:99 does not resolve' in result.out
 
-    def test_a_directory_that_is_not_a_case_is_an_error(self, cli: CliHarness) -> None:
-        result = cli.check(cli.git.root.joinpath('.red-thread', 'nothing-here'))
+
+class TestCheckWithoutACase:
+    def assert_no_case(self, cli: CliHarness, directory: Path) -> None:
+        result = cli.check(directory)
 
         assert result.code == 1
         assert result.err.startswith(f'{PROGRAM}: ')
         assert 'no case.md' in result.err
+
+    def test_a_directory_that_is_not_a_case_is_an_error(self, cli: CliHarness) -> None:
+        self.assert_no_case(cli, cli.git.root.joinpath('.red-thread', 'nothing-here'))
+
+    @pytest.mark.regression
+    def test_a_directory_too_high_for_a_case_is_an_error(self, cli: CliHarness) -> None:
+        root = Path(cli.git.root.anchor)
+
+        self.assert_no_case(cli, root)
+        self.assert_no_case(cli, root.joinpath('no-such-case'))

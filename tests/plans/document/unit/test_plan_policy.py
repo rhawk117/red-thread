@@ -4,11 +4,12 @@ from dataclasses import dataclass
 from types import NoneType
 
 import pytest
-from red_thread_casefile.domain import CaseLedger
-from red_thread_plans.domain import PlanDocument
 from red_thread_plans.errors import (
     EmptySectionError,
     GroundlessCriterionError,
+    InvalidBranchError,
+    InvalidTitleError,
+    MalformedIssueError,
     MissingSectionError,
     NoCasesError,
     NoCriteriaError,
@@ -20,21 +21,20 @@ from red_thread_plans.errors import (
 )
 from red_thread_plans.packaged import load_outline
 from red_thread_plans.policy import PlanPolicy, create_grounds
-from red_thread_plans.schemas import read_plan
 
-from tests.casefile.ledger.builders import create_finding
-from tests.codec import YAML
 from tests.params import as_params
 from tests.plans.document.builders import (
     CRITERION,
     SOUND_SECTIONS,
+    TITLE,
     edit_plan,
     find_line_number,
     write_sound_plan,
 )
+from tests.plans.document.harness import CASE_ID, create_policy, read_document
 
-CASE_ID = '20261121-retry-queue-slowdown'
 FINDING_IDS = '(C1.e1, C1.e2)'
+ISSUE = 'https://github.com/example/project/issues/7'
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -64,6 +64,12 @@ def plan_policy_fault_cases() -> pytest.MarkDecorator:
             issue=UnknownFindingError,
         ),
         create_fault('open-finding-id-in-approach', ('C1.e1 says', 'C1.e3 says')),
+        create_fault(
+            'unknown-finding-id-in-interface',
+            ('## Interface\n', '## Interface\n\nThe queue calls it (C1.e9).\n'),
+            issue=UnknownFindingError,
+        ),
+        create_fault('no-interface-heading', ('## Interface\n', ''), issue=MissingSectionError),
         create_fault('missing-section', ('## Risks\n', ''), issue=MissingSectionError),
         create_fault('empty-intent', (intent, ''), issue=EmptySectionError),
         create_fault(
@@ -77,36 +83,42 @@ def plan_policy_fault_cases() -> pytest.MarkDecorator:
             ('status: draft', 'status: accepted'),
             ('lights: null', "lights: 'on'"),
         ),
+        create_fault(
+            'branch-git-refuses', ('branch: null', 'branch: cap retries'), issue=InvalidBranchError
+        ),
     )
     return pytest.mark.parametrize('fault', as_params(faults))
 
 
-def create_ledger() -> CaseLedger:
-    return CaseLedger(
-        findings=(
-            create_finding(finding_number=1, kind='known'),
-            create_finding(finding_number=2, kind='decision', source='user'),
-            create_finding(finding_number=3, kind='open'),
-            create_finding(finding_number=4, kind='known'),
-            create_finding(finding_number=5, kind='known', supersedes=('e4',)),
-        )
+def plan_title_fault_cases() -> pytest.MarkDecorator:
+    titles = {'blank': "''", 'two-lines': r'"Cap the attempts\nof each job"'}
+    faults = (
+        create_fault(name, (f'title: {TITLE}', f'title: {written}'), issue=InvalidTitleError)
+        for name, written in titles.items()
     )
+    return pytest.mark.parametrize('fault', as_params(faults))
 
 
-def read_document(text: str) -> PlanDocument:
-    document = read_plan(YAML, text)
-    assert isinstance(document, PlanDocument), document
-    return document
+def plan_issue_link_cases() -> pytest.MarkDecorator:
+    refused = (MalformedIssueError,)
+    links = {
+        'issue': (ISSUE, ()),
+        'enterprise-host': ('https://git.example.com/team/project/issues/12', ()),
+        'pull-request': ('https://github.com/example/project/pull/7', refused),
+        'comment': (f'{ISSUE}#issuecomment-1', refused),
+        'bare-number': ("'7'", refused),
+        'empty': ("''", refused),
+    }
+    faults = (
+        PlanFault(name=name, edits=(('issue: null', f'issue: {written}'),), issue_types=found)
+        for name, (written, found) in links.items()
+    )
+    return pytest.mark.parametrize('fault', as_params(faults))
 
 
 class TestPlanPolicy:
-    grounds = create_grounds({'C1': create_ledger()})
-
     def find_issue_types(self, text: str) -> tuple[type[object], ...]:
-        policy = PlanPolicy(
-            document=read_document(text), grounds=self.grounds, outline=load_outline()
-        )
-        return tuple(map(type, policy.get_plan_issues()))
+        return tuple(map(type, create_policy(text).get_plan_issues()))
 
     @plan_policy_fault_cases()
     def test_each_fault_is_named_and_a_sound_plan_has_none(self, fault: PlanFault) -> None:
@@ -114,13 +126,23 @@ class TestPlanPolicy:
 
         assert self.find_issue_types(text) == fault.issue_types
 
+    @pytest.mark.regression
+    @plan_title_fault_cases()
+    def test_a_title_no_issue_could_take_is_refused(self, fault: PlanFault) -> None:
+        text = edit_plan(write_sound_plan(CASE_ID), fault.edits)
+
+        assert self.find_issue_types(text) == fault.issue_types
+
+    @plan_issue_link_cases()
+    def test_only_the_link_of_an_issue_is_taken_as_one(self, fault: PlanFault) -> None:
+        text = edit_plan(write_sound_plan(CASE_ID), fault.edits)
+
+        assert self.find_issue_types(text) == fault.issue_types
+
     def test_an_unfit_finding_id_names_the_line_of_its_criterion(self) -> None:
         text = edit_plan(write_sound_plan(CASE_ID), ((FINDING_IDS, '(C1.e3)'),))
-        policy = PlanPolicy(
-            document=read_document(text), grounds=self.grounds, outline=load_outline()
-        )
 
-        issues = policy.get_plan_issues()
+        issues = create_policy(text).get_plan_issues()
 
         assert [issue.line for issue in issues if isinstance(issue, WrongFindingKindError)] == [
             find_line_number(text, CRITERION.replace(FINDING_IDS, '(C1.e3)'))

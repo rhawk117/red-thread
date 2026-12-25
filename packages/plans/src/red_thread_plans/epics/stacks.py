@@ -1,0 +1,71 @@
+"""Where a ticket sits in its worktree's stack: what it is cut from and what it waits for."""
+
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+from red_thread_plans.issues.domain import TicketPlace
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from red_thread_plans.domain import Frontmatter
+    from red_thread_plans.epics.domain import EpicFrontmatter, EpicTicket
+
+NO_PLAN = 'has no plan yet: take it through game-plan'
+DRAFT_PLAN = 'has a draft plan: take it to its gate'
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class WorktreeStack:
+    epic: EpicFrontmatter
+    tickets: tuple[EpicTicket, ...]
+    plans: Mapping[str, Frontmatter] = field(default_factory=dict)
+
+    def is_done(self, ticket: EpicTicket) -> bool:
+        plan = self.plans.get(ticket.slug)
+        return plan is not None and plan.status == 'done'
+
+    def list_lower(self, ticket: EpicTicket) -> tuple[EpicTicket, ...]:
+        return self.tickets[: self.tickets.index(ticket)]
+
+    def list_undone_lower(self, ticket: EpicTicket) -> tuple[EpicTicket, ...]:
+        return tuple(lower for lower in self.list_lower(ticket) if not self.is_done(lower))
+
+    def get_unready_reason(self, ticket: EpicTicket) -> str | None:
+        plan = self.plans.get(ticket.slug)
+        if plan is None:
+            return NO_PLAN
+
+        if plan.status == 'draft':
+            return DRAFT_PLAN
+
+        return None
+
+    def get_waiting_reason(self, ticket: EpicTicket) -> str | None:
+        unready = self.get_unready_reason(ticket)
+        if unready is not None:
+            return f'ticket {ticket.slug} {unready}'
+
+        lower = ((other.slug, self.get_unready_reason(other)) for other in self.list_lower(ticket))
+        blocked = (f'{slug}, which {reason}' for slug, reason in lower if reason is not None)
+        first = next(blocked, None)
+        return None if first is None else f'ticket {ticket.slug} is stacked on {first}'
+
+    def place(self, ticket: EpicTicket) -> TicketPlace:
+        undone = self.list_undone_lower(ticket)
+        below = self.plans[undone[-1].slug] if undone else None
+        return TicketPlace(
+            epic=self.epic.id,
+            worktree=ticket.worktree,
+            position=self.tickets.index(ticket) + 1,
+            size=len(self.tickets),
+            base=self.epic.base if below is None else below.work_branch,
+            below=None if below is None else below.title,
+            owns=ticket.owns,
+        )
+
+    def list_blockers(self, ticket: EpicTicket) -> tuple[str, ...]:
+        beneath = (lower.slug for lower in self.list_lower(ticket)[-1:])
+        named = sorted({*ticket.after, *beneath})
+        issues = (self.plans[slug].issue for slug in named if slug in self.plans)
+        return tuple(issue for issue in issues if issue is not None)

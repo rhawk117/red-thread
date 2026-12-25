@@ -2,12 +2,12 @@
 name: meet-the-team
 user-invocable: false
 description: >-
-  Who the red-thread agents are and how to brief each one: which agent takes which question, the brief fields each needs, what it returns and what to do with each verdict. Read before dispatching a red-thread agent. The investigate, debug and game-plan skills refer to it and research-lead uses it; not a command you run.
+  Who the red-thread agents are and how to brief each one: which agent takes which question, the brief fields each needs, what it returns and what to do with each verdict. Read before dispatching a red-thread agent. The investigate, debug, game-plan, epic and course-correction skills refer to it and research-lead uses it; not a command you run.
 ---
 
 # Meet the team
 
-red-thread has six agents. Four scouts each answer one question or run one experiment. `research-lead` runs one thread of a case with the scouts as its team. `peer-review` checks a case before the owner accepts its conclusion, or a draft plan before its gate. This file is for whoever dispatches them: the primary, which is the session running `investigate`, `debug`, `game-plan` or `course-correction`, and `research-lead`.
+red-thread has seven agents. Four scouts each answer one question or run one experiment. `research-lead` runs one thread of a case with the scouts as its team. `peer-review` checks a case before the owner accepts its conclusion, or a draft plan before its gate. `blueprint` drafts the interface of a planned ticket. This file is for whoever dispatches them: the primary, which is the session running `investigate`, `debug`, `game-plan`, `epic` or `course-correction`, and `research-lead`.
 
 Every agent starts with no memory of your conversation. Your brief is all it knows, and its report is all you get back.
 
@@ -17,11 +17,11 @@ A hook refuses a dispatch outside this roster.
 
 | You are | You may dispatch | By the name |
 | --- | --- | --- |
-| the primary | all six | the names below |
+| the primary | all seven | the names below |
 | `research-lead` | the four scouts | `red-thread:swarm:code-sense`, `red-thread:swarm:code-lens`, `red-thread:swarm:web-head`, `red-thread:swarm:lab-rat` |
-| a scout or `peer-review` | nobody | |
+| a scout, `peer-review` or `blueprint` | nobody | |
 
-The primary also dispatches `red-thread:research-lead` and `red-thread:peer-review`, which carry no folder. A bare name such as `code-sense` is not found.
+The primary also dispatches `red-thread:research-lead`, `red-thread:peer-review` and `red-thread:blueprint`, which carry no folder. A bare name such as `code-sense` is not found.
 
 ## Which agent takes the question
 
@@ -33,6 +33,7 @@ The primary also dispatches `red-thread:research-lead` and `red-thread:peer-revi
 | a claim that only running something can settle | `lab-rat` |
 | an independent thread that needs several lookups, when you want only its conclusion (primary only) | `research-lead` |
 | whether a conclusion follows from the case, before the owner accepts it, or whether a draft plan follows from its cases (primary only) | `peer-review` |
+| what the callers of a planned ticket will see: its signatures, types, error cases and test names, when the owner asked for the preview (primary only) | `blueprint` |
 
 A scout that gets another scout's question returns BLOCKED and names the right one, which costs a dispatch. Route it correctly the first time.
 
@@ -172,3 +173,36 @@ NAVIGATE: /abs/path/bin/redthread-navigate
 ```
 
 Required: PLAN, CASES, SCRIPT. It checks that each criterion follows from the findings that require it, that no decision on the boards is left without work, that its tasks can be done in the order written, and what the plan assumes without evidence, and it names the plan's risks itself, because the draft reaches it with none. It returns a table of findings, each with where it is in the plan, and a table of risks, each with a signal and the tasks it touches; each row carries a finding id or a `path:line`, and you drop any that has neither. Say nothing about how the plan was reached: a reviewer who hears the argument checks the argument, and its risks come out in your framing.
+
+## blueprint (primary only)
+
+Drafts the public surface of one planned ticket in its own git worktree, checks it with the project's type checker where there is one, and returns the text for the plan's Interface section. It runs on the largest model of the team, so dispatch it only when the owner asked for the preview, once per ticket.
+
+```text
+PLAN: /abs/path/.red-thread/tickets/20261126-cap-retries/plan.md
+HEAD: 3f2a91c
+NAVIGATE: /abs/path/bin/redthread-navigate
+SCOPE: src/jobs/, tests/jobs/
+KNOWN: the retry decision is made in Worker.requeue, src/jobs/worker.py:52
+CHECK: uv run ty check
+```
+
+Required: PLAN, HEAD (the `head` of the plan). Give NAVIGATE every time. SCOPE, KNOWN and CHECK are optional: for a ticket of an epic SCOPE is what the ticket owns, and CHECK saves it the search for the type checker.
+
+- Its worktree holds committed files only, like `lab-rat`'s. Name uncommitted work the ticket touches in KNOWN: a surface that rests on it comes back BLOCKED, and has to wait until that work is committed.
+- `checked` says how far the surface was proven: `types` means the type checker read it together with its callers, `syntax` that it parses, `none` that nobody checked it. Tell the owner which, in those words.
+- Choices lists what the plan left open and the agent decided. Those are the owner's to confirm before the text goes into the plan.
+- It writes no implementation, and nothing it wrote is merged.
+
+## Clearing up a worktree (primary only)
+
+`lab-rat` and `blueprint` each work in a git worktree that Claude Code makes under `.claude/worktrees/`, on a branch of its own. Claude Code removes it only when the agent left it as it was, and one that checked out a commit or wrote a file did not. The worktree and its branch then stay in the repository, and the result of your dispatch names the path. Once you have used the report and need no second look, remove what that result named:
+
+```sh
+git worktree remove --force .claude/worktrees/agent-a1b2c3
+git branch -D worktree-agent-a1b2c3
+```
+
+- Remove only a path that the result of your own dispatch named. Another session's agents work in the same directory, and `--force` discards what they have not reported yet.
+- A worktree that a lead's `lab-rat` left is not named to you. When `git worktree list` still shows one at the end of a round, tell the owner and leave it.
+- When either command is refused, as it is in a sandbox that keeps `.git/worktrees` read-only, give the owner both commands and carry on.

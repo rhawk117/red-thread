@@ -1,38 +1,45 @@
 """The planner: starts a ticket's plan beside its cases, and checks a plan against them."""
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from red_thread_casefile.domain import shorten_head
+from red_thread_casefile.domain import CaseRecord, shorten_head
 from red_thread_casefile.services.casefile import EXCLUDED
 from red_thread_core.dto import DTO
 
-from red_thread_plans.domain import Frontmatter, find_cited_finding_ids
+from red_thread_plans.domain import Frontmatter, PlanDocument, find_cited_finding_ids
 from red_thread_plans.errors import (
     NoCasesError,
     PlanRejectedError,
     PlanShapeError,
     UnknownCaseError,
 )
+from red_thread_plans.fields import get_title_problem
 from red_thread_plans.policy import PlanPolicy, create_grounds
 from red_thread_plans.schemas import read_plan, write_plan
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
-    from pathlib import Path
 
-    from red_thread_casefile.domain import CaseRecord
+    from red_thread_casefile.domain import CaseLedger
     from red_thread_core.codec import Codec
     from red_thread_core.store import SourceTree
     from red_thread_core.timekeeping import Clock
 
-    from red_thread_plans.domain import Opening, Outline, PlanDocument
+    from red_thread_plans.domain import Opening, Outline
     from red_thread_plans.store import CaseShelf, PlanRepository
 
 
 class Checked(DTO, frozen=True, kw_only=True, gc=False):
     criteria: int
     findings: int
+
+
+class SoundPlan(DTO, frozen=True, kw_only=True, gc=False):
+    path: Path
+    document: PlanDocument
+    records: dict[str, CaseRecord]
 
 
 def alias_cases(case_ids: Sequence[str]) -> dict[str, str]:
@@ -45,6 +52,28 @@ def count_findings(document: PlanDocument) -> int:
     })
 
 
+def gather_records(shelf: CaseShelf, cases: Mapping[str, str]) -> dict[str, CaseRecord]:
+    found = ((alias, shelf.find(case_id)) for alias, case_id in cases.items())
+    return {alias: record for alias, record in found if record is not None}
+
+
+def get_ledgers(records: Mapping[str, CaseRecord]) -> dict[str, CaseLedger]:
+    return {alias: record.ledger for alias, record in records.items()}
+
+
+def get_case_problem(
+    shelf: CaseShelf, case_ids: Sequence[str]
+) -> NoCasesError | UnknownCaseError | None:
+    if not case_ids:
+        return NoCasesError()
+
+    missing = next((case_id for case_id in case_ids if shelf.find(case_id) is None), None)
+    if missing is not None:
+        return UnknownCaseError(alias=None, case_id=missing)
+
+    return None
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class Planner:
     shelf: CaseShelf
@@ -53,10 +82,6 @@ class Planner:
     clock: Clock
     outline: Outline
     codec: Codec
-
-    def gather(self, cases: Mapping[str, str]) -> dict[str, CaseRecord]:
-        found = ((alias, self.shelf.find(case_id)) for alias, case_id in cases.items())
-        return {alias: record for alias, record in found if record is not None}
 
     def stamp(self, opening: Opening) -> Frontmatter:
         head = self.tree.get_head()
@@ -68,36 +93,37 @@ class Planner:
             cases=alias_cases(opening.case_ids),
         )
 
-    def find_missing(self, case_ids: Sequence[str]) -> str | None:
-        return next((case_id for case_id in case_ids if self.shelf.find(case_id) is None), None)
-
     def open(self, opening: Opening) -> Path:
-        if not opening.case_ids:
-            raise NoCasesError
-
-        missing = self.find_missing(opening.case_ids)
-        if missing is not None:
-            raise UnknownCaseError(alias=None, case_id=missing)
+        problem = get_title_problem(opening.title) or get_case_problem(self.shelf, opening.case_ids)
+        if problem is not None:
+            raise problem
 
         self.tree.exclude(EXCLUDED)
         return self.plan.create(write_plan(self.codec, self.stamp(opening), self.outline))
 
-    def check(self) -> Checked:
+    def read(self) -> PlanDocument:
         document = read_plan(self.codec, self.plan.read())
         if isinstance(document, PlanShapeError):
             raise document
 
+        return document
+
+    def load(self) -> SoundPlan:
+        document = self.read()
         cases = document.frontmatter.cases
-        records = self.gather(cases)
-        ledgers = {alias: record.ledger for alias, record in records.items()}
+        records = gather_records(self.shelf, cases)
         missing = {alias: case_id for alias, case_id in cases.items() if alias not in records}
         policy = PlanPolicy(
             document=document,
-            grounds=create_grounds(ledgers),
+            grounds=create_grounds(get_ledgers(records)),
             outline=self.outline,
             missing=missing,
         )
         if problems := policy.get_plan_issues():
             raise PlanRejectedError(problems=problems)
 
+        return SoundPlan(path=self.plan.path, document=document, records=records)
+
+    def check(self) -> Checked:
+        document = self.load().document
         return Checked(criteria=len(document.criteria), findings=count_findings(document))

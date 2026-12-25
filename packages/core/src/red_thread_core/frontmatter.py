@@ -28,7 +28,7 @@ class FrontSplit(DTO, frozen=True, kw_only=True, gc=False):
 
 
 def find_closing(lines: Sequence[str]) -> int | None:
-    found = (index for index, line in enumerate(lines) if index and line.strip() == FENCE)
+    found = (index for index, line in enumerate(lines) if index and line.rstrip() == FENCE)
     return next(found, None)
 
 

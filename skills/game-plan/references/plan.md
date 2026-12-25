@@ -11,22 +11,24 @@ A plan is one Markdown file, `PLAN`, at `.red-thread/tickets/<plan-id>/plan.md`:
 | `status` | `draft` until the owner accepts the plan at the gate, then `accepted`; `done` once the work has landed | you, at the gate |
 | `revision` | 1 at first; one more for each change after the owner accepted it | you, with a line under Changes |
 | `created` | the day init ran | init; never change it |
-| `head` | the commit init ran at | init; never change it |
+| `head` | the commit the plan was written against. The issue names it, and shows beside a fact found at another commit which one that was | init; you, on a revision that checked the cases again |
 | `cases` | each case the plan rests on, by alias: `C1: <case-id>` | init, from each `--case` in order. To rest on another case later, add it with the next alias |
 | `lights` | `"on"` or `"off"` with the quotes, asked at the gate; `null` until then | you, at the gate |
-| `epic` | the epic this ticket belongs to, `null` until the epic skill is built | nobody yet |
-| `issue` | the ticket's issue, `null` until publishing is built | nobody yet |
+| `branch` | the branch the ticket is built on; `null` means a branch named after `id`. The issue names it, and the pull request is found by it, so it stays the same once published | you, only when the owner wants another name |
+| `epic` | the id of the epic this ticket belongs to, `null` for a ticket on its own | you, when the ticket comes from an epic; that ticket's `plan` in `epic.md` names this plan in return |
+| `issue` | the address of the ticket's issue, `null` until it is published | you, from the address `gh issue create` prints |
 
 Write `lights: "on"` with the quotes: YAML reads a bare `on` or `off` as true or false, and check refuses it. Leave a key you do not change as init wrote it, and add none: check refuses an unknown key.
 
 ## Sections
 
-The headings come from init, in this order, and check refuses a plan that drops one. Intent, Approach, Acceptance and Tasks must have text before check passes; Invariants, Non-goals, Risks and Changes may stay empty.
+The headings come from init, in this order, and check refuses a plan that drops one, repeats one or adds one of its own. Intent, Approach, Acceptance and Tasks must have text before check passes; Interface, Invariants, Non-goals, Risks and Changes may stay empty.
 
 | Section | What it holds |
 | --- | --- |
 | Intent | what the ticket changes, in one paragraph |
 | Approach | the strategy, and why it beats the alternative the owner considered |
+| Interface | the public surface the ticket adds or changes, when the owner asked for a preview of it |
 | Invariants | what must stay true after every task, one `- ` line each, with what shows it |
 | Non-goals | what the ticket leaves out, one `- ` line each, with its reason |
 | Acceptance | the criteria, one `- ` line each, ending with the finding ids of the findings that require it |
@@ -50,6 +52,7 @@ cases:
   C1: 20261126-retry-pool
   C2: 20261126-retry-limit
 lights: "on"
+branch: null
 epic: null
 issue: null
 ---
@@ -63,6 +66,8 @@ Retries stop starving the job pool: a job gives up after a fixed number of attem
 ## Approach
 
 Cap the attempts of each job where the retry decision is made, and keep retries in the shared pool (C1.e2). A separate retry pool was considered and set aside by the owner.
+
+## Interface
 
 ## Invariants
 
@@ -103,9 +108,10 @@ From mightymodels `game-plan`, unless marked otherwise.
 - **Altitude is not vagueness.** The plan says what and where, and what outcome shows it done. A task says what changes and where, never the code; detail waits until the task starts, against the code as it is then.
 - **A criterion is an observable outcome sentence**: what a person or a test can see happen, with no ids and no commands, then its finding ids in parentheses. "Asking for a job that does not exist returns a not-found message instead of a stack trace" is one. "Error handling works correctly", "handles errors appropriately" and "is consistent with the rest of the code" are not: rewrite them or drop them. One to four criteria; a ticket that needs more is two tickets (break-it-down).
 - **A task** is one change a reviewer could check alone, in the order it is done, and leaves the repository passing. Cut them by the `red-thread:break-it-down` skill.
+- **An interface** is what callers will see: signatures, types, error cases and the names of the tests, as the `red-thread:blueprint` agent returned it. It says nothing about the internals. It stays empty unless the owner asked for the preview. Keep it under 40 lines, because the issue shows it whole. Close every code block, and outside one start no line with `## `, which check reads as a section heading.
 - **An invariant** says what shows it holds: a test, a CI job or a read, in words. An invariant without that is a wish.
 - **A non-goal** carries its reason, so a later session does not reopen it.
-- **A risk** is one `- R<n>:` line with its subject named in full, then three nested lines: `signal`, the `tasks` it touches by number, and the `handling` the owner chose (`accept`, `mitigate, by` the criterion or task that does it, or `you intervene`). The `red-thread:risk-register` skill says how each is found and chosen.
+- **A risk** is one `- R<n>:` line with its subject named in full, then three nested lines: `signal`, the `tasks` it touches (only their numbers, `2, 3`, or `all`), and the `handling` the owner chose (`accept`, `mitigate, by` the criterion or task that does it, or `you intervene`). The `red-thread:risk-register` skill says how each is found and chosen.
 - **No `path:line` in plan text.** A line number goes stale with the first task that lands and is trusted anyway. The citations live in the findings, and the plan reaches them through finding ids.
 
 ## From the interview
@@ -129,6 +135,7 @@ From mightymodels `game-plan`. Run it before the owner sees the plan, together w
 - Every invariant says what shows it, and every non-goal its reason.
 - Before the review, Risks is empty and `lights` is `null`. After risk-register, every risk has a signal someone can see while the work runs, the tasks it touches, and the handling the owner chose.
 - No plan text carries a `path:line`.
+- When Interface has text, every criterion can be met through the surface it shows, and no task contradicts it.
 
 ## Showing the plan
 
@@ -136,4 +143,4 @@ At the gate, give the owner the path of PLAN and show the plan in your message, 
 
 ## Revising
 
-A plan is edited in place. Until the owner accepts it, edit it freely. After that, each change the owner accepts adds one to `revision` and one line under Changes: `- r<n>: what changed, and the decision behind it (C1.e9)`. Git does not track `.red-thread/`, so the Changes lines are the plan's only history: write each so a reader who never saw the earlier text knows what it said.
+A plan is edited in place. Until the owner accepts it, edit it freely. After that, each change the owner accepts adds one to `revision` and one line under Changes: `- r<n>: what changed, and the decision behind it (C1.e9)`. When the cases were checked again for the change, set `head` to the commit they were checked at (`git rev-parse --short HEAD`). Git does not track `.red-thread/`, so the Changes lines are the plan's only history: write each so a reader who never saw the earlier text knows what it said. A plan with an `issue` is published again after the change, by the `red-thread:publish-issues` skill, so that the issue says what the plan says.

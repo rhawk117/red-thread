@@ -31,7 +31,7 @@ ${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile
 
 ## Steps
 
-1. Find the case: `ls .red-thread`. With one case, use it. With several, ask the owner which. With none, follow "With no case open" below first. CASE is the case directory.
+1. Find the case: `ls .red-thread` (`epics` and `tickets` are not cases). With one case, use it. With several, ask the owner which. With none, follow "With no case open" below first. CASE is the case directory.
 2. Pick the lens. If the owner did not name one, ask with AskUserQuestion, giving the four lenses in the table below and who reads each.
 3. Check before anything else: `SCRIPT check --case CASE`. If it reports a fault in a file of the case, fix each one as it says and run it again: render and export refuse a case they cannot read. If a citation is changed or missing, ask the owner whether to verify it again with investigate, export with the flag showing, or stop. The export flags such a finding and never hides it.
 4. Read the record: `SCRIPT render --case CASE --full`.

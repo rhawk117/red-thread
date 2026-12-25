@@ -14,7 +14,7 @@ from detect_secrets.plugins.keyword import KeywordDetector
 from red_thread_core.dto import DTO
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
     from detect_secrets.plugins.base import BasePlugin
 
@@ -111,6 +111,10 @@ def write_over(text: str, hit: Hit) -> str:
     return f'{text[: hit.start]}[REDACTED:{hit.label}]{text[hit.end :]}'
 
 
+def write_over_all(text: str, hits: Sequence[Hit]) -> str:
+    return reduce(write_over, reversed(hits), text)
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class SecretPatterns:
     detectors: tuple[Detector, ...]
@@ -137,21 +141,24 @@ class SecretPatterns:
 
     def scrub(self, text: str) -> Redaction:
         hits = self.locate(text)
-        return Redaction(text=reduce(write_over, reversed(hits), text), hits=len(hits))
+        return Redaction(text=write_over_all(text, hits), hits=len(hits))
 
     def scrub_text(self, text: str) -> str:
         return self.scrub(text).text
 
 
+KEY_BEGIN = r'-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----'
+KEY_ROW = r'[A-Za-z0-9+/=]+'
+KEY_END = r'-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----'
+
 EXTRA_DETECTORS = (
     Detector(
         label='private-key',
         patterns=(
-            re.compile(
-                r'-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----.*?'
-                r'-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----',
-                re.DOTALL,
-            ),
+            re.compile(rf'(?s){KEY_BEGIN}.*?{KEY_END}'),
+            re.compile(rf'(?m){KEY_BEGIN}(?:[ \t]*\n[ \t>]*{KEY_ROW}(?=[ \t]*$))*'),
+            re.compile(rf'(?m)^[ \t>]*((?:{KEY_ROW}[ \t]*\n[ \t>]*)+{KEY_END})'),
+            re.compile(KEY_END),
         ),
     ),
     Detector(label='github-token', patterns=(re.compile(r'\bgithub_pat_\w{20,}'),)),
@@ -167,6 +174,10 @@ EXTRA_DETECTORS = (
             re.compile(
                 r'(?i)(?<![A-Z0-9_])[A-Z0-9_]*(?:token|secret|password|passwd|api_?key)[A-Z0-9_]*'
                 r'["\']?\s*[:=]\s*["\']?((?!\d+(?:[\s,;"\']|$))[^\s,;"\']{6,})'
+            ),
+            re.compile(
+                r'(?i)(?<![A-Z0-9_])[A-Z0-9_]*(?:token|secret|password|passwd|api_?key)[A-Z0-9_]*'
+                r'\s*:(?:\[[^\]\n"\']*\]|[^=\n"\',;()\[\]])*=\s*["\']([^"\'\n]{6,})["\']'
             ),
         ),
     ),

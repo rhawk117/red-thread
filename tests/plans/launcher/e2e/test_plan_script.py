@@ -6,14 +6,13 @@ import pytest
 
 from tests.casefile.launcher.launcher import list_tree
 from tests.casefile.ledger.builders import KNOWN
+from tests.plans.commands.records import DECISION
 from tests.plans.document.builders import SOUND_SECTIONS, edit_plan, fill_plan
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from tests.casefile.launcher.launcher import Launcher
-
-DECISION = {'kind': 'decision', 'text': 'cap each job at five attempts', 'source': 'user'}
 
 
 class TestPlanScript:

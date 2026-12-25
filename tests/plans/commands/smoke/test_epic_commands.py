@@ -1,0 +1,146 @@
+"""redthread-epic init and check, driven through run_app in a git repository."""
+
+from typing import TYPE_CHECKING
+
+import pytest
+
+from tests.casefile.launcher.launcher import list_tree, snapshot
+from tests.plans.commands.records import BOTTOM, TOP, edit_record, open_stacked_epic
+from tests.plans.epics.builders import BASE, TITLE
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from tests.plans.commands.cli import EpicHarness, PlanHarness
+    from tests.plans.commands.records import StackedEpic
+
+UNKNOWN_CASE = '20261126-no-such-case'
+
+
+@pytest.fixture
+def stacked(epics: EpicHarness, planner: PlanHarness, grounded: Path) -> StackedEpic:
+    return open_stacked_epic(epics, planner, grounded)
+
+
+class TestInit:
+    @pytest.fixture
+    def epic(self, epics: EpicHarness, grounded: Path) -> Path:
+        return epics.open(grounded.name)
+
+    def assert_refused_without_a_file(
+        self, epics: EpicHarness, code: int, reason: str, *arguments: str
+    ) -> None:
+        before = list_tree(epics.root)
+        result = epics.run('init', '--root', str(epics.root), '--title', TITLE, *arguments)
+        assert (result.code, result.out) == (code, '')
+        assert reason in result.err
+        assert list_tree(epics.root) == before
+
+    def test_the_epic_sits_under_epics_with_its_base_and_its_case_as_c1(
+        self, epics: EpicHarness, grounded: Path, epic: Path
+    ) -> None:
+        text = epic.read_text(encoding='utf-8')
+
+        assert epic.parent.parent == epics.root.joinpath('.red-thread', 'epics').resolve()
+        assert epic.name == 'epic.md'
+        assert text.startswith(f'---\nid: {epic.parent.name}\ntitle: {TITLE}\nstatus: draft\n')
+        assert f'\nbase: {BASE}\ncases:\n  C1: {grounded.name}\n' in text
+
+    def test_an_epic_with_no_base_is_a_usage_error(
+        self, epics: EpicHarness, grounded: Path
+    ) -> None:
+        self.assert_refused_without_a_file(epics, 2, '--base', '--case', grounded.name)
+
+    def test_an_epic_with_no_case_is_refused(self, epics: EpicHarness) -> None:
+        self.assert_refused_without_a_file(epics, 1, 'no case is named', '--base', BASE)
+
+    def test_an_epic_on_an_unknown_case_is_refused(
+        self, epics: EpicHarness, grounded: Path
+    ) -> None:
+        cases = ('--case', grounded.name, '--case', UNKNOWN_CASE)
+        reason = f'case {UNKNOWN_CASE} is not under .red-thread/'
+        self.assert_refused_without_a_file(epics, 1, reason, '--base', BASE, *cases)
+
+    @pytest.mark.usefixtures('epic')
+    def test_a_second_epic_with_the_same_id_is_refused(
+        self, epics: EpicHarness, grounded: Path
+    ) -> None:
+        self.assert_refused_without_a_file(
+            epics, 1, 'already exists', '--base', BASE, '--case', grounded.name
+        )
+
+
+class TestCheck:
+    def test_a_sound_epic_prints_its_stack_from_the_bottom_whatever_the_file_order(
+        self, epics: EpicHarness, stacked: StackedEpic
+    ) -> None:
+        text = stacked.epic.read_text(encoding='utf-8')
+
+        result = epics.check(stacked.epic)
+
+        assert text.index(f'### {TOP}') < text.index(f'### {BOTTOM}')
+        assert result.code == 0, result.err
+        assert result.out.startswith(f'checked {stacked.epic}: ')
+        assert result.out.endswith(f'\n- queue: {BOTTOM}, then {TOP}\n')
+
+    def test_the_directory_of_an_epic_is_checked_as_its_epic(
+        self, epics: EpicHarness, stacked: StackedEpic
+    ) -> None:
+        assert epics.check(stacked.epic.parent) == epics.check(stacked.epic)
+
+    def test_check_writes_nothing(self, epics: EpicHarness, stacked: StackedEpic) -> None:
+        before = snapshot(epics.root)
+
+        epics.check(stacked.epic)
+
+        assert snapshot(epics.root) == before
+
+
+class TestCheckFaults:
+    @pytest.fixture
+    def fresh(self, epics: EpicHarness, grounded: Path) -> Path:
+        return epics.open(grounded.name)
+
+    @pytest.fixture
+    def cyclic(self, stacked: StackedEpic) -> StackedEpic:
+        edit_record(stacked.epic, ('after: []', f'after: [{TOP}]'))
+        return stacked
+
+    @pytest.fixture
+    def misread(self, stacked: StackedEpic) -> StackedEpic:
+        edit_record(stacked.bottom, ("lights: 'on'", 'lights: on'))
+        return stacked
+
+    def test_a_fresh_epic_is_told_what_to_write(self, epics: EpicHarness, fresh: Path) -> None:
+        result = epics.check(fresh)
+
+        assert (result.code, result.out) == (1, '')
+        assert all(
+            reason in result.err
+            for reason in ('"## Intent" is empty', '"## Tickets" is empty', 'has no ticket')
+        )
+
+    def test_tickets_that_wait_for_each_other_are_refused(
+        self, epics: EpicHarness, cyclic: StackedEpic
+    ) -> None:
+        result = epics.check(cyclic.epic)
+
+        assert (result.code, result.out) == (1, '')
+        assert 'wait for each other in a cycle' in result.err
+
+    def test_a_plan_that_cannot_be_read_is_named_with_its_ticket_and_its_file(
+        self, epics: EpicHarness, misread: StackedEpic
+    ) -> None:
+        result = epics.check(misread.epic)
+
+        assert (result.code, result.out) == (1, '')
+        assert f'ticket {BOTTOM}, {misread.bottom}: ' in result.err
+        assert 'write lights: "on" or lights: "off" with the quotes' in result.err
+
+    def test_a_directory_without_an_epic_names_the_file_it_looked_for(
+        self, epics: EpicHarness, stacked: StackedEpic
+    ) -> None:
+        result = epics.check(stacked.bottom.parent)
+
+        assert (result.code, result.out) == (1, '')
+        assert f'no file at {stacked.bottom.with_name("epic.md")}' in result.err

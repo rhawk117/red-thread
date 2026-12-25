@@ -1,8 +1,8 @@
 # red-thread-plans
 
-The plan side of red-thread: the plan of one ticket, a Markdown file whose acceptance criteria are required by decisions and known facts recorded in one or more investigations (cases). It depends on `red-thread-casefile` to read the cases a plan cites, and never writes into a case directory.
+The plan side of red-thread: the plan of one ticket, a Markdown file whose acceptance criteria are required by decisions and known facts recorded in one or more investigations (cases), and the epic, a Markdown file that cuts larger work into tickets. It depends on `red-thread-casefile` to read the cases a plan cites, and never writes into a case directory.
 
-The skills run it through `bin/redthread-plan`, which starts it with `uv run --no-project` so that nothing is installed into the repository under investigation.
+The skills run it through `bin/redthread-plan` and `bin/redthread-epic`, which start it with `uv run --no-project` so that nothing is installed into the repository under investigation.
 
 ## The plan file
 
@@ -25,6 +25,7 @@ head: 1a2b3c4
 cases:
   C1: 20261126-retry-pool
 lights: null
+branch: null
 epic: null
 issue: null
 ---
@@ -33,6 +34,7 @@ issue: null
 
 ## Intent
 ## Approach
+## Interface
 ## Invariants
 ## Non-goals
 ## Acceptance
@@ -44,7 +46,7 @@ issue: null
 ## Changes
 ```
 
-`status` is `draft`, `accepted` or `done`. `lights` is `"on"` when the owner is in the loop while the work runs and `"off"` when they are away, written with the quotes because YAML reads a bare `on` or `off` as a boolean. `cases` gives each case the plan rests on an alias, and a finding id names a finding through it: `C1.e4` is finding `e4` of case C1, and `C2.T1.e2` is finding `e2` of thread T1 in case C2. Each `- ` line under Acceptance is a criterion, and ends with the finding ids of the live `decision` or `known` findings that require it.
+`status` is `draft`, `accepted` or `done`. `lights` is `"on"` when the owner is in the loop while the work runs and `"off"` when they are away, written with the quotes because YAML reads a bare `on` or `off` as a boolean. `cases` gives each case the plan rests on an alias, and a finding id names a finding through it: `C1.e4` is finding `e4` of case C1, and `C2.T1.e2` is finding `e2` of thread T1 in case C2. Each `- ` line under Acceptance is a criterion, and ends with the finding ids of the live `decision` or `known` findings that require it. `branch` names the branch the ticket is built on, and `null` means one named after the plan's id. `epic` is the id of the epic the ticket belongs to, and `issue` the address of its GitHub issue.
 
 The plan is edited in place. Once it is accepted, each change adds one to `revision` and a line under Changes.
 
@@ -56,5 +58,47 @@ The section headings, in order, and the ones `check` refuses to find empty are i
 | --- | --- |
 | `init --title T --case ID [--case ID ...] [--slug S] [--root R]` | writes `plan.md` with its frontmatter and its section headings, and prints its path. It refuses no case, a case that is not under `.red-thread/`, and a plan that exists already |
 | `check --plan PATH` | reads the plan, or the `plan.md` in a directory, against its cases and names every fault with its line and its fix. It writes nothing |
+| `publish --plan PATH` | writes the issue body to `out/issue.md` beside the plan and prints the `gh` commands that bring the issue in step. It refuses a draft, a plan that belongs to an epic, a body over its line budget, and a title or a body that holds a secret |
+| `close --plan PATH` | prints the `gh` command that closes the issue once the pull request of the plan's branch has merged |
 
-`check` refuses a frontmatter that does not decode, with an unknown key or a bare `lights` value among the reasons, at the first fault. A readable plan is checked whole: no case or a case missing from `.red-thread/`, an accepted or done plan with no `lights`, a missing section heading, Intent, Approach, Acceptance or Tasks left empty, no criterion, a criterion with no finding id, a finding id that is unknown or retired anywhere in the body, and a criterion finding id that is not a `decision` or `known`.
+`publish` and `close` read GitHub through `gh` and change nothing there. Run the commands they print and call them again until they print none. `in step: no command to run` means that GitHub says what the files say. When something waits, or the owner has to know something, the first line is `no command to run now: read what stands below`.
+
+Each body ends with a comment that holds a digest of the text above it. When the body on GitHub no longer matches its own digest, somebody edited it there, and `publish` says so beside the command that would replace it.
+
+`check` refuses a frontmatter that does not decode, with an unknown key or a bare `lights` value among the reasons, at the first fault. So is a value that a ` #` cuts short, because YAML starts a comment there: quote it. A code block that never closes is refused the same way, and a heading inside a closed one is text. A readable plan is checked whole: no case or a case missing from `.red-thread/`, an accepted or done plan with no `lights`, a title or a branch GitHub would refuse, a section heading that is missing, unknown or repeated, a risk without its three parts or whose `tasks` holds more than task numbers or `all`, Intent, Approach, Acceptance or Tasks left empty, no criterion, a criterion with no finding id, a finding id that is unknown or retired anywhere in the body, and a criterion finding id that is not a `decision` or `known`.
+
+## The epic file
+
+```text
+.red-thread/epics/<epic-id>/epic.md
+```
+
+The frontmatter holds `id`, `title`, `status`, `revision`, `created`, `head`, `base` (the branch the work lands on), `cases` and `issue`. The sections are Intent, Non-goals, Tickets and Changes, from `src/red_thread_plans/assets/epic.yaml`. Each ticket is a heading with its slug over one block:
+
+````markdown
+### stop-at-the-cap
+
+```yaml
+delivers: A job that failed five times is not run again.
+why: The owner set the cap at five attempts. (C1.e2)
+worktree: queue
+owns: [src/jobs/retry.py, tests/jobs/test_retry.py]
+after: [count-attempts]
+plan: 20261127-stop-at-the-cap
+```
+````
+
+A worktree is one git worktree and one stack of pull requests, in the order `after` gives. `plan` is `null` until the ticket has a plan, and that plan names the epic in return. A ticket that is no longer wanted keeps its block and gets `dropped` with the reason.
+
+| Command | What it does |
+| --- | --- |
+| `init --title T --base B --case ID [--case ID ...] [--slug S] [--root R]` | writes `epic.md` with its frontmatter and its section headings, and prints its path |
+| `check --epic PATH` | reads the epic with its cases and its tickets' plans, an accepted plan as strictly as its own `check`, names every fault with its fix, and prints the order of each worktree's stack. It writes nothing |
+| `publish --epic PATH` | writes the bodies to `out/epic.md` and `out/tickets/<slug>.md`, and prints the `gh` commands for the epic's issue, its sub-issues, the links between them and the issues of dropped tickets |
+| `close --epic PATH` | prints the `gh` commands that close each ticket whose pull request landed on `base`, then the epic once all have, and the issues of dropped tickets that are still open |
+
+`check` refuses, besides what it refuses in a plan: a ticket block it cannot read, a slug or an owned path in the wrong form, a `why` with no `decision` or `known` behind it, a dependency on a ticket that is not there or is in another worktree, a cycle, two worktrees whose tickets could change the same path, two tickets that share an issue or a branch, a ticket not yet landed that rests on a retired finding, a ticket whose plan is missing or does not name the epic, and a plan that names the epic and that no ticket names.
+
+An owned path without a wildcard covers itself and everything below it.
+
+The words of an issue body and its line budget are in `src/red_thread_plans/assets/issue.yaml`.

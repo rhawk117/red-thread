@@ -4,6 +4,7 @@ argument-hint: '[what went wrong, or the ticket it went wrong in]'
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-plan *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-epic *)
 description: >-
   Handles a fork in the road while the work of a red-thread plan runs: names what diverged from the
   plan and shows it first-hand, sends the scouts in parallel to find out why, classifies the cause,
@@ -74,10 +75,12 @@ EOF
    - **Implementation slip**: the plan is right and the code written for it is wrong. That is a bug: say so, record it, and offer `/red-thread:debug`, which keeps its own case. The plan does not change.
 7. **Choose the adaptation.** Sort every way forward into one of two kinds:
    - **How the work is done**: a different route, a task changed, added or reordered, that still meets every criterion word for word, keeps every invariant and does nothing a non-goal excludes.
-   - **What the plan promises**: the intent, the approach, a criterion's words, an invariant, a non-goal, or a risk's handling.
+   - **What the plan promises**: the intent, the approach, the interface when the plan shows one, a criterion's words, an invariant, a non-goal, or a risk's handling.
 
    With the lights on, put two to four options to the owner, of either kind, each argued at its strongest by cross-examine's rules, one recommended, with the classification and its findings in the question. Record the answer as a `decision` with `source` `user` in the case from step 4, with the `open` finding from step 4 in its `supersedes`, so the board shows the fork as settled.
 8. **Revise the plan.** Edit PLAN in place as the game-plan skill's plan reference says under "Revising": add one to `revision` and one line under Changes, saying what changed and naming the finding behind it. Cut any new or split task by the `red-thread:break-it-down` skill. A change of what the plan promises needs the owner: show them the change, section by section, and ask them to accept it; each new or changed criterion names the decision from step 7 among its finding ids. A change of how the work is done needs only its Changes line, naming the `next` or `decision` finding behind it. Keep `status` and `lights` as they were. Then run `PLANNER check --plan PLAN` and fix every fault it names.
+
+   When the plan has an `issue`, whoever builds the ticket reads that issue and not PLAN, so bring it in step with the `red-thread:publish-issues` skill, which asks the owner before it changes anything. When the plan names an `epic` and the change moves what the ticket delivers, the paths it owns or its place in the stack, the epic is wrong as well: say so and offer `/red-thread:epic` to revise it.
 9. **Report.** Say what diverged, why (the class, with its findings), what changed (how the work is done, or what the plan promises, with the new revision), and what waits for the owner. Then hand back to whoever runs the work. This skill changes no code.
 
 ## With the lights off
@@ -87,6 +90,7 @@ The owner is away, and nobody may change what they were promised. So:
 - Adapt only how the work is done. If a route meets every criterion word for word and keeps every invariant, take it, record it as a `next` finding (what you took instead of the plan's route, and why, so the owner can review it later), and revise the plan's tasks by step 8. Recommend nothing to yourself as a decision; a `decision` is only what the owner chose.
 - Stop for anything that would change a promise. Record an `open` finding that names the fork, the options as you would put them to the owner, argued at their strongest, and the one you would recommend. Work on the touched tasks, and on every task after them, waits.
 - A risk handled by you intervening waits for the owner, whatever else is true.
+- Publish nothing. An issue that no longer matches the revised plan is one of the things that wait for the owner: name it in the report.
 - Report the same way as step 9, with the findings that wait listed first, so the owner finds them when they return.
 
 ## Rules
@@ -101,4 +105,4 @@ The owner is away, and nobody may change what they were promised. So:
 - The divergence is written as expected against observed, and the observation is first-hand.
 - The cause is classified, with the findings that show it.
 - With the lights on, every promise that changed is a decision the owner made and a revision of PLAN. With the lights off, no promise changed, and every fork that would change one is an `open` finding.
-- `PLANNER check --plan PLAN` passes if the plan was revised.
+- `PLANNER check --plan PLAN` passes if the plan was revised, and its issue is in step or named among what waits for the owner.

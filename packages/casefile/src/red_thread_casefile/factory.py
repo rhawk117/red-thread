@@ -1,6 +1,7 @@
 """The edge: builds a case file over a real directory, its git tree and the system clock."""
 
 from dataclasses import dataclass, field
+from itertools import islice
 from typing import TYPE_CHECKING
 
 from red_thread_core.codec import create_json_codec, create_yaml_codec
@@ -33,9 +34,10 @@ class CaseFiles:
 
     def bind(self, directory: Path) -> CaseFile:
         resolved = directory.resolve()
+        root = next(islice(resolved.parents, ROOT_DEPTH, None), resolved)
         return CaseFile(
             repository=DirectoryCaseRepository(directory=resolved),
-            tree=GitSourceTree(root=resolved.parents[ROOT_DEPTH]),
+            tree=GitSourceTree(root=root),
             clock=self.clock,
             wording=self.wording,
             codec=self.yaml,

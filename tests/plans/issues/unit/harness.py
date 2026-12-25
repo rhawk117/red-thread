@@ -1,0 +1,138 @@
+"""A plan's publisher over a plan, a case, a source tree and a tracker held in memory."""
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from red_thread_casefile.domain import CaseLedger, CaseRecord
+from red_thread_core.redaction import create_secret_patterns
+from red_thread_plans.errors import MissingPlanError, PlanExistsError
+from red_thread_plans.issues.services import PLAN_BODY, IssueDesk, PlanPublisher
+from red_thread_plans.packaged import load_issue_wording, load_outline
+from red_thread_plans.services import Planner
+
+from tests.casefile.ledger.builders import QUEUE_LINES, QUEUE_PATH, create_case, create_finding
+from tests.casefile.ledger.memory import MemoryPageStore, MemorySourceTree
+from tests.codec import YAML
+from tests.core.timekeeping.clock import FixedClock
+from tests.plans.document.builders import TITLE, edit_plan, write_sound_plan
+from tests.plans.issues.builders import create_tracked, name_issue
+from tests.plans.issues.memory import MemoryIssueTracker
+
+if TYPE_CHECKING:
+    from red_thread_plans.issues.domain import PullRequest, TrackedIssue
+
+type Edit = tuple[str, str]
+
+CASE_ID = '20261121-retry-queue-slowdown'
+PLAN_PATH = Path('.red-thread/tickets/20261126-cap-retries/plan.md')
+ISSUE = name_issue(1)
+ACCEPTED: tuple[Edit, ...] = (
+    ('status: draft', 'status: accepted'),
+    ('lights: null', "lights: 'on'"),
+)
+DONE: Edit = ('status: accepted', 'status: done')
+PUBLISHED: Edit = ('issue: null', f'issue: {ISSUE}')
+QUOTED_LINE = 3
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class MemoryPlanRepository:
+    path: Path = PLAN_PATH
+    texts: list[str] = field(default_factory=list)
+
+    def exists(self) -> bool:
+        return bool(self.texts)
+
+    def read(self) -> str:
+        if not self.exists():
+            raise MissingPlanError(path=self.path)
+        return self.texts[-1]
+
+    def create(self, text: str) -> Path:
+        if self.exists():
+            raise PlanExistsError(path=self.path)
+        self.texts.append(text)
+        return self.path
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class MemoryCaseShelf:
+    records: dict[str, CaseRecord] = field(default_factory=dict)
+
+    def find(self, case_id: str) -> CaseRecord | None:
+        return self.records.get(case_id)
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class PublisherHarness:
+    plan: MemoryPlanRepository
+    tree: MemorySourceTree
+    tracker: MemoryIssueTracker
+    bodies: MemoryPageStore
+    publisher: PlanPublisher
+
+    @property
+    def body(self) -> str:
+        return self.bodies.files[PLAN_BODY]
+
+    def edit(self, *edits: Edit) -> None:
+        self.plan.texts.append(edit_plan(self.plan.read(), edits))
+
+    def track(self, issue: TrackedIssue) -> None:
+        self.tracker.issues[issue.url] = issue
+
+    def offer(self, branch: str, *pulls: PullRequest) -> None:
+        self.tracker.pulls[branch] = pulls
+
+    def publish_first_issue(self) -> None:
+        self.publisher.publish()
+        self.track(create_tracked(title=TITLE, body=self.body.replace('\n', '\r\n')))
+        self.edit(PUBLISHED)
+
+
+def create_ledger() -> CaseLedger:
+    return CaseLedger(
+        findings=(
+            create_finding(
+                finding_number=1,
+                kind='known',
+                text='the queue keeps the attempts',
+                citation=f'{QUEUE_PATH}:{QUOTED_LINE}',
+                quote=QUEUE_LINES[QUOTED_LINE - 1].strip(),
+            ),
+            create_finding(
+                finding_number=2, kind='decision', text='the cap is five', source='user'
+            ),
+        )
+    )
+
+
+def create_publisher_harness(*edits: Edit) -> PublisherHarness:
+    plan = MemoryPlanRepository(texts=[edit_plan(write_sound_plan(CASE_ID), edits)])
+    tree = MemorySourceTree(files={QUEUE_PATH: QUEUE_LINES})
+    tracker = MemoryIssueTracker()
+    bodies = MemoryPageStore()
+    record = CaseRecord(case=create_case(), ledger=create_ledger())
+    planner = Planner(
+        shelf=MemoryCaseShelf(records={CASE_ID: record}),
+        plan=plan,
+        tree=tree,
+        clock=FixedClock(),
+        outline=load_outline(),
+        codec=YAML,
+    )
+    desk = IssueDesk(
+        tracker=tracker,
+        bodies=bodies,
+        patterns=create_secret_patterns(),
+        wording=load_issue_wording(),
+        codec=YAML,
+    )
+    return PublisherHarness(
+        plan=plan,
+        tree=tree,
+        tracker=tracker,
+        bodies=bodies,
+        publisher=PlanPublisher(planner=planner, desk=desk),
+    )

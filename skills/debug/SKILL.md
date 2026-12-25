@@ -171,7 +171,7 @@ Fold a report into `case.md` by its verdict, under one round heading for the rou
 
 ## 1. Frame
 
-1. Look for a case to resume: `ls .red-thread`. If one covers this failure, run `SCRIPT render --case CASE` and `SCRIPT check --case CASE`, tell the owner what the board says, and continue from the phase the board shows: no surviving hypothesis means phase 4, an approved fix that is not applied means phase 5. Findings the board marks `lead` were recorded at another commit: verify them again before you rely on them.
+1. Look for a case to resume: `ls .red-thread` (`epics` and `tickets` are not cases). If one covers this failure, run `SCRIPT render --case CASE` and `SCRIPT check --case CASE`, tell the owner what the board says, and continue from the phase the board shows: no surviving hypothesis means phase 4, an approved fix that is not applied means phase 5. Findings the board marks `lead` were recorded at another commit: verify them again before you rely on them.
 2. Otherwise ask one AskUserQuestion dialog before any dispatch:
    - Symptom: two or three readings of the request, each one line the owner can disagree with, each naming what fails, where, and the command or observation that will show it fixed.
    - Last known good: a commit, release or date when it worked; never, because the code is new; or unknown. A known good commit makes bisection available.

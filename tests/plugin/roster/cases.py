@@ -12,13 +12,14 @@ if TYPE_CHECKING:
 
 LEAD = 'red-thread:research-lead'
 SKEPTIC = 'red-thread:peer-review'
+DRAFTER = 'red-thread:blueprint'
 SCOUTS = (
     'red-thread:swarm:code-sense',
     'red-thread:swarm:code-lens',
     'red-thread:swarm:web-head',
     'red-thread:swarm:lab-rat',
 )
-SILENT = (*SCOUTS, SKEPTIC)
+SILENT = (*SCOUTS, SKEPTIC, DRAFTER)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -36,7 +37,7 @@ def allowed_pairing_params() -> list[ParameterSet]:
     ]
     by_the_primary = [
         Pairing(name=f'primary-to-{agent.removeprefix("red-thread:")}', caller=None, callee=agent)
-        for agent in (LEAD, SKEPTIC, *SCOUTS)
+        for agent in (LEAD, SKEPTIC, DRAFTER, *SCOUTS)
     ]
     untouched = [
         Pairing(name='lead-to-an-agent-outside-the-plugin', caller=LEAD, callee='general-purpose'),
@@ -55,6 +56,7 @@ def refused_pairing_params() -> list[ParameterSet]:
     by_the_lead = [
         Pairing(name='lead-to-another-lead', caller=LEAD, callee=LEAD),
         Pairing(name='lead-to-the-skeptic', caller=LEAD, callee=SKEPTIC),
+        Pairing(name='lead-to-the-drafter', caller=LEAD, callee=DRAFTER),
         Pairing(name='lead-to-an-unknown-plugin-agent', caller=LEAD, callee='red-thread:nobody'),
         Pairing(name='lead-under-its-bare-name', caller='research-lead', callee=SKEPTIC),
     ]

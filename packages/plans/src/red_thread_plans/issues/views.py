@@ -1,0 +1,38 @@
+"""A report as text: the commands to run in order, what waits, and what the owner should know."""
+
+import shlex
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from red_thread_plans.issues.domain import Report, Step
+
+IN_STEP = 'in step: no command to run'
+HELD = 'no command to run now: read what stands below'
+
+
+def write_step(number: int, step: Step) -> str:
+    return f'{number}. {step.purpose}\n   {shlex.join(step.command)}'
+
+
+def write_list(title: str, items: tuple[str, ...]) -> tuple[str, ...]:
+    if not items:
+        return ()
+    listed = '\n'.join(f'- {item}' for item in items)
+    return (f'{title}:\n{listed}',)
+
+
+def write_steps(report: Report) -> tuple[str, ...]:
+    if not report.steps:
+        return (HELD if report.waiting or report.notes else IN_STEP,)
+    count = len(report.steps)
+    commands = 'command' if count == 1 else 'commands'
+    opening = f'{count} {commands} to run in this order. Nothing on GitHub has changed yet.'
+    return (opening, *(write_step(number, step) for number, step in enumerate(report.steps, 1)))
+
+
+def write_report(report: Report) -> str:
+    return '\n\n'.join((
+        *write_steps(report),
+        *write_list('waiting', report.waiting),
+        *write_list('notes', report.notes),
+    ))

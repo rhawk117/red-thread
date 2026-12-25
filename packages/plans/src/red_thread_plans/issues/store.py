@@ -1,0 +1,66 @@
+"""GitHub as the publisher reads it: issues and pull requests through gh, and nothing written."""
+
+import asyncio
+import shlex
+import shutil
+from asyncio.subprocess import PIPE
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
+
+from red_thread_core.codec import create_json_codec
+from red_thread_core.errors import MalformedDocumentError
+
+from red_thread_plans.issues.domain import PullRequest, TrackedIssue
+from red_thread_plans.issues.errors import GhAnswerError, GhFailedError, MissingGhError
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from red_thread_core.codec import Codec
+
+GH = 'gh'
+ISSUE_FIELDS = 'url,title,body,state,parent,blockedBy'
+PULL_FIELDS = 'url,state,baseRefName,mergedAt'
+
+
+@runtime_checkable
+class IssueTracker(Protocol):
+    def find_issue(self, url: str) -> TrackedIssue: ...
+
+    def list_pulls(self, branch: str) -> tuple[PullRequest, ...]: ...
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class GhIssueTracker:
+    root: Path
+    program: str = GH
+    codec: Codec = field(default_factory=create_json_codec)
+
+    async def run(self, program: str, arguments: tuple[str, ...]) -> bytes:
+        child = await asyncio.create_subprocess_exec(
+            program, *arguments, cwd=self.root, stdout=PIPE, stderr=PIPE
+        )
+        out, err = await child.communicate()
+        if child.returncode != 0:
+            command = shlex.join((GH, *arguments))
+            raise GhFailedError(command=command, reason=err.decode(errors='replace').strip())
+
+        return out
+
+    def read[T](self, shape: type[T], *arguments: str) -> T:
+        program = shutil.which(self.program)
+        if program is None:
+            raise MissingGhError(program=self.program)
+
+        decoded = self.codec.decode(asyncio.run(self.run(program, arguments)), shape)
+        if isinstance(decoded, MalformedDocumentError):
+            raise GhAnswerError(command=shlex.join((GH, *arguments)), reason=decoded.reason)
+
+        return decoded
+
+    def find_issue(self, url: str) -> TrackedIssue:
+        return self.read(TrackedIssue, 'issue', 'view', url, '--json', ISSUE_FIELDS)
+
+    def list_pulls(self, branch: str) -> tuple[PullRequest, ...]:
+        chosen = ('--state=all', f'--head={branch}')
+        return self.read(tuple[PullRequest, ...], 'pr', 'list', *chosen, '--json', PULL_FIELDS)

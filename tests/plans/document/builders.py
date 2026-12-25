@@ -56,4 +56,4 @@ def edit_plan(text: str, edits: Sequence[tuple[str, str]]) -> str:
 
 
 def find_line_number(text: str, line: str) -> int:
-    return text.splitlines().index(line) + 1
+    return text.split('\n').index(line) + 1
