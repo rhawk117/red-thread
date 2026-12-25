@@ -190,6 +190,8 @@ CHECK: uv run ty check
 Required: PLAN, HEAD (the `head` of the plan). Give NAVIGATE every time. SCOPE, KNOWN and CHECK are optional: for a ticket of an epic SCOPE is what the ticket owns, and CHECK saves it the search for the type checker.
 
 - Its worktree holds committed files only, like `lab-rat`'s. Name uncommitted work the ticket touches in KNOWN: a surface that rests on it comes back BLOCKED, and has to wait until that work is committed.
+- A surface that rests on the code of a ticket below in the stack comes back BLOCKED as well while that code is not in the tree at HEAD, whatever KNOWN says about it. Do not offer the preview for it: once that ticket has landed, a revision of the plan can ask for one.
+- It reads the instruction files the repository holds at HEAD (`CLAUDE.md`, `AGENTS.md` and `.claude/rules/`) itself. Give a convention in KNOWN only when it stands in none of them.
 - `checked` says how far the surface was proven: `types` means the type checker read it together with its callers, `syntax` that it parses, `none` that nobody checked it. Tell the owner which, in those words.
 - Choices lists what the plan left open and the agent decided. Those are the owner's to confirm before the text goes into the plan.
 - It writes no implementation, and nothing it wrote is merged.
@@ -199,8 +201,8 @@ Required: PLAN, HEAD (the `head` of the plan). Give NAVIGATE every time. SCOPE, 
 `lab-rat` and `blueprint` each work in a git worktree that Claude Code makes under `.claude/worktrees/`, on a branch of its own. Claude Code removes it only when the agent left it as it was, and one that checked out a commit or wrote a file did not. The worktree and its branch then stay in the repository, and the result of your dispatch names the path. Once you have used the report and need no second look, remove what that result named:
 
 ```sh
-git worktree remove --force .claude/worktrees/agent-a1b2c3
-git branch -D worktree-agent-a1b2c3
+git worktree remove --force '.claude/worktrees/agent-a1b2c3'
+git branch -D 'worktree-agent-a1b2c3'
 ```
 
 - Remove only a path that the result of your own dispatch named. Another session's agents work in the same directory, and `--force` discards what they have not reported yet.
