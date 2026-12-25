@@ -42,6 +42,16 @@ def cut_value_cases() -> pytest.MarkDecorator:
         'wrapped-item-of-a-list': ('delivers:\n  - as asked in\n    #12 and kept', 2),
         'wrapped-below-a-blank-line': ('delivers: as asked in\n\n  #12', 1),
         'wrapped-with-windows-line-ends': ('delivers: as asked in\r\n  #12\r\n', 1),
+        'wrapped-attribute': ('delivers: put back the\n  #[derive(Clone)] on Job', 1),
+        'wrapped-shebang': ('delivers: the script starts with\n  #!/bin/sh and stops', 1),
+        'wrapped-quote': ('delivers: the page links to\n  #"top"', 1),
+        'wrapped-brace': ('delivers: the template holds\n  #{name}', 1),
+        'wrapped-dash': ('delivers: the flag is\n  #-x', 1),
+        'wrapped-second-hash': ('delivers: the heading starts with\n  ## and a blank', 1),
+        'wrapped-below-one-word': ('delivers: Fixes\n  #12 and the retry pool', 1),
+        'wrapped-number-with-a-colon': ('delivers: Fixes\n  #12: the retry pool', 1),
+        'wrapped-attribute-below-one-word': ('delivers: Restore\n  #[derive(Clone)]', 1),
+        'wrapped-below-nothing': ('slug: cap\ndelivers:\n  #12 and the retry pool', 2),
     }
     cut = (CutValue(name=name, text=text, line=line) for name, (text, line) in cases.items())
     return pytest.mark.parametrize('cut', as_params(cut))
@@ -53,6 +63,9 @@ def whole_value_cases() -> pytest.MarkDecorator:
         'line-of-its-own': ('# what it brings\nvalue: keeps its count', 'keeps its count'),
         'remark-below': ('value: keeps its count\n  # the owner said so', 'keeps its count'),
         'key-commented-out-below': ('value: keeps its count\n#other: 12', 'keeps its count'),
+        'nested-key-commented-out-below-one-word': ('value: draft\n  #page_url: x', 'draft'),
+        'nested-key-with-no-value-commented-out': ('value: draft\n  #lights:', 'draft'),
+        'remark-below-one-word': ('value: draft\n  # or accepted', 'draft'),
         'hash-inside-a-word': ('value: a repo#12 reference', 'a repo#12 reference'),
         'quoted': ('value: "see #12"  # the owner', 'see #12'),
         'block': ('value: |-\n  see #12', 'see #12'),

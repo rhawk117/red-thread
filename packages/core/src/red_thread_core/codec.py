@@ -20,7 +20,8 @@ TEXT_ENCODING = 'utf-8'
 UNREADABLE = (msgspec.DecodeError, ValueError, LookupError, AttributeError)
 LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
 COMMENT = re.compile(r'[ \t]+#(?P<word>\S)?')
-WRAPPED_COMMENT = re.compile(r'\s*\n[ \t]+#\w')
+WRAPPED_COMMENT = re.compile(r'\s*\n[ \t]+#\S')
+COMMENTED_KEY = re.compile(r'\s*\n[ \t]+#[A-Za-z_][\w-]*:(?:\s|$)')
 CUT_VALUE = 'line {line}: " #" starts a comment in YAML and would cut this value short: quote it'
 REPEATED_KEY = (
     'line {line}: the key {key!r} is there already, and only one of the two would be read'
@@ -45,15 +46,23 @@ class PlainValue(DTO, frozen=True, kw_only=True, gc=False):
     end: int
     line: int
 
-    def is_cut_in(self, document: str) -> bool:
-        has_words = ' ' in self.text
-        if has_words and WRAPPED_COMMENT.match(document, self.end):
-            return True
+    @property
+    def has_words(self) -> bool:
+        return ' ' in self.text
 
+    def loses_next_line(self, document: str) -> bool:
+        if WRAPPED_COMMENT.match(document, self.end) is None:
+            return False
+        return self.has_words or COMMENTED_KEY.match(document, self.end) is None
+
+    def loses_rest_of_line(self, document: str) -> bool:
         comment = COMMENT.match(document, self.end)
         if comment is None:
             return False
-        return has_words or comment['word'] is not None
+        return self.has_words or comment['word'] is not None
+
+    def is_cut_in(self, document: str) -> bool:
+        return self.loses_next_line(document) or self.loses_rest_of_line(document)
 
 
 def list_plain_values(document: str) -> Iterator[PlainValue]:
