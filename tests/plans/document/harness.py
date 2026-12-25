@@ -1,15 +1,20 @@
 """A plan read and checked against a case whose findings are known, for the plan tests."""
 
+from pathlib import Path
+
 from red_thread_casefile.domain import CaseLedger
-from red_thread_plans.domain import PlanDocument
+from red_thread_plans.domain import PLAN_FILE, TICKET_HOME, PlanDocument
 from red_thread_plans.packaged import load_outline
 from red_thread_plans.policy import PlanPolicy, create_grounds
 from red_thread_plans.schemas import read_plan
 
 from tests.casefile.ledger.builders import create_finding
 from tests.codec import YAML
+from tests.plans.document.builders import PLAN_ID
 
 CASE_ID = '20261121-retry-queue-slowdown'
+STATE = Path('/repository/.red-thread')
+PLAN_PATH = STATE.joinpath(TICKET_HOME, PLAN_ID, PLAN_FILE)
 
 
 def create_ledger() -> CaseLedger:
@@ -32,6 +37,7 @@ def read_document(text: str) -> PlanDocument:
 
 def create_policy(text: str) -> PlanPolicy:
     return PlanPolicy(
+        path=PLAN_PATH,
         document=read_document(text),
         grounds=create_grounds({'C1': create_ledger()}),
         outline=load_outline(),

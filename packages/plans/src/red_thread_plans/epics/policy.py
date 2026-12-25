@@ -24,7 +24,7 @@ from red_thread_plans.epics.sharing import SharingPolicy
 from red_thread_plans.epics.util import describe_owned_fault, find_repeats
 from red_thread_plans.errors import NoCasesError, UnknownCaseError
 from red_thread_plans.fields import get_branch_problem, get_issue_problem, get_title_problem
-from red_thread_plans.policy import CitationPolicy, SectionPolicy
+from red_thread_plans.policy import CitationPolicy, SectionPolicy, allow_history
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -147,7 +147,8 @@ class EpicPolicy:
 
     def get_prose_issues(self) -> Problems:
         citations = self.create_citations(self.document.frontmatter)
-        return tuple(chain.from_iterable(map(citations.get_line_issues, self.document.prose)))
+        found = chain.from_iterable(map(citations.get_line_issues, self.document.prose))
+        return allow_history(found, self.document.sections)
 
     def list_shape_issues(self) -> Problems:
         document = self.document

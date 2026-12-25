@@ -1,6 +1,7 @@
 """Plan text both ways: the frontmatter as YAML between fences, and the body cut into sections."""
 
 import re
+from itertools import pairwise
 from typing import TYPE_CHECKING
 
 from red_thread_core.dto import DTO
@@ -21,13 +22,16 @@ from red_thread_plans.domain import (
     ITEM,
     LISTED,
     RISKS,
+    SUBHEADING,
     Frontmatter,
     PlanDocument,
     Risk,
     Section,
     find_section,
+    list_item_lines,
 )
 from red_thread_plans.errors import PlanShapeError
+from red_thread_plans.hints import explain_fault
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -37,28 +41,29 @@ if TYPE_CHECKING:
 
     from red_thread_plans.domain import Outline
 
-LIGHTS_FIELD = '$.lights'
-LIGHTS_HINT = (
-    'write lights: "on" or lights: "off" with the quotes, because YAML reads a bare on or off'
-    ' as true or false'
-)
+TITLE_HEADING = '# '
+BLANK = Line(number=0, text='')
 FENCE_REASONS = FenceReasons(
     no_opening='it does not open with a --- line',
     no_closing='its frontmatter has no closing --- line',
 )
 RISK_HEAD = re.compile(r'- (?P<name>R[1-9]\d*): (?P<subject>.+)')
 RISK_FIELD = re.compile(r'- (?P<part>signal|tasks|handling): (?P<text>.+)')
+NO_RISK = re.compile(r'none(?:[.:,].*)?', re.IGNORECASE)
 
 
-def cut_sections(lines: tuple[Line, ...]) -> tuple[Section, ...]:
-    return tuple(
-        Section(
-            title=cut.head.text.removeprefix(HEADING).strip(),
-            number=cut.head.number,
-            lines=cut.body,
-        )
-        for cut in cut_at(lines, HEADING, find_fenced(lines)).parts
-    )
+def create_section(cut: Cut) -> Section:
+    title = cut.head.text.removeprefix(HEADING).strip()
+    return Section(title=title, number=cut.head.number, lines=cut.body)
+
+
+def find_stray(preamble: Iterable[Line]) -> Line | None:
+    written = (line for line in preamble if not line.is_blank)
+    first = next(written, None)
+    if first is None or not first.text.startswith(TITLE_HEADING):
+        return first
+
+    return next(written, None)
 
 
 def fold_lines(lines: Iterable[Line]) -> str:
@@ -76,7 +81,20 @@ class RiskBlock(DTO, frozen=True, kw_only=True, gc=False):
     stray: Line | None = None
 
 
-def find_listed(lines: Iterable[Line], read: frozenset[int] = frozenset()) -> Line | None:
+def opens_block(before: Line, after: Line) -> bool:
+    if after.is_blank:
+        return False
+
+    is_marked = LISTED.fullmatch(after.text) or SUBHEADING.fullmatch(after.text)
+    return before.is_blank or is_marked is not None
+
+
+def find_loose(lines: Iterable[Line]) -> Line | None:
+    opened = (after for before, after in pairwise((BLANK, *lines)) if opens_block(before, after))
+    return next((line for line in opened if not NO_RISK.fullmatch(line.text)), None)
+
+
+def find_unread(lines: Iterable[Line], read: frozenset[int]) -> Line | None:
     listed = (line for line in lines if LISTED.fullmatch(line.text))
     return next((line for line in listed if line.number not in read), None)
 
@@ -89,8 +107,8 @@ def read_risk_field(cut: Cut) -> RiskField | None:
 
 
 def read_risk(cut: Cut) -> RiskBlock:
-    nested = tuple(line.replace_with(text=line.mark) for line in cut.body)
-    parts = cut_at(nested, ITEM)
+    _, *body = list_item_lines(cut)
+    parts = cut_at(tuple(line.replace_with(text=line.mark) for line in body), ITEM)
     head = RISK_HEAD.fullmatch(fold_lines((cut.head, *parts.preamble)))
     if head is None:
         return RiskBlock(stray=cut.head)
@@ -104,25 +122,21 @@ def read_risk(cut: Cut) -> RiskBlock:
         parts={part: field.text for part, field in first.items()},
     )
     read = frozenset(field.line for field in first.values())
-    return RiskBlock(risk=risk, stray=None if risk.missing else find_listed(cut.body, read))
+    stray = find_unread(body, read) or next(iter(cut.body[len(body) :]), None)
+    return RiskBlock(risk=risk, stray=None if risk.missing else stray)
 
 
 def read_risks(sections: Sequence[Section]) -> tuple[RiskBlock, ...]:
     section = find_section(sections, RISKS)
     cuts = cut_at(() if section is None else section.lines, ITEM)
-    return (RiskBlock(stray=find_listed(cuts.preamble)), *map(read_risk, cuts.parts))
-
-
-def explain_shape(error: MalformedDocumentError) -> PlanShapeError:
-    reason = error.reason
-    hint = LIGHTS_HINT if LIGHTS_FIELD in reason else None
-    return PlanShapeError(reason=reason, hint=hint)
+    return (RiskBlock(stray=find_loose(cuts.preamble)), *map(read_risk, cuts.parts))
 
 
 def decode_frontmatter(codec: Codec, text: str) -> Frontmatter | PlanShapeError:
     decoded = codec.decode(text, Frontmatter)
     if isinstance(decoded, MalformedDocumentError):
-        return explain_shape(decoded)
+        fault = explain_fault(codec, text, decoded.reason)
+        return PlanShapeError(reason=fault.reason, hint=fault.hint)
 
     return decoded
 
@@ -130,6 +144,7 @@ def decode_frontmatter(codec: Codec, text: str) -> Frontmatter | PlanShapeError:
 class Halves(DTO, frozen=True, kw_only=True, gc=False):
     front: str
     sections: tuple[Section, ...]
+    stray: Line | None = None
 
 
 def describe_open_fence(opening: Line) -> PlanShapeError:
@@ -150,7 +165,12 @@ def split_document(text: str) -> Halves | PlanShapeError:
     if opening is not None:
         return describe_open_fence(opening)
 
-    return Halves(front='\n'.join(('', *split.front)), sections=cut_sections(body))
+    cuts = cut_at(body, HEADING, find_fenced(body))
+    return Halves(
+        front='\n'.join(('', *split.front)),
+        sections=tuple(map(create_section, cuts.parts)),
+        stray=find_stray(cuts.preamble),
+    )
 
 
 def read_plan(codec: Codec, text: str) -> PlanDocument | PlanShapeError:
@@ -169,6 +189,7 @@ def read_plan(codec: Codec, text: str) -> PlanDocument | PlanShapeError:
         sections=sections,
         risks=tuple(block.risk for block in blocks if block.risk is not None),
         stray_risk_lines=tuple(block.stray for block in blocks if block.stray is not None),
+        stray=halves.stray,
     )
 
 

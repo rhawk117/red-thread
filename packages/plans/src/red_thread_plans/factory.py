@@ -10,12 +10,13 @@ from red_thread_core.redaction import create_secret_patterns
 from red_thread_core.store import DirectoryPageStore, GitSourceTree
 from red_thread_core.timekeeping import SystemClock
 
+from red_thread_plans.domain import STATE_DEPTH
 from red_thread_plans.errors import MisplacedFileError
 from red_thread_plans.issues.services import IssueDesk, PlanPublisher
 from red_thread_plans.issues.store import GH, GhIssueTracker
 from red_thread_plans.packaged import load_issue_wording, load_outline
 from red_thread_plans.services import Planner
-from red_thread_plans.store import DirectoryCaseShelf, FilePlanRepository
+from red_thread_plans.store import DirectoryCaseShelf, FilePlanRepository, is_placed
 
 if TYPE_CHECKING:
     from red_thread_core.codec import Codec
@@ -23,7 +24,6 @@ if TYPE_CHECKING:
 
     from red_thread_plans.domain import Outline
 
-STATE_DEPTH = 2
 ROOT_DEPTH = 3
 BODY_HOME = 'out'
 
@@ -35,12 +35,12 @@ class Placement(DTO, frozen=True, kw_only=True, gc=False):
 
 
 def locate(path: Path) -> Placement:
-    file = path.resolve()
-    parents = tuple(file.parents)
-    if len(parents) <= ROOT_DEPTH:
-        raise MisplacedFileError(path=file)
+    resolved = path.resolve()
+    file = next(filter(is_placed, (resolved, path.absolute())), None)
+    if file is None:
+        raise MisplacedFileError(path=resolved)
 
-    return Placement(file=file, state=parents[STATE_DEPTH], root=parents[ROOT_DEPTH])
+    return Placement(file=file, state=file.parents[STATE_DEPTH], root=file.parents[ROOT_DEPTH])
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

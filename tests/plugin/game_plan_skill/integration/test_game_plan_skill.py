@@ -10,6 +10,7 @@ from red_thread_plans.policy import Grounds, PlanPolicy
 from red_thread_plans.schemas import read_plan
 
 from tests.codec import YAML
+from tests.plans.document.harness import PLAN_PATH
 from tests.plugin.frontmatter import read_frontmatter_lines, read_scalar
 
 if TYPE_CHECKING:
@@ -61,6 +62,7 @@ class TestGamePlanSkill:
         documents = tuple(map(self.read_example, plan_examples))
         policies = (
             PlanPolicy(
+                path=PLAN_PATH,
                 document=document,
                 grounds=Grounds(),
                 missing=document.frontmatter.cases,

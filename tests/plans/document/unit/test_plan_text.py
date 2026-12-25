@@ -1,4 +1,4 @@
-"""Plan text both ways: init's skeleton reads back whole, and a broken frontmatter says why."""
+"""Plan text both ways: init's skeleton reads back whole, and each part keeps its line."""
 
 import string
 from dataclasses import dataclass
@@ -7,12 +7,11 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_plans.domain import Frontmatter, PlanDocument
-from red_thread_plans.errors import PlanShapeError
 from red_thread_plans.packaged import load_outline
-from red_thread_plans.schemas import LIGHTS_HINT, read_plan, write_plan
+from red_thread_plans.schemas import read_plan, write_plan
 
 from tests.codec import YAML
-from tests.params import as_labelled_params, as_params
+from tests.params import as_params
 from tests.plans.document.builders import (
     CASE_LINE,
     CREATED,
@@ -26,38 +25,6 @@ from tests.plans.document.builders import (
 from tests.plans.document.harness import CASE_ID, read_document
 
 LINE_SEPARATOR = chr(0x2028)
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class ShapeFault:
-    name: str
-    edits: tuple[tuple[str, str], ...]
-    hint: str | None = None
-    marks: tuple[pytest.MarkDecorator, ...] = ()
-
-
-def plan_shape_fault_cases() -> pytest.MarkDecorator:
-    unopened = ShapeFault(name='no-opening-fence', edits=(('---\n', ''),))
-    unclosed = ShapeFault(name='no-closing-fence', edits=(('---\n\n#', '\n#'),))
-    stray = ShapeFault(name='unknown-key', edits=(('status:', 'owner: me\nstatus:'),))
-    bare = ShapeFault(name='bare-lights', edits=(('lights: null', 'lights: on'),), hint=LIGHTS_HINT)
-    blank = ShapeFault(name='blank-branch', edits=(('branch: null', "branch: ' '"),))
-    undated = ShapeFault(
-        name='impossible-date',
-        edits=((f'created: {CREATED}', 'created: 2026-02-30'),),
-    )
-    mistagged = ShapeFault(
-        name='value-its-tag-cannot-hold',
-        edits=(('head: null', 'head: !!int x'),),
-    )
-    return pytest.mark.parametrize(
-        'fault', as_params((unopened, unclosed, stray, bare, blank, undated, mistagged))
-    )
-
-
-def frontmatter_key_cases() -> pytest.MarkDecorator:
-    keys = {field.name: field.name for field in Frontmatter.fields()}
-    return pytest.mark.parametrize('key', as_labelled_params(keys))
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -76,10 +43,6 @@ def plan_branch_choice_cases() -> pytest.MarkDecorator:
 
 def read_sound_plan() -> PlanDocument:
     return read_document(write_sound_plan(CASE_ID))
-
-
-def find_key_line(text: str, key: str) -> str:
-    return next(line for line in text.splitlines() if line.startswith(f'{key}:'))
 
 
 class TestWritePlan:
@@ -160,20 +123,10 @@ class TestReadPlan:
         assert isinstance(document, PlanDocument), document
         assert document.frontmatter.work_branch == choice.branch
 
-    @plan_shape_fault_cases()
-    def test_a_broken_frontmatter_is_refused_with_its_hint(self, fault: ShapeFault) -> None:
-        refused = read_plan(YAML, edit_plan(write_sound_plan(CASE_ID), fault.edits))
+    def test_a_numbered_line_of_a_code_block_is_not_a_task(self) -> None:
+        tasks = SOUND_SECTIONS['Tasks']
+        listing = f'{tasks}\n\n~~~\n9. a line the program prints\n~~~'
 
-        assert isinstance(refused, PlanShapeError)
-        assert refused.hint == fault.hint
+        document = read_document(edit_plan(write_sound_plan(CASE_ID), ((tasks, listing),)))
 
-    @frontmatter_key_cases()
-    def test_a_yaml_error_names_the_line_of_the_file(self, key: str) -> None:
-        sound = write_sound_plan(CASE_ID)
-        broken = f'{key}: @'
-        text = edit_plan(sound, ((find_key_line(sound, key), broken),))
-
-        refused = read_plan(YAML, text)
-
-        assert isinstance(refused, PlanShapeError)
-        assert f'line {find_line_number(text, broken)},' in refused.reason
+        assert document.task_numbers == {1, 2}

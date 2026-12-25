@@ -2,40 +2,52 @@
 
 from dataclasses import dataclass, field
 from itertools import chain
+from pathlib import PurePath
 from typing import TYPE_CHECKING
 
 from red_thread_plans.domain import (
     ACCEPTANCE,
+    ALIAS,
+    CHANGES,
     RESTING_KINDS,
     SETTLED,
     find_cited_finding_ids,
     find_section,
+    find_shorthand,
+    find_state,
 )
 from red_thread_plans.errors import (
+    CasePathError,
+    EmptyCasesError,
     EmptySectionError,
     GroundlessCriterionError,
-    IncompleteRiskError,
-    MalformedRiskTasksError,
+    MalformedAliasError,
     MissingSectionError,
-    NoCasesError,
     NoCriteriaError,
     PlanError,
-    RepeatedRiskError,
     RepeatedSectionError,
     RetiredFindingError,
+    ShorthandError,
     StrayRiskError,
+    StrayTextError,
     UnknownCaseError,
     UnknownFindingError,
-    UnknownHandlingError,
-    UnknownRiskTaskError,
     UnknownSectionError,
+    UnlistedCaseError,
     UnsetLightsError,
     WrongFindingKindError,
 )
-from red_thread_plans.fields import get_branch_problem, get_issue_problem, get_title_problem
+from red_thread_plans.fields import (
+    get_branch_problem,
+    get_id_problem,
+    get_issue_problem,
+    get_title_problem,
+)
+from red_thread_plans.risks import RiskPolicy
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
+    from pathlib import Path
 
     from red_thread_casefile.domain import CaseFinding, CaseLedger
     from red_thread_core.lines import Line
@@ -45,7 +57,6 @@ if TYPE_CHECKING:
         Frontmatter,
         Outline,
         PlanDocument,
-        Risk,
         Section,
     )
 
@@ -56,8 +67,13 @@ type Problems = tuple[PlanError, ...]
 class Grounds:
     live: Mapping[str, CaseFinding] = field(default_factory=dict)
     known: frozenset[str] = frozenset()
+    aliases: frozenset[str] = frozenset()
 
     def get_finding_id_problem(self, line: int, finding_id: str) -> PlanError | None:
+        alias = find_alias(finding_id)
+        if alias not in self.aliases:
+            return UnlistedCaseError(line=line, finding_id=finding_id, alias=alias)
+
         if finding_id not in self.known:
             return UnknownFindingError(line=line, finding_id=finding_id)
 
@@ -87,7 +103,7 @@ def create_grounds(ledgers: Mapping[str, CaseLedger]) -> Grounds:
     known = frozenset(
         f'{alias}.{finding_id}' for alias, ledger in cited for finding_id in ledger.finding_ids
     )
-    return Grounds(live=live, known=known)
+    return Grounds(live=live, known=known, aliases=frozenset(ledgers))
 
 
 def find_alias(finding_id: str) -> str:
@@ -96,6 +112,40 @@ def find_alias(finding_id: str) -> str:
 
 def drop_retired(problems: Iterable[PlanError]) -> Problems:
     return tuple(problem for problem in problems if not isinstance(problem, RetiredFindingError))
+
+
+def allow_history(problems: Iterable[PlanError], sections: Iterable[Section]) -> Problems:
+    changes = find_section(sections, CHANGES)
+    history = {line.number for line in (() if changes is None else changes.lines)}
+    return tuple(
+        problem
+        for problem in problems
+        if not (isinstance(problem, RetiredFindingError) and problem.line in history)
+    )
+
+
+def get_shorthand_issues(lines: tuple[Line, ...]) -> Problems:
+    return tuple(
+        ShorthandError(line=found.number, written=found.text) for found in find_shorthand(lines)
+    )
+
+
+def get_alias_issues(cases: Mapping[str, str]) -> Problems:
+    return tuple(
+        MalformedAliasError(alias=alias, case_id=case_id)
+        for alias, case_id in cases.items()
+        if not ALIAS.fullmatch(alias)
+    )
+
+
+def explain_missing_case(
+    alias: str | None, case_id: str, state: Path | None = None
+) -> CasePathError | UnknownCaseError:
+    name = PurePath(case_id).name
+    if name not in {'', case_id}:
+        return CasePathError(alias=alias, case_id=case_id, name=name)
+
+    return UnknownCaseError(alias=alias, case_id=case_id, state=state)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -132,6 +182,10 @@ class CitationPolicy:
 class SectionPolicy:
     sections: tuple[Section, ...]
     outline: Outline
+    stray: Line | None = None
+
+    def get_stray_problem(self) -> StrayTextError | None:
+        return None if self.stray is None else StrayTextError(line=self.stray.number)
 
     def get_section_problem(self, title: str) -> MissingSectionError | EmptySectionError | None:
         section = find_section(self.sections, title)
@@ -157,36 +211,8 @@ class SectionPolicy:
 
     def get_section_issues(self) -> Problems:
         held = map(self.get_section_problem, self.outline.sections)
-        return tuple(filter(None, (*held, *map(self.get_heading_problem, self.sections))))
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class RiskPolicy:
-    risk: Risk
-    task_numbers: frozenset[int]
-    taken: frozenset[str] = frozenset()
-
-    def get_risk_problem(self) -> PlanError | None:
-        if self.risk.name in self.taken:
-            return RepeatedRiskError(risk=self.risk)
-
-        if self.risk.missing:
-            return IncompleteRiskError(risk=self.risk)
-
-        if not self.risk.has_known_handling:
-            return UnknownHandlingError(risk=self.risk)
-
-        return self.get_tasks_problem()
-
-    def get_tasks_problem(self) -> MalformedRiskTasksError | UnknownRiskTaskError | None:
-        if not self.risk.has_task_list:
-            return MalformedRiskTasksError(risk=self.risk)
-
-        unknown = next((task for task in self.risk.tasks if task not in self.task_numbers), None)
-        if unknown is not None:
-            return UnknownRiskTaskError(risk=self.risk, task=unknown)
-
-        return None
+        headed = map(self.get_heading_problem, self.sections)
+        return tuple(filter(None, (self.get_stray_problem(), *held, *headed)))
 
 
 def get_lights_problem(frontmatter: Frontmatter) -> UnsetLightsError | None:
@@ -197,6 +223,7 @@ def get_lights_problem(frontmatter: Frontmatter) -> UnsetLightsError | None:
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class PlanPolicy:
+    path: Path
     document: PlanDocument
     grounds: Grounds
     outline: Outline
@@ -215,16 +242,19 @@ class PlanPolicy:
 
     def get_frontmatter_issues(self) -> Problems:
         frontmatter = self.document.frontmatter
+        branch = frontmatter.branch
+        state = find_state(self.path)
         unknown = (
-            UnknownCaseError(alias=alias, case_id=case_id)
-            for alias, case_id in self.missing.items()
+            explain_missing_case(alias, case_id, state) for alias, case_id in self.missing.items()
         )
         found = (
+            get_id_problem(frontmatter.id, self.path.parent.name),
             get_title_problem(frontmatter.title),
-            None if frontmatter.cases else NoCasesError(),
+            None if frontmatter.cases else EmptyCasesError(),
+            *get_alias_issues(frontmatter.cases),
             *unknown,
             get_lights_problem(frontmatter),
-            get_branch_problem('branch', frontmatter.work_branch),
+            None if branch is None else get_branch_problem('branch', branch),
             get_issue_problem(frontmatter.issue),
         )
         return tuple(filter(None, found))
@@ -236,7 +266,10 @@ class PlanPolicy:
         return NoCriteriaError(line=acceptance.number)
 
     def get_section_issues(self) -> Problems:
-        policy = SectionPolicy(sections=self.document.sections, outline=self.outline)
+        document = self.document
+        policy = SectionPolicy(
+            sections=document.sections, outline=self.outline, stray=document.stray
+        )
         return (*policy.get_section_issues(), *filter(None, (self.get_criteria_problem(),)))
 
     def get_criterion_issues(self, criterion: Criterion) -> Problems:
@@ -250,7 +283,9 @@ class PlanPolicy:
         read = {line.number for criterion in criteria for line in criterion.lines}
         others = (line for line in self.document.lines if line.number not in read)
         cited = map(self.citations.get_line_issues, others)
-        return tuple(chain.from_iterable((*cited, *map(self.get_criterion_issues, criteria))))
+        checked = (*cited, *map(self.get_criterion_issues, criteria))
+        kept = allow_history(chain.from_iterable(checked), self.document.sections)
+        return (*get_shorthand_issues(self.document.lines), *kept)
 
     def get_risk_issues(self) -> Problems:
         task_numbers = self.document.task_numbers

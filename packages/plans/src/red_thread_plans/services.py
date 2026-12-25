@@ -9,15 +9,10 @@ from red_thread_casefile.domain import CaseRecord, shorten_head
 from red_thread_casefile.services.casefile import EXCLUDED
 from red_thread_core.dto import DTO
 
-from red_thread_plans.domain import Frontmatter, PlanDocument
-from red_thread_plans.errors import (
-    NoCasesError,
-    PlanRejectedError,
-    PlanShapeError,
-    UnknownCaseError,
-)
+from red_thread_plans.domain import Frontmatter, PlanDocument, find_state
+from red_thread_plans.errors import NoCasesError, PlanRejectedError, PlanShapeError
 from red_thread_plans.fields import get_title_problem
-from red_thread_plans.policy import PlanPolicy, create_grounds
+from red_thread_plans.policy import PlanPolicy, create_grounds, explain_missing_case
 from red_thread_plans.schemas import read_plan, write_plan
 
 if TYPE_CHECKING:
@@ -29,6 +24,7 @@ if TYPE_CHECKING:
     from red_thread_core.timekeeping import Clock
 
     from red_thread_plans.domain import Opening, Outline
+    from red_thread_plans.errors import CasePathError, UnknownCaseError
     from red_thread_plans.store import CaseShelf, PlanRepository
 
 
@@ -62,14 +58,14 @@ def get_ledgers(records: Mapping[str, CaseRecord]) -> dict[str, CaseLedger]:
 
 
 def get_case_problem(
-    shelf: CaseShelf, case_ids: Sequence[str]
-) -> NoCasesError | UnknownCaseError | None:
+    shelf: CaseShelf, case_ids: Sequence[str], state: Path | None = None
+) -> NoCasesError | CasePathError | UnknownCaseError | None:
     if not case_ids:
         return NoCasesError()
 
     missing = next((case_id for case_id in case_ids if shelf.find(case_id) is None), None)
     if missing is not None:
-        return UnknownCaseError(alias=None, case_id=missing)
+        return explain_missing_case(None, missing, state)
 
     return None
 
@@ -94,7 +90,10 @@ class Planner:
         )
 
     def open(self, opening: Opening) -> Path:
-        problem = get_title_problem(opening.title) or get_case_problem(self.shelf, opening.case_ids)
+        state = find_state(self.plan.path)
+        problem = get_title_problem(opening.title) or get_case_problem(
+            self.shelf, opening.case_ids, state
+        )
         if problem is not None:
             raise problem
 
@@ -114,6 +113,7 @@ class Planner:
         records = gather_records(self.shelf, cases)
         missing = {alias: case_id for alias, case_id in cases.items() if alias not in records}
         policy = PlanPolicy(
+            path=self.plan.path,
             document=document,
             grounds=create_grounds(get_ledgers(records)),
             outline=self.outline,

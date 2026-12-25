@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from tests.casefile.launcher.launcher import list_tree
+from tests.plans.commands.records import edit_record
 from tests.plans.document.builders import (
     CRITERION,
     SOUND_SECTIONS,
@@ -51,7 +52,8 @@ class TestInit:
         result = planner.init(grounded.name, '20261126-no-such-case')
 
         assert result.code == 1
-        assert 'case 20261126-no-such-case is not under .red-thread/' in result.err
+        state = grounded.resolve().parent
+        assert f'case 20261126-no-such-case is not under {state}/' in result.err
         assert list_tree(planner.root) == before
 
     def test_a_plan_with_a_blank_title_is_refused_and_nothing_written(
@@ -65,6 +67,31 @@ class TestInit:
         assert result.code == 1
         assert "title ' ' is blank" in result.err
         assert list_tree(planner.root) == before
+
+    def test_a_case_given_as_a_path_is_refused_with_the_id_to_give(
+        self, planner: PlanHarness, grounded: Path
+    ) -> None:
+        result = planner.init(f'{grounded}/')
+
+        assert result.code == 1
+        assert f'Give the id alone: {grounded.name}.' in result.err
+
+    def test_a_case_that_cannot_be_read_is_named_with_its_directory(
+        self, planner: PlanHarness, grounded: Path
+    ) -> None:
+        edit_record(grounded.joinpath('case.md'), ('kind: known', 'kind: guessed'))
+
+        result = planner.init(grounded.name)
+
+        assert result.code == 1
+        assert f'the case in {grounded.resolve()} cannot be read' in result.err
+
+    def test_a_title_may_start_with_a_dash(self, planner: PlanHarness, grounded: Path) -> None:
+        title = '--dry-run for the retry command'
+
+        plan = planner.open(grounded.name, title=title)
+
+        assert f'title: {title}\n' in plan.read_text(encoding='utf-8')
 
     @pytest.mark.usefixtures('plan')
     def test_a_second_plan_with_the_same_id_is_refused(
@@ -114,6 +141,18 @@ class TestCheck:
 
         assert result.code == 1
         assert f'line {line}: C1.e9 is not a finding of its case' in result.err
+
+    def test_a_copy_of_a_plan_is_refused_with_the_id_of_its_own_directory(
+        self, planner: PlanHarness, written: Path
+    ) -> None:
+        copied = written.parent.with_name(f'{written.parent.name}-2')
+        copied.mkdir()
+        copy = written.copy_into(copied)
+
+        result = planner.check(copy)
+
+        assert result.code == 1
+        assert f'Write id: {copied.name}.' in result.err
 
     def test_a_bare_lights_value_is_refused_with_the_quotes_to_add(
         self, planner: PlanHarness, written: Path

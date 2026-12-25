@@ -4,13 +4,19 @@ from dataclasses import dataclass
 from pathlib import PurePath
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+from red_thread_casefile.domain import STATE_DIRECTORY
 from red_thread_casefile.errors import MalformedCaseError
 from red_thread_casefile.schemas import CaseFileSchema, load_record
 from red_thread_casefile.store import DirectoryCaseRepository
 from red_thread_core.store import create_exclusive
 
 from red_thread_plans.domain import EPIC_HOME, TICKET_HOME
-from red_thread_plans.errors import MissingPlanError, PlanExistsError, UnreadableTextError
+from red_thread_plans.errors import (
+    MissingPlanError,
+    PlanExistsError,
+    UnreadableCaseError,
+    UnreadableTextError,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -19,6 +25,11 @@ if TYPE_CHECKING:
     from red_thread_core.codec import Codec
 
 NOT_CASES = frozenset({'.', '..', EPIC_HOME, TICKET_HOME, 'plans'})
+PLACES = (f'{STATE_DIRECTORY}/{TICKET_HOME}/*/*', f'{STATE_DIRECTORY}/{EPIC_HOME}/*/*')
+
+
+def is_placed(path: Path) -> bool:
+    return any(map(path.match, PLACES))
 
 
 @runtime_checkable
@@ -73,12 +84,13 @@ class DirectoryCaseShelf:
         if not is_case_name(case_id):
             return None
 
-        repository = DirectoryCaseRepository(directory=self.state.joinpath(case_id))
+        directory = self.state.joinpath(case_id)
+        repository = DirectoryCaseRepository(directory=directory)
         if not repository.exists():
             return None
 
         record = load_record(CaseFileSchema(codec=self.codec).read(repository.read()))
         if isinstance(record, MalformedCaseError):
-            raise record
+            raise UnreadableCaseError(directory=directory, problems=record.problems) from record
 
         return record

@@ -68,14 +68,12 @@ def plan_risk_sound_cases() -> pytest.MarkDecorator:
     apart = SoundRisks(
         name='blank-line-between', body=f'{SOUND_RISK}\n\n{SECOND_RISK}', names=('R1', 'R2')
     )
-    introduced = SoundRisks(
-        name='prose-above', body=f'From the review.\n\n{SOUND_RISK}', names=('R1',)
-    )
+    bare = SoundRisks(name='bare-none', body='None.', names=())
     every_task = SoundRisks(
         name='all-tasks', body=SOUND_RISK.replace(TASKS, '  - tasks: all'), names=('R1',)
     )
     return pytest.mark.parametrize(
-        'risks', as_params((blank, prose, one, two, apart, introduced, every_task))
+        'risks', as_params((blank, prose, bare, one, two, apart, every_task))
     )
 
 
@@ -83,7 +81,44 @@ def plan_risk_fault_cases() -> pytest.MarkDecorator:
     stray = '- a job may be lost'
     unnamed = HEAD_LINE.replace('R1: ', '')
     lost_task = SECOND_RISK.replace('tasks: 2', 'tasks: 2, 9')
+    loose = 'The review found this one.'
+    heading = '### R1: A dropped job leaves no trace.'
     faults = (
+        RiskFault(
+            name='risk-as-a-heading',
+            body=f'{heading}\n\n**Handling:** you intervene',
+            problem=StrayRiskError,
+            line=heading,
+            mentions=('R1: ', 'None'),
+        ),
+        RiskFault(
+            name='heading-below-a-risk',
+            body=f'{SOUND_RISK}\n{heading}',
+            problem=StrayRiskError,
+            line=heading,
+            mentions=('R1: ',),
+        ),
+        RiskFault(
+            name='paragraph-above-a-risk',
+            body=f'{loose}\n\n{SOUND_RISK}',
+            problem=StrayRiskError,
+            line=loose,
+            mentions=('R1: ',),
+        ),
+        RiskFault(
+            name='paragraph-below-a-risk',
+            body=f'{SOUND_RISK}\n\n{loose}\n\n{SECOND_RISK}',
+            problem=StrayRiskError,
+            line=loose,
+            mentions=('R1: ',),
+        ),
+        RiskFault(
+            name='paragraph-below-none',
+            body=f'None.\n\n{loose}',
+            problem=StrayRiskError,
+            line=loose,
+            mentions=('R1: ',),
+        ),
         RiskFault(
             name='stray-item',
             body=f'{SOUND_RISK}\n{stray}',

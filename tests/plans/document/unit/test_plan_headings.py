@@ -1,4 +1,4 @@
-"""Headings and code blocks in a plan: what opens a section, and which headings are refused."""
+"""Headings and code blocks in a plan: what opens a section, and what stands outside them all."""
 
 import string
 
@@ -7,13 +7,23 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_core.lines import trim
 from red_thread_plans.domain import HEADING
-from red_thread_plans.errors import PlanShapeError, RepeatedSectionError, UnknownSectionError
+from red_thread_plans.errors import (
+    PlanShapeError,
+    RepeatedSectionError,
+    StrayTextError,
+    UnknownSectionError,
+)
 from red_thread_plans.packaged import load_outline
 from red_thread_plans.schemas import read_plan
 
 from tests.codec import YAML
 from tests.params import as_labelled_params
-from tests.plans.document.builders import fill_section, find_line_number, write_sound_plan
+from tests.plans.document.builders import (
+    TITLE,
+    fill_section,
+    find_line_number,
+    write_sound_plan,
+)
 from tests.plans.document.harness import CASE_ID, create_policy, read_document
 
 
@@ -24,6 +34,10 @@ def outline_section_cases() -> pytest.MarkDecorator:
 
 def is_unknown(title: str) -> bool:
     return title not in load_outline().sections
+
+
+def opens_no_section(paragraph: str) -> bool:
+    return bool(paragraph.strip()) and not paragraph.startswith(HEADING)
 
 
 def write_interface(*lines: str) -> str:
@@ -103,3 +117,27 @@ class TestHeadingIssues:
 
         assert isinstance(issue, RepeatedSectionError)
         assert (issue.title, issue.line) == (title, len(text.splitlines()))
+
+
+class TestTextAboveTheSections:
+    paragraphs = st.text(f'{string.ascii_letters}{string.digits} -*#', min_size=1).filter(
+        opens_no_section
+    )
+
+    @pytest.mark.regression
+    @given(paragraph=paragraphs)
+    @example(paragraph='The owner wants no retry of a payment job.')
+    @example(paragraph='# A second title')
+    def test_text_no_section_holds_is_refused_with_its_line(self, paragraph: str) -> None:
+        title = f'# {TITLE}\n'
+        text = write_sound_plan(CASE_ID).replace(title, f'{title}\n{paragraph}\n', 1)
+
+        (issue,) = create_policy(text).get_plan_issues()
+
+        assert isinstance(issue, StrayTextError)
+        assert issue.line == find_line_number(text, paragraph)
+
+    def test_a_plan_without_its_title_is_still_sound(self) -> None:
+        text = write_sound_plan(CASE_ID).replace(f'# {TITLE}\n', '', 1)
+
+        assert create_policy(text).get_plan_issues() == ()

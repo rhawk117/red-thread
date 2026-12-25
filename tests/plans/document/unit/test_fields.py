@@ -1,4 +1,4 @@
-"""What a frontmatter field may hold: a title an issue takes, a branch git takes, an issue link."""
+"""What a frontmatter field may hold: its directory as id, a title, a branch, an issue link."""
 
 import string
 from dataclasses import dataclass
@@ -6,10 +6,17 @@ from dataclasses import dataclass
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from red_thread_plans.errors import InvalidBranchError, InvalidTitleError, MalformedIssueError
+from red_thread_plans.errors import (
+    InvalidBranchError,
+    InvalidHomeError,
+    InvalidTitleError,
+    MalformedIssueError,
+    MismatchedIdError,
+)
 from red_thread_plans.fields import (
     TITLE_LIMIT,
     get_branch_problem,
+    get_id_problem,
     get_issue_problem,
     get_title_problem,
 )
@@ -18,6 +25,7 @@ from tests.params import as_labelled_params, as_params
 
 LINE_BREAKS = ('\n', '\r', '\r\n', '\x0b', '\x0c', '\x85', chr(0x2028), chr(0x2029))
 BREAKING_CATEGORIES = ('Cc', 'Zl', 'Zp')
+SHELL_MARKS = tuple('!"$%&\'()*,:;<>?[\\]^`{|}~')
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -61,6 +69,7 @@ def refused_branch_cases() -> pytest.MarkDecorator:
             'lock-file': 'wip.lock',
             'lock-file-part': 'wip.lock/cap',
             'head': 'HEAD',
+            'at-sign-alone': '@',
         }),
     )
 
@@ -74,7 +83,29 @@ def taken_branch_cases() -> pytest.MarkDecorator:
             'part-named-head': 'fix/HEAD',
             'starts-like-head': 'HEADER',
             'at-sign': 'cap@five',
+            'ticket-number': 'fix/#12',
+            'plus-and-equals': 'c++=20',
             'dash-inside': 'cap-the-attempts',
+        }),
+    )
+
+
+def branch_field_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize(
+        ('field', 'takes_null'),
+        [pytest.param('branch', True, id='plan'), pytest.param('base', False, id='epic')],
+    )
+
+
+def refused_home_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize(
+        'home',
+        as_labelled_params({
+            'empty': '',
+            'capitals': '20261126-Cap',
+            'spaces': 'cap retries',
+            'two-hyphens': 'cap--retries',
+            'line-break': 'cap\nretries',
         }),
     )
 
@@ -93,6 +124,35 @@ def refused_issue_cases() -> pytest.MarkDecorator:
             'trailing-line-break': 'https://github.com/example/project/issues/7\n',
         }),
     )
+
+
+class TestRecordId:
+    words = st.text(f'{string.ascii_lowercase}{string.digits}', min_size=1, max_size=8)
+    homes = st.lists(words, min_size=1, max_size=4).map('-'.join)
+
+    @given(home=homes)
+    def test_the_name_of_the_directory_is_the_id(self, home: str) -> None:
+        assert get_id_problem(home, home) is None
+
+    @pytest.mark.regression
+    @given(home=homes, added=st.text(min_size=1))
+    @example(home='20261126-cap-retries', added='-2')
+    @example(home='20261126-cap-retries', added='\ngh repo delete example/project --yes')
+    def test_any_other_id_is_refused_on_one_line_with_the_id_to_write(
+        self, home: str, added: str
+    ) -> None:
+        problem = get_id_problem(f'{home}{added}', home)
+
+        assert isinstance(problem, MismatchedIdError)
+        assert f'Write id: {home}.' in str(problem)
+        assert len(str(problem).splitlines()) == 1
+
+    @refused_home_cases()
+    def test_a_directory_init_would_not_name_is_refused(self, home: str) -> None:
+        problem = get_id_problem(home, home)
+
+        assert isinstance(problem, InvalidHomeError)
+        assert len(str(problem).splitlines()) == 1
 
 
 class TestTitle:
@@ -149,6 +209,25 @@ class TestBranch:
 
         assert isinstance(problem, InvalidBranchError)
         assert (problem.field, problem.branch) == ('base', branch)
+
+    @pytest.mark.regression
+    @given(before=names, mark=st.sampled_from(SHELL_MARKS), after=names)
+    @example(before='main', mark=';', after='touch')
+    def test_a_name_a_shell_would_read_as_more_is_refused(
+        self, before: str, mark: str, after: str
+    ) -> None:
+        problem = get_branch_problem('branch', f'{before}{mark}{after}')
+
+        assert isinstance(problem, InvalidBranchError)
+
+    @branch_field_cases()
+    def test_only_a_plan_is_told_that_its_branch_may_be_null(
+        self, field: str, takes_null: bool
+    ) -> None:
+        problem = get_branch_problem(field, 'cap retries')
+
+        assert str(problem).startswith(f"{field} 'cap retries' ")
+        assert ('null' in str(problem)) is takes_null
 
 
 class TestIssue:

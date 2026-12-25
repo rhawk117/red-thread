@@ -5,17 +5,20 @@ from types import NoneType
 
 import pytest
 from red_thread_plans.errors import (
+    EmptyCasesError,
     EmptySectionError,
     GroundlessCriterionError,
     InvalidBranchError,
     InvalidTitleError,
+    MalformedAliasError,
     MalformedIssueError,
+    MismatchedIdError,
     MissingSectionError,
-    NoCasesError,
     NoCriteriaError,
     RetiredFindingError,
     UnknownCaseError,
     UnknownFindingError,
+    UnlistedCaseError,
     UnsetLightsError,
     WrongFindingKindError,
 )
@@ -24,14 +27,22 @@ from red_thread_plans.policy import PlanPolicy, create_grounds
 
 from tests.params import as_params
 from tests.plans.document.builders import (
+    CASE_LINE,
     CRITERION,
+    PLAN_ID,
     SOUND_SECTIONS,
     TITLE,
     edit_plan,
     find_line_number,
     write_sound_plan,
 )
-from tests.plans.document.harness import CASE_ID, create_policy, read_document
+from tests.plans.document.harness import (
+    CASE_ID,
+    PLAN_PATH,
+    create_ledger,
+    create_policy,
+    read_document,
+)
 
 FINDING_IDS = '(C1.e1, C1.e2)'
 ISSUE = 'https://github.com/example/project/issues/7'
@@ -56,12 +67,24 @@ def plan_policy_fault_cases() -> pytest.MarkDecorator:
         create_fault('sound'),
         create_fault('groundless', (FINDING_IDS, ''), issue=GroundlessCriterionError),
         create_fault('unknown-finding-id', (FINDING_IDS, '(C1.e9)'), issue=UnknownFindingError),
+        create_fault('unlisted-case', (FINDING_IDS, '(C3.e1)'), issue=UnlistedCaseError),
+        create_fault('id-of-another-plan', (PLAN_ID, f'{PLAN_ID}-2'), issue=MismatchedIdError),
+        create_fault('empty-id', (f'id: {PLAN_ID}', "id: ''"), issue=MismatchedIdError),
         create_fault('retired-finding-id', (FINDING_IDS, '(C1.e4)'), issue=RetiredFindingError),
         create_fault(
             'retired-finding-id-of-a-done-plan',
             ('status: draft', 'status: done'),
             ('lights: null', "lights: 'on'"),
             (FINDING_IDS, '(C1.e4)'),
+        ),
+        create_fault(
+            'retired-finding-id-in-changes',
+            ('## Changes\n', '## Changes\n\n- 2026-11-28: the cap was four (C1.e4).\n'),
+        ),
+        create_fault(
+            'unknown-finding-id-in-changes',
+            ('## Changes\n', '## Changes\n\n- 2026-11-28: the cap was four (C1.e9).\n'),
+            issue=UnknownFindingError,
         ),
         create_fault('open-finding-id', (FINDING_IDS, '(C1.e3)'), issue=WrongFindingKindError),
         create_fault(
@@ -184,11 +207,30 @@ class TestPlanPolicy:
         ]
 
     def test_a_plan_with_no_case_is_refused_for_that_alone(self) -> None:
-        assert self.find_issue_types(write_sound_plan()) == (NoCasesError,)
+        assert self.find_issue_types(write_sound_plan()) == (EmptyCasesError,)
+
+    def test_a_case_under_another_key_than_its_alias_is_named_with_the_ids_it_leaves_out(
+        self,
+    ) -> None:
+        text = edit_plan(write_sound_plan(CASE_ID), ((CASE_LINE, '  c1: '),))
+        document = read_document(text)
+        policy = PlanPolicy(
+            path=PLAN_PATH,
+            document=document,
+            grounds=create_grounds({'c1': create_ledger()}),
+            outline=load_outline(),
+        )
+
+        issues = policy.get_plan_issues()
+
+        assert {type(issue) for issue in issues} == {MalformedAliasError, UnlistedCaseError}
+        assert isinstance(issues[0], MalformedAliasError)
+        assert f'"C1: {CASE_ID}"' in str(issues[0])
 
     def test_a_missing_case_is_named_and_its_finding_ids_are_not_checked(self) -> None:
         document = read_document(write_sound_plan(CASE_ID))
         policy = PlanPolicy(
+            path=PLAN_PATH,
             document=document,
             grounds=create_grounds({}),
             missing={'C1': CASE_ID},

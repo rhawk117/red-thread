@@ -1,13 +1,30 @@
-"""What a frontmatter field may hold, in a plan and an epic alike: title, branch and issue."""
+"""What a frontmatter field may hold, in a plan and an epic alike: id, title, branch and issue."""
 
 import re
 
-from red_thread_plans.errors import InvalidBranchError, InvalidTitleError, MalformedIssueError
+from red_thread_plans.errors import (
+    InvalidBranchError,
+    InvalidHomeError,
+    InvalidTitleError,
+    MalformedIssueError,
+    MismatchedIdError,
+)
 
 ISSUE_URL = re.compile(r'https://[^\s/]+/[^\s/]+/[^\s/]+/issues/[1-9]\d*')
-BRANCH_PART = r'(?!\.)[^\s/~^:?*\[\\\x00-\x1f\x7f]+(?<!\.lock)'
-BRANCH = re.compile(rf'(?!-|HEAD\Z|.*(?:\.\.|@\{{)){BRANCH_PART}(?:/{BRANCH_PART})*(?<!\.)')
+RECORD_ID = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+BRANCH_PART = r'(?!\.)[\w.+@#=-]+(?<!\.lock)'
+BRANCH = re.compile(rf'(?!-|(?:HEAD|@)\Z|.*\.\.){BRANCH_PART}(?:/{BRANCH_PART})*(?<!\.)')
 TITLE_LIMIT = 256
+
+
+def get_id_problem(record_id: str, home: str) -> InvalidHomeError | MismatchedIdError | None:
+    if not RECORD_ID.fullmatch(home):
+        return InvalidHomeError(home=home)
+
+    if record_id != home:
+        return MismatchedIdError(record_id=record_id, home=home)
+
+    return None
 
 
 def describe_title_fault(title: str) -> str | None:

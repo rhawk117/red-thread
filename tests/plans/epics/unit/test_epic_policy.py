@@ -134,6 +134,11 @@ def epic_text_fault_cases() -> pytest.MarkDecorator:
             issue_types=(RetiredFindingError,),
         ),
         EpicCase(
+            name='unknown-finding-in-the-changes',
+            state=edit_sound(('## Changes\n', '## Changes\n\n- The cap was four (C1.e9).\n')),
+            issue_types=(UnknownFindingError,),
+        ),
+        EpicCase(
             name='case-that-is-not-there',
             state=edit_sound((f'C1: {CASE_ID}', 'C1: 20260101-gone')),
             issue_types=(UnknownCaseError,),
@@ -178,6 +183,10 @@ def sound_epic_cases() -> pytest.MarkDecorator:
             state=EpicState(
                 tickets=create_tickets(), status='done', edits=(('(C1.e1)', '(C1.e4)'),)
             ),
+        ),
+        EpicCase(
+            name='retired-finding-in-the-changes',
+            state=edit_sound(('## Changes\n', '## Changes\n\n- The cap was four (C1.e4).\n')),
         ),
         EpicCase(name='issue', state=EpicState(tickets=create_tickets(), issue=name_issue(12))),
     )

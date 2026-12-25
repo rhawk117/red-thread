@@ -23,7 +23,9 @@ PROGRAM = 'redthread-plan'
 type PlanOption = Annotated[
     Path, Parameter(help='the plan.md that init printed, or the directory that holds it')
 ]
-type TitleOption = Annotated[str, Parameter(help='what the ticket delivers, as one line')]
+type TitleOption = Annotated[
+    str, Parameter(help='what the ticket delivers, as one line', allow_leading_hyphen=True)
+]
 type CaseOption = Annotated[
     tuple[str, ...], Parameter(help='a case under .red-thread/ the plan rests on; repeat it')
 ]
