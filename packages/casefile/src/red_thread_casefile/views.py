@@ -33,7 +33,7 @@ class Heading(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, gc=Fal
 
 def list_caveats(finding: CaseFinding) -> list[str]:
     labelled = (('rests on', finding.rests_on), ('refuted by', finding.refuted_if))
-    return [f'{label}: {value}' for label, value in labelled if value is not None]
+    return [f'{label}: {squeeze(value)}' for label, value in labelled if value is not None]
 
 
 def describe_lead(recorded: str) -> str:

@@ -1,5 +1,6 @@
 """Pure helpers of the epic checks: where two owned globs meet, cycles, repeats and stack order."""
 
+import re
 from collections import Counter
 from functools import cache
 from graphlib import CycleError, TopologicalSorter
@@ -20,6 +21,7 @@ ANY = '?'
 FILLER = 'x'
 DOT = '.'
 NAMED = 3
+ALTERNATIVES = re.compile(r'\{[^{}]*(?:,|\.\.)[^{}]*\}')
 
 
 def advance(dots: int, char: str) -> int:
@@ -175,6 +177,16 @@ def cut_stacks(tickets: Sequence[EpicTicket]) -> dict[str, tuple[EpicTicket, ...
     }
 
 
+def describe_pattern_fault(owned: str) -> str | None:
+    if '[' in owned or ']' in owned:
+        return 'uses a [ ] class'
+
+    if ALTERNATIVES.search(owned) is not None:
+        return 'names several paths in { }'
+
+    return None
+
+
 def describe_owned_fault(owned: str) -> str | None:
     path = PurePosixPath(owned)
     if not owned.strip():
@@ -189,7 +201,4 @@ def describe_owned_fault(owned: str) -> str | None:
     if '..' in path.parts:
         return 'climbs out with ..'
 
-    if '[' in owned or ']' in owned:
-        return 'uses a [ ] class'
-
-    return None
+    return describe_pattern_fault(owned)

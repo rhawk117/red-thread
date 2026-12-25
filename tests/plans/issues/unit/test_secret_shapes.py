@@ -51,19 +51,26 @@ class TestSecretShapes:
 
         assert self.find_refusal(f'{scrubbed}\n{token}\n').scrubbed == (scrubbed,)
 
-    @pytest.mark.regression
     def test_a_key_is_said_to_go_from_its_begin_line_to_its_end_line(self) -> None:
         refusal = self.find_refusal(f'{KEY}\n')
 
         assert f'One {KEY_MARKER} stands for the whole key' in str(refusal)
         assert KEY_ROW not in str(refusal)
 
-    @pytest.mark.regression
     def test_a_key_with_only_its_begin_line_replaced_is_refused(self) -> None:
         refusal = self.find_refusal(f'{KEY_MARKER}\n{KEY_ROW}\n{KEY_END}\n')
 
         assert KEY_ROW not in str(refusal)
         assert refusal.scrubbed == (KEY_MARKER,)
+
+    def test_a_key_that_lost_both_its_lines_is_refused(self) -> None:
+        refusal = self.find_refusal(f'{KEY_MARKER}\n{KEY_ROW}\nq83vEjRWeJA=\n')
+
+        assert KEY_ROW not in str(refusal)
+        assert 'q83vEjRWeJA=' not in str(refusal)
+
+    def test_a_marker_above_plain_words_is_no_secret(self) -> None:
+        assert self.find_problem(f'{KEY_MARKER}\nDone\n') is None
 
     @pytest.mark.regression
     @given(name=fields, held=types)
@@ -77,7 +84,6 @@ class TestSecretShapes:
         assert VALUE not in str(refusal)
         assert refusal.scrubbed == (f'{name}: {held} = "[REDACTED:secret-keyword]"',)
 
-    @pytest.mark.regression
     @code_type_cases()
     def test_a_type_that_holds_other_types_is_no_secret(self, held: str) -> None:
         assert self.find_problem(write_sample(f'def count(tokens: {held}) -> None: ...')) is None

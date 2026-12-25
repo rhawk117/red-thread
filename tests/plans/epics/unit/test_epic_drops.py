@@ -72,7 +72,6 @@ class TestOneTicketDropped:
         landed_epic.drop(DOCS, 'not needed')
         return landed_epic
 
-    @pytest.mark.regression
     def test_close_ends_the_dropped_issue_first_and_the_epic_in_the_next_run(
         self, dropped_epic: MemoryEpic
     ) -> None:
@@ -92,7 +91,6 @@ class TestEveryTicketDropped:
             published_epic.drop(slug, 'not needed')
         return published_epic
 
-    @pytest.mark.regression
     def test_publish_ends_every_issue_and_close_ends_the_epic_as_not_planned(
         self, abandoned_epic: MemoryEpic
     ) -> None:
@@ -105,15 +103,17 @@ class TestEveryTicketDropped:
 
 
 class TestLeaks:
-    @pytest.mark.regression
+    @pytest.fixture
+    def leaking_epic(self, published_epic: MemoryEpic, place: LeakPlace) -> MemoryEpic:
+        published_epic.edit(place.path, place.edit)
+        return published_epic
+
     @epic_leak_place_cases()
     def test_a_secret_beside_the_bodies_is_refused_and_not_repeated(
-        self, published_epic: MemoryEpic, place: LeakPlace
+        self, leaking_epic: MemoryEpic, place: LeakPlace
     ) -> None:
-        published_epic.edit(place.path, place.edit)
-
         with pytest.raises(SecretInIssueError) as refused:
-            published_epic.publisher.publish()
+            leaking_epic.publisher.publish()
 
         assert refused.value.label == place.label
         assert LEAKED not in str(refused.value)

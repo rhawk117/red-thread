@@ -10,7 +10,7 @@ from red_thread_core.cli import EXIT_OK, run_app
 from red_thread_core.cli import create_app as create_shared_app
 
 from red_thread_plans.domain import PLAN_FILE, TICKET_HOME, Opening
-from red_thread_plans.factory import Plans
+from red_thread_plans.factory import Plans, locate
 from red_thread_plans.issues.views import write_report
 
 if TYPE_CHECKING:
@@ -76,7 +76,7 @@ class CheckCommand:
 
     def run(self, arguments: PlanArguments) -> int:
         path = locate_plan(arguments.plan)
-        checked = self.plans.open_planner(path).check()
+        checked = self.plans.open_publisher(path).check()
         counts = f'{checked.criteria} criteria rest on {checked.findings} findings'
         print(f'checked {path.resolve()}: {counts}')
         return EXIT_OK
@@ -89,8 +89,8 @@ class PublishCommand:
     summary: str = "write the plan's issue body and print the gh commands that bring it in step"
 
     def run(self, arguments: PlanArguments) -> int:
-        publisher = self.plans.open_publisher(locate_plan(arguments.plan))
-        print(write_report(publisher.publish()))
+        path = locate_plan(arguments.plan)
+        print(write_report(self.plans.open_publisher(path).publish(), locate(path).root))
         return EXIT_OK
 
 
@@ -101,8 +101,8 @@ class CloseCommand:
     summary: str = "print the gh command that closes the plan's issue once its pull request merged"
 
     def run(self, arguments: PlanArguments) -> int:
-        publisher = self.plans.open_publisher(locate_plan(arguments.plan))
-        print(write_report(publisher.close()))
+        path = locate_plan(arguments.plan)
+        print(write_report(self.plans.open_publisher(path).close(), locate(path).root))
         return EXIT_OK
 
 

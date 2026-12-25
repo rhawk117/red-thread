@@ -23,6 +23,8 @@ from tests.plans.epics.strategies import sound_fields
 if TYPE_CHECKING:
     from red_thread_plans.epics.domain import TicketFields
 
+    from tests.plans.epics.memory import MemoryEpic
+
 TICKETS_HEADING = '## Tickets\n'
 
 
@@ -38,6 +40,15 @@ class TestUnreadTickets:
         plans=(create_ticket_plan(DOCS),),
         edits=(break_ticket(DOCS),),
     )
+    glued = EpicState(
+        tickets={DOCS: create_fields(plan=DOCS), 'log': create_fields(after=(DOCS,))},
+        plans=(create_ticket_plan(DOCS),),
+        edits=((f'### {DOCS}', f'###{DOCS}'),),
+    )
+
+    def open_below(self, stray: str) -> MemoryEpic:
+        edits = ((TICKETS_HEADING, f'{TICKETS_HEADING}\n{stray}'),)
+        return open_epic(EpicState(tickets=create_tickets(), edits=edits))
 
     def assert_only_this_ticket_is_named(self, state: EpicState, slug: str) -> None:
         (problem,) = open_epic(state).find_problems()
@@ -56,17 +67,11 @@ class TestUnreadTickets:
             EpicState(tickets=tickets, edits=(break_ticket(slug),)), slug
         )
 
-    @pytest.mark.regression
     def test_the_plan_of_a_ticket_that_cannot_be_read_is_not_called_unclaimed(self) -> None:
         self.assert_only_this_ticket_is_named(self.claimed, DOCS)
 
-    @pytest.mark.regression
     def test_text_above_the_first_ticket_hides_whatever_only_it_could_answer(self) -> None:
-        tickets = {DOCS: create_fields(plan=DOCS), 'log': create_fields(after=(DOCS,))}
-        glued = ((f'### {DOCS}', f'###{DOCS}'),)
-        state = EpicState(tickets=tickets, plans=(create_ticket_plan(DOCS),), edits=glued)
-
-        (problem,) = open_epic(state).find_problems()
+        (problem,) = open_epic(self.glued).find_problems()
 
         assert isinstance(problem, StrayTicketTextError), problem
 
@@ -74,9 +79,7 @@ class TestUnreadTickets:
     @given(name=words)
     @example(name='cap')
     def test_a_ticket_whose_heading_lacks_its_space_is_named_by_its_line(self, name: str) -> None:
-        stray = write_ticket(name, create_fields()).replace('### ', '###', 1)
-        edits = ((TICKETS_HEADING, f'{TICKETS_HEADING}\n{stray}'),)
-        epic = open_epic(EpicState(tickets=create_tickets(), edits=edits))
+        epic = self.open_below(write_ticket(name, create_fields()).replace('### ', '###', 1))
 
         (problem,) = epic.find_problems()
 

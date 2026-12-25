@@ -9,7 +9,7 @@ from red_thread_plans.domain import PLAN_FILE, TICKET_HOME
 from red_thread_plans.epics.stacks import NO_PLAN
 from red_thread_plans.issues.commands import write_epic_close
 from red_thread_plans.issues.domain import Report
-from red_thread_plans.issues.policy import ClosePolicy
+from red_thread_plans.issues.landing import ClosePolicy
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from red_thread_plans.epics.domain import EpicTicket
     from red_thread_plans.epics.services import SoundEpic
     from red_thread_plans.issues.domain import TrackedIssue
-    from red_thread_plans.issues.policy import LandingPolicy
+    from red_thread_plans.issues.landing import LandingPolicy
 
 
 def name_record(ticket: EpicTicket) -> str:

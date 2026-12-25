@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from red_thread_core.codec import create_json_codec
 from red_thread_core.errors import MalformedDocumentError
 
-from red_thread_plans.issues.domain import PullRequest, TrackedIssue
+from red_thread_plans.issues.domain import PullRequest, Repository, TrackedIssue
 from red_thread_plans.issues.errors import GhAnswerError, GhFailedError, MissingGhError
 
 if TYPE_CHECKING:
@@ -20,7 +20,8 @@ if TYPE_CHECKING:
 
 GH = 'gh'
 ISSUE_FIELDS = 'url,title,body,state,parent,blockedBy'
-PULL_FIELDS = 'url,state,baseRefName,mergedAt'
+PULL_FIELDS = 'url,state,baseRefName,mergedAt,isCrossRepository'
+REPOSITORY_FIELDS = 'defaultBranchRef'
 
 
 @runtime_checkable
@@ -28,6 +29,8 @@ class IssueTracker(Protocol):
     def find_issue(self, url: str) -> TrackedIssue: ...
 
     def list_pulls(self, branch: str) -> tuple[PullRequest, ...]: ...
+
+    def get_default_branch(self) -> str: ...
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -64,3 +67,7 @@ class GhIssueTracker:
     def list_pulls(self, branch: str) -> tuple[PullRequest, ...]:
         chosen = ('--state=all', f'--head={branch}')
         return self.read(tuple[PullRequest, ...], 'pr', 'list', *chosen, '--json', PULL_FIELDS)
+
+    def get_default_branch(self) -> str:
+        viewed = self.read(Repository, 'repo', 'view', '--json', REPOSITORY_FIELDS)
+        return viewed.default_branch_ref.name

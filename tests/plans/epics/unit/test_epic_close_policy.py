@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import pytest
 from red_thread_plans.epics.closing import EpicClosePolicy
 from red_thread_plans.issues.domain import Report
-from red_thread_plans.issues.policy import LandingPolicy
+from red_thread_plans.issues.landing import LandingPolicy
 
 from tests.params import as_params
 from tests.plans.epics.builders import BASE, create_fields

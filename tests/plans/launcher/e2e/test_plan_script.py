@@ -27,6 +27,12 @@ class TestPlanScript:
         plan.write_text(fill_plan(plan.read_text(encoding='utf-8'), SOUND_SECTIONS), 'utf-8')
         return plan
 
+    @pytest.fixture
+    def unfenced(self, written: Path) -> Path:
+        text = edit_plan(written.read_text(encoding='utf-8'), (('---\n\n#', '\n#'),))
+        written.write_text(text, encoding='utf-8')
+        return written
+
     def test_a_written_plan_passes_its_check(self, launcher: Launcher, written: Path) -> None:
         finished = launcher.run_plan('check', '--plan', str(written))
 
@@ -34,12 +40,9 @@ class TestPlanScript:
         assert finished.out.startswith(f'checked {written}: ')
 
     def test_a_plan_without_its_closing_fence_keeps_its_exit_code_and_its_reason(
-        self, launcher: Launcher, written: Path
+        self, launcher: Launcher, unfenced: Path
     ) -> None:
-        text = edit_plan(written.read_text(encoding='utf-8'), (('---\n\n#', '\n#'),))
-        written.write_text(text, encoding='utf-8')
-
-        finished = launcher.run_plan('check', '--plan', str(written))
+        finished = launcher.run_plan('check', '--plan', str(unfenced))
 
         assert finished.code == 1
         assert 'its frontmatter has no closing --- line' in finished.err

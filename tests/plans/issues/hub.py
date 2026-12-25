@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from tests.casefile.launcher.children import ChildRunner
 
 STEP_MARK = '   gh '
-EMPTY = {'issues': {}, 'pulls': []}
+EMPTY = {'issues': {}, 'pulls': [], 'defaultBranchRef': {'name': 'main'}}
 
 
 class Pull(DTO, frozen=True, kw_only=True, gc=False):
@@ -25,6 +25,7 @@ class Pull(DTO, frozen=True, kw_only=True, gc=False):
     base: str
     state: str = 'MERGED'
     merged_at: str | None = '2026-12-01T10:00:00Z'
+    is_cross_repository: bool = False
 
 
 def list_commands(printed: str) -> list[list[str]]:
@@ -67,6 +68,7 @@ class FakeHub:
             'headRefName': pull.branch,
             'baseRefName': pull.base,
             'mergedAt': pull.merged_at,
+            'isCrossRepository': pull.is_cross_repository,
         })
         self.state.write_text(json.dumps(hub), encoding='utf-8')
 

@@ -1,6 +1,7 @@
 """The values a case file holds: the case, its rounds and findings, and where each one sits."""
 
 import re
+import unicodedata
 from datetime import date, datetime
 from itertools import chain
 from pathlib import PurePosixPath
@@ -9,6 +10,8 @@ from typing import TYPE_CHECKING, Annotated, Literal
 import msgspec
 from red_thread_core.dto import DTO
 from red_thread_core.timekeeping import write_compact_day
+
+from red_thread_casefile.errors.case import UnnameableCaseError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -82,10 +85,17 @@ def find_member[T](value: object, members: Sequence[T]) -> T | None:
     return next((member for member in members if member == value), None)
 
 
+def spell_plainly(text: str) -> str:
+    folded = unicodedata.normalize('NFKD', text).casefold()
+    return ''.join(char for char in folded if not unicodedata.combining(char))
+
+
 def build_case_id(created: datetime, label: str) -> str:
-    day = write_compact_day(created.date())
-    words = SLUG_BREAK.sub(' ', label.lower()).split()[:SLUG_WORDS]
-    return '-'.join((day, *words))
+    words = SLUG_BREAK.sub(' ', spell_plainly(label)).split()[:SLUG_WORDS]
+    if not words:
+        raise UnnameableCaseError(label=label)
+
+    return '-'.join((write_compact_day(created.date()), *words))
 
 
 class Citation(DTO, frozen=True, kw_only=True, gc=False):

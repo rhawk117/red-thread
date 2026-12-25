@@ -101,6 +101,10 @@ def list_pulls(hub: Hub, arguments: Namespace) -> str:
     return json.dumps([{name: pull[name] for name in names} for pull in pulls])
 
 
+def view_repository(hub: Hub, arguments: Namespace) -> str:
+    return json.dumps({name: hub[name] for name in arguments.json.split(',')})
+
+
 COMMANDS = (
     Command(
         path=('issue', 'create'),
@@ -123,6 +127,7 @@ COMMANDS = (
     ),
     Command(path=('issue', 'view'), act=view_issue, takes_url=True, required=('json',)),
     Command(path=('pr', 'list'), act=list_pulls, required=('state', 'head', 'json')),
+    Command(path=('repo', 'view'), act=view_repository, required=('json',)),
 )
 
 

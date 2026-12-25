@@ -55,6 +55,10 @@ class SoundEpic(DTO, frozen=True, kw_only=True, gc=False):
             for tickets in cut_stacks(self.document.live).values()
         )
 
+    @property
+    def placed(self) -> tuple[tuple[WorktreeStack, EpicTicket], ...]:
+        return tuple((stack, ticket) for stack in self.stacks for ticket in stack.tickets)
+
 
 def read_epic_id(planner: Planner | None) -> str | None:
     try:
@@ -140,7 +144,7 @@ class EpicPlanner:
             plan_id for plan_id in loose if read_epic_id(self.tickets.find(plan_id)) == epic_id
         )
 
-    def load(self) -> SoundEpic:
+    def load(self, *, allows_retired: bool = False) -> SoundEpic:
         document = read_epic(self.codec, self.epic.read())
         if isinstance(document, EpicShapeError):
             raise document
@@ -157,6 +161,7 @@ class EpicPlanner:
             missing=missing,
             plans=plans,
             unclaimed=self.list_unclaimed(document),
+            allows_retired=allows_retired,
         )
         if problems := policy.get_epic_issues():
             raise EpicRejectedError(problems=problems)

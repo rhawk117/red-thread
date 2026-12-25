@@ -49,6 +49,33 @@ def issue_body_refusal_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('refusal', as_params((secret, long)))
 
 
+class TestCheckPlan:
+    @pytest.fixture
+    def finished(self) -> PublisherHarness:
+        secret = (APPROACH, 'Sign in with password = hunter2hunter2')
+        return create_publisher_harness(*ACCEPTED, DONE, secret)
+
+    @issue_body_refusal_cases()
+    def test_a_body_publish_would_refuse_is_refused_at_check(
+        self, refused: PublisherHarness, refusal: Refusal
+    ) -> None:
+        with pytest.raises(refusal.problem, match=refusal.mentions):
+            refused.publisher.check()
+
+    def test_a_check_counts_the_grounds_and_writes_no_body(
+        self, accepted: PublisherHarness
+    ) -> None:
+        checked = accepted.publisher.check()
+
+        assert (checked.criteria, checked.findings) == (1, 2)
+        assert (accepted.tracker.asked, accepted.bodies.files) == ([], {})
+
+    def test_a_done_plan_is_not_sent_so_its_body_is_not_judged(
+        self, finished: PublisherHarness
+    ) -> None:
+        assert finished.publisher.check() == finished.publisher.planner.check()
+
+
 class TestRefusePublish:
     @pytest.fixture
     def unknown(self, accepted: PublisherHarness) -> PublisherHarness:

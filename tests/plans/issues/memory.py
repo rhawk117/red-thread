@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 class MemoryIssueTracker:
     issues: dict[str, TrackedIssue] = field(default_factory=dict)
     pulls: dict[str, tuple[PullRequest, ...]] = field(default_factory=dict)
+    default_branch: str = 'main'
     asked: list[str] = field(default_factory=list)
 
     def find_issue(self, url: str) -> TrackedIssue:
@@ -24,3 +25,6 @@ class MemoryIssueTracker:
     def list_pulls(self, branch: str) -> tuple[PullRequest, ...]:
         self.asked.append(branch)
         return self.pulls.get(branch, ())
+
+    def get_default_branch(self) -> str:
+        return self.default_branch

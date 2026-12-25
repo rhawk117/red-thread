@@ -95,7 +95,6 @@ class TestHeadingIssues:
         assert isinstance(issue, UnknownSectionError)
         assert (issue.title, issue.line) == (title, len(text.splitlines()))
 
-    @pytest.mark.regression
     @outline_section_cases()
     def test_a_heading_written_twice_is_refused_with_its_second_line(self, title: str) -> None:
         text = write_heading_below(title)

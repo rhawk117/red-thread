@@ -57,6 +57,12 @@ def plan_policy_fault_cases() -> pytest.MarkDecorator:
         create_fault('groundless', (FINDING_IDS, ''), issue=GroundlessCriterionError),
         create_fault('unknown-finding-id', (FINDING_IDS, '(C1.e9)'), issue=UnknownFindingError),
         create_fault('retired-finding-id', (FINDING_IDS, '(C1.e4)'), issue=RetiredFindingError),
+        create_fault(
+            'retired-finding-id-of-a-done-plan',
+            ('status: draft', 'status: done'),
+            ('lights: null', "lights: 'on'"),
+            (FINDING_IDS, '(C1.e4)'),
+        ),
         create_fault('open-finding-id', (FINDING_IDS, '(C1.e3)'), issue=WrongFindingKindError),
         create_fault(
             'unknown-finding-id-in-approach',
@@ -90,8 +96,32 @@ def plan_policy_fault_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('fault', as_params(faults))
 
 
+def plan_criterion_shape_cases() -> pytest.MarkDecorator:
+    claim = CRITERION.removesuffix(FINDING_IDS).rstrip()
+    faults = (
+        create_fault('id-on-the-next-line', (CRITERION, f'{claim}\n  {FINDING_IDS}')),
+        create_fault('id-in-a-sub-list', (CRITERION, f'{claim}\n\n  - as asked {FINDING_IDS}')),
+        create_fault(
+            'open-question-on-the-next-line',
+            (CRITERION, f'{CRITERION}\n  and the page loads (C1.e3)'),
+            issue=WrongFindingKindError,
+        ),
+        create_fault(
+            'id-in-the-paragraph-below',
+            (CRITERION, f'{claim}\n\nThe owner said so {FINDING_IDS}.'),
+            issue=GroundlessCriterionError,
+        ),
+        create_fault(
+            'open-question-in-the-paragraph-below',
+            (CRITERION, f'{CRITERION}\n\nThis leaves C1.e3 open.'),
+        ),
+        create_fault('list-in-a-code-block', (CRITERION, f'{CRITERION}\n\n~~~\n- a job\n~~~')),
+    )
+    return pytest.mark.parametrize('fault', as_params(faults))
+
+
 def plan_title_fault_cases() -> pytest.MarkDecorator:
-    titles = {'blank': "''", 'two-lines': r'"Cap the attempts\nof each job"'}
+    titles = {'empty': "''", 'blank': "' '", 'two-lines': r'"Cap the attempts\nof each job"'}
     faults = (
         create_fault(name, (f'title: {TITLE}', f'title: {written}'), issue=InvalidTitleError)
         for name, written in titles.items()
@@ -126,7 +156,12 @@ class TestPlanPolicy:
 
         assert self.find_issue_types(text) == fault.issue_types
 
-    @pytest.mark.regression
+    @plan_criterion_shape_cases()
+    def test_a_criterion_is_the_whole_of_its_list_item(self, fault: PlanFault) -> None:
+        text = edit_plan(write_sound_plan(CASE_ID), fault.edits)
+
+        assert self.find_issue_types(text) == fault.issue_types
+
     @plan_title_fault_cases()
     def test_a_title_no_issue_could_take_is_refused(self, fault: PlanFault) -> None:
         text = edit_plan(write_sound_plan(CASE_ID), fault.edits)

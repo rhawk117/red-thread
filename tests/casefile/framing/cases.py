@@ -54,6 +54,18 @@ def case_id_params() -> list[ParameterSet]:
             expected='20261121-why-does-retry-queue-stall',
         ),
         CaseIdCase(
+            name='accents-are-dropped-from-their-letters',
+            created=MOMENT,
+            label='Résumé über Größe',
+            expected='20261121-resume-uber-grosse',
+        ),
+        CaseIdCase(
+            name='words-in-another-script-are-left-out',
+            created=MOMENT,
+            label='再試行 queue が遅い',
+            expected='20261121-queue',
+        ),
+        CaseIdCase(
             name='utc-date-is-taken-from-the-timestamp',
             created=datetime(2026, 12, 31, 23, 59, 59, tzinfo=UTC),
             label='year end',

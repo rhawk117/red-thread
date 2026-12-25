@@ -11,21 +11,17 @@ from red_thread_core.dto import DTO
 from red_thread_plans.issues.commands import write_creation, write_drop
 from red_thread_plans.issues.domain import IssueDraft, Report, TicketPlace
 from red_thread_plans.issues.errors import UnpublishedError
-from red_thread_plans.issues.policy import (
-    BodyPolicy,
-    ClosePolicy,
-    LandingPolicy,
-    SyncPolicy,
-    get_standing_problem,
-)
+from red_thread_plans.issues.landing import ClosePolicy, LandingPolicy, sort_merged
+from red_thread_plans.issues.policy import BodyPolicy, SyncPolicy, get_standing_problem
 from red_thread_plans.issues.redaction import SecretPolicy
 from red_thread_plans.issues.schemas import FindingScribe, TicketWriter
 from red_thread_plans.issues.signature import sign_body
 from red_thread_plans.policy import create_grounds
-from red_thread_plans.services import SoundPlan, get_ledgers
+from red_thread_plans.services import SoundPlan, count_grounds, get_ledgers
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
+    from datetime import date
 
     from red_thread_casefile.domain import CaseRecord
     from red_thread_core.codec import Codec
@@ -34,8 +30,9 @@ if TYPE_CHECKING:
 
     from red_thread_plans.issues.domain import IssueWording, Step, TrackedIssue
     from red_thread_plans.issues.errors import IssueOverBudgetError, SecretInIssueError
+    from red_thread_plans.issues.landing import Pulls
     from red_thread_plans.issues.store import IssueTracker
-    from red_thread_plans.services import Planner
+    from red_thread_plans.services import Checked, Planner
 
 PLAN_BODY = 'issue.md'
 
@@ -67,6 +64,21 @@ def merge_reports(reports: Iterable[Report]) -> Report:
     )
 
 
+def name_plan_work(plan: SoundPlan) -> TicketWork:
+    label = f'plan {plan.document.frontmatter.id}'
+    return TicketWork(label=label, file_name=PLAN_BODY, plan=plan)
+
+
+def gather_pulls(tracker: IssueTracker, branches: Iterable[str], target: str) -> dict[str, Pulls]:
+    pulls: dict[str, Pulls] = {}
+    unread = frozenset(branches)
+    while unread:
+        pulls.update((branch, tracker.list_pulls(branch)) for branch in sorted(unread))
+        merged = sort_merged(chain.from_iterable(pulls.values()))
+        unread = frozenset(pull.base_ref_name for pull in merged) - pulls.keys() - {target}
+    return pulls
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class IssueDesk:
     tracker: IssueTracker
@@ -93,6 +105,9 @@ class IssueDesk:
             or body.get_budget_problem()
         )
 
+    def get_drop_problem(self, label: str, reason: str) -> SecretInIssueError | None:
+        return self.get_secret_problem(f'the reason {label} was dropped', reason)
+
     def draft(self, page: IssuePage) -> IssueDraft:
         if problem := self.get_page_problem(page):
             raise problem
@@ -107,7 +122,7 @@ class IssueDesk:
             url=page.url,
         )
 
-    def draft_ticket(self, work: TicketWork) -> IssueDraft:
+    def compose_ticket(self, work: TicketWork) -> IssuePage:
         frontmatter = work.plan.document.frontmatter
         text = TicketWriter(
             document=work.plan.document,
@@ -116,7 +131,7 @@ class IssueDesk:
             codec=self.codec,
             place=work.place,
         ).render()
-        page = IssuePage(
+        return IssuePage(
             label=work.label,
             file_name=work.file_name,
             title=frontmatter.title,
@@ -124,7 +139,10 @@ class IssueDesk:
             record=work.plan.path,
             url=frontmatter.issue,
         )
-        return self.draft(page).replace_with(parent=work.parent, blocked_by=work.blocked_by)
+
+    def draft_ticket(self, work: TicketWork) -> IssueDraft:
+        draft = self.draft(self.compose_ticket(work))
+        return draft.replace_with(parent=work.parent, blocked_by=work.blocked_by)
 
     def compare(self, draft: IssueDraft, siblings: frozenset[str] = frozenset()) -> Report:
         if draft.url is None:
@@ -134,10 +152,14 @@ class IssueDesk:
         return SyncPolicy(draft=draft, tracked=tracked, siblings=siblings).report
 
     def drop(self, label: str, tracked: TrackedIssue, reason: str) -> Step:
-        if problem := self.get_secret_problem(f'the reason {label} was dropped', reason):
+        if problem := self.get_drop_problem(label, reason):
             raise problem
 
         return write_drop(label, tracked.url, reason)
+
+    def read_landing(self, created: Mapping[str, date], target: str) -> LandingPolicy:
+        pulls = gather_pulls(self.tracker, created, target)
+        return LandingPolicy(target=target, pulls=pulls, created=created)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -145,8 +167,18 @@ class PlanPublisher:
     planner: Planner
     desk: IssueDesk
 
-    def load(self) -> SoundPlan:
+    def check(self) -> Checked:
         plan = self.planner.load()
+        page = self.desk.compose_ticket(name_plan_work(plan))
+        is_done = plan.document.frontmatter.status == 'done'
+        problem = None if is_done else self.desk.get_page_problem(page)
+        if problem is not None:
+            raise problem
+
+        return count_grounds(plan.document)
+
+    def load(self, *, allows_retired: bool = False) -> SoundPlan:
+        plan = self.planner.load(allows_retired=allows_retired)
         if problem := get_standing_problem(plan.document.frontmatter):
             raise problem
 
@@ -154,17 +186,15 @@ class PlanPublisher:
 
     def publish(self) -> Report:
         plan = self.load()
-        frontmatter = plan.document.frontmatter
-        label = f'plan {frontmatter.id}'
-        if frontmatter.status == 'done':
-            return Report(notes=(f'{label} is done: there is nothing to publish',))
+        work = name_plan_work(plan)
+        if plan.document.frontmatter.status == 'done':
+            return Report(notes=(f'{work.label} is done: there is nothing to publish',))
 
-        work = TicketWork(label=label, file_name=PLAN_BODY, plan=plan)
         return self.desk.compare(self.desk.draft_ticket(work))
 
     def close(self) -> Report:
-        frontmatter = self.load().document.frontmatter
-        label = f'plan {frontmatter.id}'
+        plan = self.load(allows_retired=True)
+        frontmatter, label = plan.document.frontmatter, name_plan_work(plan).label
         is_done = frontmatter.status == 'done'
         if frontmatter.issue is None and is_done:
             return Report(notes=(f'{label} is done and has no issue: there is nothing to close',))
@@ -172,13 +202,13 @@ class PlanPublisher:
         if frontmatter.issue is None:
             raise UnpublishedError(label=label)
 
-        branch = frontmatter.work_branch
-        pulls = {branch: self.desk.tracker.list_pulls(branch)}
+        branch, tracker = frontmatter.work_branch, self.desk.tracker
+        created = {branch: frontmatter.created}
         return ClosePolicy(
             label=label,
-            record=str(self.planner.plan.path),
+            record=str(plan.path),
             branch=branch,
-            tracked=self.desk.tracker.find_issue(frontmatter.issue),
-            landing=LandingPolicy(pulls=pulls),
+            tracked=tracker.find_issue(frontmatter.issue),
+            landing=self.desk.read_landing(created, tracker.get_default_branch()),
             is_done=is_done,
         ).report

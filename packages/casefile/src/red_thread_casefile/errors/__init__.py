@@ -8,6 +8,7 @@ from red_thread_casefile.errors.case import (
     LensOverBudgetError,
     MalformedSelectionError,
     UnknownSelectedFindingError,
+    UnnameableCaseError,
     UnreadableInputError,
 )
 from red_thread_casefile.errors.findings import (
@@ -73,6 +74,7 @@ __all__ = [
     'UndecodableFileError',
     'UnknownSelectedFindingError',
     'UnknownSupersededError',
+    'UnnameableCaseError',
     'UnreadableInputError',
     'UnresolvedCitationError',
     'UpgradedVerdictError',

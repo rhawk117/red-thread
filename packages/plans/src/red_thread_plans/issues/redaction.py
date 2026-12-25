@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from red_thread_core.lines import find_fenced, number_lines, split_lines
-from red_thread_core.redaction import write_over_all
+from red_thread_core.redaction import KEY_LABEL, write_over_all
 
 from red_thread_plans.issues.errors import SecretInIssueError
 
@@ -47,7 +47,7 @@ class SecretPolicy:
 
     def scrub_spans(self) -> str:
         located = self.patterns.locate(self.text)
-        spanning = [hit for hit in located if '\n' in self.text[hit.start : hit.end]]
+        spanning = [hit for hit in located if hit.label == KEY_LABEL]
         return write_over_all(self.text, spanning)
 
     def scrub_line(self, line: Line, *, is_fenced: bool) -> str:

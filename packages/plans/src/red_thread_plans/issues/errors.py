@@ -53,7 +53,8 @@ class SecretInIssueError(PlanError):
         super().__init__(
             f'{label} holds what reads as a secret. Write each line like this in the file it comes'
             ' from, or, when it is no secret, reword it so that no value follows a name such as'
-            f' token or password.{whole_key} The lines:\n{listed}'
+            ' token or password. A code sample may give the parameter or the type another'
+            f' name.{whole_key} The lines:\n{listed}'
         )
 
 

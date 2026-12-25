@@ -150,14 +150,20 @@ class SecretPatterns:
 KEY_BEGIN = r'-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----'
 KEY_ROW = r'[A-Za-z0-9+/=]+'
 KEY_END = r'-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----'
+KEY_LABEL = 'private-key'
+KEY_MARKER = rf'\[REDACTED:{KEY_LABEL}\]'
 
 EXTRA_DETECTORS = (
     Detector(
-        label='private-key',
+        label=KEY_LABEL,
         patterns=(
             re.compile(rf'(?s){KEY_BEGIN}.*?{KEY_END}'),
             re.compile(rf'(?m){KEY_BEGIN}(?:[ \t]*\n[ \t>]*{KEY_ROW}(?=[ \t]*$))*'),
             re.compile(rf'(?m)^[ \t>]*((?:{KEY_ROW}[ \t]*\n[ \t>]*)+{KEY_END})'),
+            re.compile(
+                rf'(?m){KEY_MARKER}[ \t]*\n[ \t>]*'
+                rf'([A-Za-z0-9+/=]{{16,}}(?=[ \t]*$)(?:[ \t]*\n[ \t>]*{KEY_ROW}(?=[ \t]*$))*)'
+            ),
             re.compile(KEY_END),
         ),
     ),

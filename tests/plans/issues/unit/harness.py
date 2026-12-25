@@ -67,6 +67,7 @@ class MemoryCaseShelf:
 @dataclass(slots=True, kw_only=True, frozen=True)
 class PublisherHarness:
     plan: MemoryPlanRepository
+    shelf: MemoryCaseShelf
     tree: MemorySourceTree
     tracker: MemoryIssueTracker
     bodies: MemoryPageStore
@@ -78,6 +79,12 @@ class PublisherHarness:
 
     def edit(self, *edits: Edit) -> None:
         self.plan.texts.append(edit_plan(self.plan.read(), edits))
+
+    def replace_first_finding(self) -> None:
+        record = self.shelf.records[CASE_ID]
+        later = create_finding(finding_number=3, kind='known', supersedes=('e1',))
+        ledger = record.ledger.replace_with(findings=(*record.ledger.findings, later))
+        self.shelf.records[CASE_ID] = record.replace_with(ledger=ledger)
 
     def track(self, issue: TrackedIssue) -> None:
         self.tracker.issues[issue.url] = issue
@@ -114,8 +121,9 @@ def create_publisher_harness(*edits: Edit) -> PublisherHarness:
     tracker = MemoryIssueTracker()
     bodies = MemoryPageStore()
     record = CaseRecord(case=create_case(), ledger=create_ledger())
+    shelf = MemoryCaseShelf(records={CASE_ID: record})
     planner = Planner(
-        shelf=MemoryCaseShelf(records={CASE_ID: record}),
+        shelf=shelf,
         plan=plan,
         tree=tree,
         clock=FixedClock(),
@@ -131,6 +139,7 @@ def create_publisher_harness(*edits: Edit) -> PublisherHarness:
     )
     return PublisherHarness(
         plan=plan,
+        shelf=shelf,
         tree=tree,
         tracker=tracker,
         bodies=bodies,

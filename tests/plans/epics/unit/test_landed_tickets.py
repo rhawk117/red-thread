@@ -53,11 +53,9 @@ class TestRetiredGrounds:
 
         assert [type(problem) for problem in problems] == [RetiredFindingError] * 2
 
-    @pytest.mark.regression
     def test_a_ticket_that_landed_keeps_the_finding_it_rested_on(self, landed: MemoryEpic) -> None:
         assert landed.find_problems() == ()
 
-    @pytest.mark.regression
     def test_the_issue_of_the_epic_says_the_finding_was_replaced(self, landed: MemoryEpic) -> None:
         landed.publish()
 
@@ -72,7 +70,6 @@ class TestCloseBeforeEveryPlan:
         epic.track(create_tracked(number=1))
         return epic
 
-    @pytest.mark.regression
     def test_a_ticket_with_no_plan_is_sent_to_game_plan_and_not_to_publish(
         self, unplanned: MemoryEpic
     ) -> None:
@@ -90,7 +87,6 @@ class TestCommentInATicket:
         epic.edit(EPIC_PATH, (f'delivers: {self.promise}', f'delivers: Job #12 {self.promise}'))
         return epic
 
-    @pytest.mark.regression
     def test_a_sentence_cut_by_a_comment_is_refused_at_its_line(
         self, commented: MemoryEpic
     ) -> None:

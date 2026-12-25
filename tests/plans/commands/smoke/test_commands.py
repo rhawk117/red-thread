@@ -54,13 +54,13 @@ class TestInit:
         assert 'case 20261126-no-such-case is not under .red-thread/' in result.err
         assert list_tree(planner.root) == before
 
-    @pytest.mark.regression
     def test_a_plan_with_a_blank_title_is_refused_and_nothing_written(
         self, planner: PlanHarness, grounded: Path
     ) -> None:
         before = list_tree(planner.root)
 
-        result = planner.init(grounded.name, title=' ')
+        named = ('--title', ' ', '--slug', 'cap-retries', '--case', grounded.name)
+        result = planner.run('init', '--root', str(planner.root), *named)
 
         assert result.code == 1
         assert "title ' ' is blank" in result.err
@@ -122,6 +122,15 @@ class TestCheck:
 
         assert result.code == 1
         assert 'write lights: "on" or lights: "off" with the quotes' in result.err
+
+    def test_a_secret_the_issue_would_show_is_refused(
+        self, planner: PlanHarness, written: Path
+    ) -> None:
+        leak = 'Sign in with password = hunter2hunter2'
+        result = self.check_edited(planner, written, (SOUND_SECTIONS['Approach'], leak))
+
+        assert result.code == 1
+        assert 'reads as a secret' in result.err
 
     def test_check_writes_nothing(self, planner: PlanHarness, written: Path) -> None:
         before = written.read_bytes()

@@ -4,6 +4,8 @@ import shlex
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from red_thread_plans.issues.domain import Report, Step
 
 IN_STEP = 'in step: no command to run'
@@ -21,18 +23,19 @@ def write_list(title: str, items: tuple[str, ...]) -> tuple[str, ...]:
     return (f'{title}:\n{listed}',)
 
 
-def write_steps(report: Report) -> tuple[str, ...]:
+def write_steps(report: Report, root: Path) -> tuple[str, ...]:
     if not report.steps:
         return (HELD if report.waiting or report.notes else IN_STEP,)
     count = len(report.steps)
     commands = 'command' if count == 1 else 'commands'
-    opening = f'{count} {commands} to run in this order. Nothing on GitHub has changed yet.'
+    where = f'{count} {commands} to run in this order, from {root}.'
+    opening = f'{where} Nothing on GitHub has changed yet.'
     return (opening, *(write_step(number, step) for number, step in enumerate(report.steps, 1)))
 
 
-def write_report(report: Report) -> str:
+def write_report(report: Report, root: Path) -> str:
     return '\n\n'.join((
-        *write_steps(report),
+        *write_steps(report, root),
         *write_list('waiting', report.waiting),
         *write_list('notes', report.notes),
     ))

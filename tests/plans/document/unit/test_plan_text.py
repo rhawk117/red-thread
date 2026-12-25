@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from red_thread_plans.domain import Frontmatter, PlanDocument, find_cited_finding_ids
+from red_thread_plans.domain import Frontmatter, PlanDocument
 from red_thread_plans.errors import PlanShapeError
 from red_thread_plans.packaged import load_outline
 from red_thread_plans.schemas import LIGHTS_HINT, read_plan, write_plan
@@ -45,12 +45,10 @@ def plan_shape_fault_cases() -> pytest.MarkDecorator:
     undated = ShapeFault(
         name='impossible-date',
         edits=((f'created: {CREATED}', 'created: 2026-02-30'),),
-        marks=(pytest.mark.regression,),
     )
     mistagged = ShapeFault(
         name='value-its-tag-cannot-hold',
         edits=(('head: null', 'head: !!int x'),),
-        marks=(pytest.mark.regression,),
     )
     return pytest.mark.parametrize(
         'fault', as_params((unopened, unclosed, stray, bare, blank, undated, mistagged))
@@ -143,7 +141,7 @@ class TestReadPlan:
         assert [line.number for line in criteria] == [find_line_number(text, CRITERION)]
 
     def test_a_criterion_yields_the_finding_ids_it_ends_with(self) -> None:
-        assert [find_cited_finding_ids(line) for line in read_sound_plan().criteria] == [
+        assert [criterion.finding_ids for criterion in read_sound_plan().criteria] == [
             ('C1.e1', 'C1.e2')
         ]
 
@@ -169,7 +167,6 @@ class TestReadPlan:
         assert isinstance(refused, PlanShapeError)
         assert refused.hint == fault.hint
 
-    @pytest.mark.regression
     @frontmatter_key_cases()
     def test_a_yaml_error_names_the_line_of_the_file(self, key: str) -> None:
         sound = write_sound_plan(CASE_ID)

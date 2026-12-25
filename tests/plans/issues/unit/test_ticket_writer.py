@@ -230,15 +230,16 @@ class TestTicketNames:
         st.integers(min_value=1),
     )
 
+    def write_body(self, name: str) -> str:
+        frontmatter = create_frontmatter().replace_with(branch=name)
+        place = PLACE.replace_with(worktree=name, base=name, below=name, owns=(name,))
+        return Press().render(PlanDocument(frontmatter=frontmatter), place)
+
     @pytest.mark.regression
     @given(name=names)
     @example(name='fix/C9.e9')
     def test_a_name_shaped_like_a_finding_id_cites_nothing(self, name: str) -> None:
-        frontmatter = create_frontmatter().replace_with(branch=name)
-        place = PLACE.replace_with(worktree=name, base=name, below=name, owns=(name,))
-        body = Press().render(PlanDocument(frontmatter=frontmatter), place)
-
-        assert load_issue_wording().grounds not in body
+        assert load_issue_wording().grounds not in self.write_body(name)
 
 
 @pytest.mark.usefixtures('warm_publisher')

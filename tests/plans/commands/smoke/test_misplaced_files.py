@@ -22,14 +22,12 @@ class TestMisplacedFile:
         assert (result.code, result.out) == (1, '')
         assert f'{path} is not where init writes a {path.name}' in result.err
 
-    @pytest.mark.regression
     @shallow_directory_cases()
     def test_an_epic_there_is_refused(self, epics: EpicHarness, directory: Path) -> None:
         path = directory.joinpath('epic.md')
 
         self.assert_refused_by_its_path(epics.check(path), path)
 
-    @pytest.mark.regression
     @shallow_directory_cases()
     def test_a_plan_there_is_refused(self, planner: PlanHarness, directory: Path) -> None:
         path = directory.joinpath('plan.md')

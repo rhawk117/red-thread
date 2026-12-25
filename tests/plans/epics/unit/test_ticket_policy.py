@@ -96,7 +96,16 @@ def ticket_shape_fault_cases() -> pytest.MarkDecorator:
             name='owns-the-root-as-a-dot',
             state=change_docs(owns=('.',)),
             issue_type=InvalidOwnedPathError,
-            marks=(pytest.mark.regression,),
+        ),
+        FaultyTicket(
+            name='owns-two-paths-in-braces',
+            state=change_docs(owns=('docs/{guide,design}.md',)),
+            issue_type=InvalidOwnedPathError,
+        ),
+        FaultyTicket(
+            name='owns-a-range-in-braces',
+            state=change_docs(owns=('docs/part{1..3}.md',)),
+            issue_type=InvalidOwnedPathError,
         ),
         FaultyTicket(
             name='owns-a-character-class',
@@ -204,7 +213,6 @@ class TestTicketPolicy:
     def test_a_why_without_live_grounds_is_named(self, fault: FaultyTicket) -> None:
         self.assert_named_alone_at_its_heading(fault)
 
-    @pytest.mark.regression
     @ticket_promise_fault_cases()
     def test_a_promise_that_cites_no_live_finding_is_named(self, fault: FaultyTicket) -> None:
         self.assert_named_alone_at_its_heading(fault)

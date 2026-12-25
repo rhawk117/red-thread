@@ -39,6 +39,11 @@ class TestOpen:
         empty_epic.planner.open(OPENING)
         return empty_epic
 
+    @pytest.fixture
+    def uncommitted_epic(self, empty_epic: MemoryEpic) -> MemoryEpic:
+        empty_epic.tree.advance(None)
+        return empty_epic
+
     def read_frontmatter(self, epic: MemoryEpic) -> EpicFrontmatter:
         document = read_epic(YAML, epic.texts[EPIC_PATH])
         assert not isinstance(document, EpicShapeError), document
@@ -52,13 +57,11 @@ class TestOpen:
         assert self.read_frontmatter(opened_epic) == expected
 
     def test_a_repository_without_a_commit_leaves_the_commit_out(
-        self, empty_epic: MemoryEpic
+        self, uncommitted_epic: MemoryEpic
     ) -> None:
-        empty_epic.tree.advance(None)
+        uncommitted_epic.planner.open(OPENING)
 
-        empty_epic.planner.open(OPENING)
-
-        assert self.read_frontmatter(empty_epic).head is None
+        assert self.read_frontmatter(uncommitted_epic).head is None
 
     def test_the_state_directory_is_kept_out_of_git(self, opened_epic: MemoryEpic) -> None:
         assert opened_epic.tree.exclusions == ['.red-thread/']
@@ -97,17 +100,25 @@ class TestOpen:
 
 
 class TestLoad:
+    @pytest.fixture
+    def headless_epic(self, accepted_epic: MemoryEpic) -> MemoryEpic:
+        accepted_epic.edit(EPIC_PATH, ('---\n', ''))
+        return accepted_epic
+
+    @pytest.fixture
+    def misread_epic(self, accepted_epic: MemoryEpic) -> MemoryEpic:
+        accepted_epic.edit(name_plan('cap-attempts'), ('status: accepted', 'status: open'))
+        return accepted_epic
+
     def test_a_missing_epic_names_its_path(self, empty_epic: MemoryEpic) -> None:
         with pytest.raises(MissingPlanError) as refused:
             empty_epic.planner.load()
 
         assert refused.value.path == EPIC_PATH
 
-    def test_an_epic_without_frontmatter_is_refused(self, accepted_epic: MemoryEpic) -> None:
-        accepted_epic.edit(EPIC_PATH, ('---\n', ''))
-
+    def test_an_epic_without_frontmatter_is_refused(self, headless_epic: MemoryEpic) -> None:
         with pytest.raises(EpicShapeError):
-            accepted_epic.planner.load()
+            headless_epic.planner.load()
 
     def test_each_plan_is_held_under_the_slug_of_its_ticket(
         self, accepted_epic: MemoryEpic
@@ -119,15 +130,13 @@ class TestLoad:
         }
 
     def test_a_plan_that_cannot_be_read_names_its_ticket_and_its_file(
-        self, accepted_epic: MemoryEpic
+        self, misread_epic: MemoryEpic
     ) -> None:
-        path = name_plan('cap-attempts')
-        accepted_epic.edit(path, ('status: accepted', 'status: open'))
-
         with pytest.raises(TicketPlanError) as refused:
-            accepted_epic.planner.load()
+            misread_epic.planner.load()
 
-        assert (refused.value.ticket, refused.value.path) == ('cap-attempts', path)
+        assert refused.value.ticket == 'cap-attempts'
+        assert refused.value.path == name_plan('cap-attempts')
         assert 'status' in refused.value.reason
 
 
@@ -139,7 +148,6 @@ class TestCheck:
             accepted_epic.edit(name_plan(slug), (GROUNDS, ''))
         return accepted_epic
 
-    @pytest.mark.regression
     def test_every_accepted_plan_that_is_not_sound_is_named_and_a_draft_is_not(
         self, groundless_epic: MemoryEpic
     ) -> None:

@@ -22,16 +22,16 @@ from red_thread_plans.epics.errors import (
 from red_thread_plans.epics.graph import GraphPolicy
 from red_thread_plans.epics.sharing import SharingPolicy
 from red_thread_plans.epics.util import describe_owned_fault, find_repeats
-from red_thread_plans.errors import NoCasesError, RetiredFindingError, UnknownCaseError
+from red_thread_plans.errors import NoCasesError, UnknownCaseError
 from red_thread_plans.fields import get_branch_problem, get_issue_problem, get_title_problem
-from red_thread_plans.policy import SectionPolicy, find_alias
+from red_thread_plans.policy import SectionPolicy, drop_retired, find_alias
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Iterable, Mapping
 
     from red_thread_core.lines import Line
 
-    from red_thread_plans.domain import Frontmatter, Outline
+    from red_thread_plans.domain import Frontmatter, Outline, Status
     from red_thread_plans.epics.domain import EpicDocument, EpicTicket
     from red_thread_plans.errors import PlanError
     from red_thread_plans.policy import Grounds, Problems
@@ -87,6 +87,11 @@ class CitationPolicy:
     grounds: Grounds
     cases: Mapping[str, str]
     missing: Mapping[str, str]
+    allows_retired: bool = False
+
+    def list_problems(self, found: Iterable[PlanError | None]) -> Problems:
+        problems = tuple(filter(None, found))
+        return drop_retired(problems) if self.allows_retired else problems
 
     def find_checkable_ids(self, line: Line) -> tuple[str, ...]:
         cited = find_cited_finding_ids(line) if self.cases else ()
@@ -99,7 +104,7 @@ class CitationPolicy:
             self.grounds.get_finding_id_problem(line.number, finding_id)
             for finding_id in self.find_checkable_ids(line)
         )
-        return tuple(filter(None, found))
+        return self.list_problems(found)
 
     def get_why_issues(self, ticket: EpicTicket) -> Problems:
         if not find_cited_finding_ids(ticket.why):
@@ -109,7 +114,7 @@ class CitationPolicy:
             self.grounds.get_resting_problem(ticket.line, finding_id)
             for finding_id in self.find_checkable_ids(ticket.why)
         )
-        return tuple(filter(None, found))
+        return self.list_problems(found)
 
     def get_ticket_issues(self, ticket: EpicTicket) -> Problems:
         return (*self.get_why_issues(ticket), *self.get_line_issues(ticket.delivers))
@@ -123,11 +128,15 @@ class EpicPolicy:
     missing: Mapping[str, str] = field(default_factory=dict)
     plans: Mapping[str, Frontmatter] = field(default_factory=dict)
     unclaimed: tuple[str, ...] = ()
+    allows_retired: bool = False
 
-    @property
-    def citations(self) -> CitationPolicy:
-        cases = self.document.frontmatter.cases
-        return CitationPolicy(grounds=self.grounds, cases=cases, missing=self.missing)
+    def create_citations(self, status: Status | None) -> CitationPolicy:
+        return CitationPolicy(
+            grounds=self.grounds,
+            cases=self.document.frontmatter.cases,
+            missing=self.missing,
+            allows_retired=self.allows_retired or status == 'done',
+        )
 
     def get_frontmatter_issues(self) -> Problems:
         frontmatter = self.document.frontmatter
@@ -160,16 +169,14 @@ class EpicPolicy:
         plan = self.plans.get(ticket.slug)
         return TicketPolicy(ticket=ticket, epic=epic, plan=plan).get_ticket_issues()
 
-    def is_done(self, ticket: EpicTicket) -> bool:
-        plan = self.plans.get(ticket.slug)
-        return plan is not None and plan.status == 'done'
-
     def get_grounds_issues(self, ticket: EpicTicket) -> Problems:
-        found = self.citations.get_ticket_issues(ticket)
-        if not self.is_done(ticket):
-            return found
+        plan = self.plans.get(ticket.slug)
+        status = None if plan is None else plan.status
+        return self.create_citations(status).get_ticket_issues(ticket)
 
-        return tuple(problem for problem in found if not isinstance(problem, RetiredFindingError))
+    def get_prose_issues(self) -> Problems:
+        citations = self.create_citations(self.document.frontmatter.status)
+        return tuple(chain.from_iterable(map(citations.get_line_issues, self.document.prose)))
 
     def list_shape_issues(self) -> Problems:
         document = self.document
@@ -191,7 +198,7 @@ class EpicPolicy:
         return (
             *self.get_frontmatter_issues(),
             *SectionPolicy(sections=document.sections, outline=self.outline).get_section_issues(),
-            *chain.from_iterable(map(self.citations.get_line_issues, document.prose)),
+            *self.get_prose_issues(),
             *self.list_shape_issues(),
             *self.list_tickets_issues(),
             *SharingPolicy(document=document, plans=self.plans).get_sharing_issues(),

@@ -7,6 +7,7 @@ import pytest
 
 from tests.plans.epics.builders import STACK_BASES, STACK_ORDER, create_fields
 from tests.plans.epics.memory import (
+    EPIC_PATH,
     EpicState,
     create_ticket_plan,
     create_tickets,
@@ -25,6 +26,12 @@ def accepted_epic() -> MemoryEpic:
     tickets = {**create_tickets(), 'log-attempts': create_fields(after=('count-attempts',))}
     planned = {slug: fields.replace_with(plan=slug) for slug, fields in tickets.items()}
     return open_epic(EpicState(tickets=planned, plans=tuple(map(create_ticket_plan, planned))))
+
+
+@pytest.fixture
+def draft_epic(accepted_epic: MemoryEpic) -> MemoryEpic:
+    accepted_epic.edit(EPIC_PATH, ('status: accepted', 'status: draft'))
+    return accepted_epic
 
 
 @pytest.fixture

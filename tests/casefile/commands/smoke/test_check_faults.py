@@ -3,7 +3,6 @@
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import pytest
 from red_thread_casefile.domain import CASE_FILE, PROGRAM
 
 from tests.casefile.findings.blocks import ROUND, write_block_finding
@@ -159,7 +158,6 @@ class TestCheckWithoutACase:
     def test_a_directory_that_is_not_a_case_is_an_error(self, cli: CliHarness) -> None:
         self.assert_no_case(cli, cli.git.root.joinpath('.red-thread', 'nothing-here'))
 
-    @pytest.mark.regression
     def test_a_directory_too_high_for_a_case_is_an_error(self, cli: CliHarness) -> None:
         root = Path(cli.git.root.anchor)
 

@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from itertools import chain
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import msgspec
@@ -20,6 +21,9 @@ UNREADABLE = (msgspec.DecodeError, ValueError, LookupError, AttributeError)
 LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
 COMMENT = re.compile(r'[ \t]+#(?P<word>\S)?')
 CUT_VALUE = 'line {line}: " #" starts a comment in YAML and would cut this value short: quote it'
+REPEATED_KEY = (
+    'line {line}: the key {key!r} is there already, and only one of the two would be read'
+)
 
 
 @runtime_checkable
@@ -59,6 +63,51 @@ def find_cut_value(document: str) -> PlainValue | None:
     return next((value for value in values if value.is_cut_in(document)), None)
 
 
+class RepeatedKey(DTO, frozen=True, kw_only=True, gc=False):
+    name: str
+    line: int
+
+
+def list_children(node: yaml.Node) -> Iterator[yaml.Node]:
+    if isinstance(node, yaml.MappingNode):
+        yield from chain.from_iterable(node.value)
+    if isinstance(node, yaml.SequenceNode):
+        yield from (child for child in node.value if isinstance(child, yaml.Node))
+
+
+def list_mappings(node: yaml.Node) -> Iterator[yaml.MappingNode]:
+    if isinstance(node, yaml.MappingNode):
+        yield node
+    for child in list_children(node):
+        yield from list_mappings(child)
+
+
+def list_repeated_keys(mapping: yaml.MappingNode) -> Iterator[RepeatedKey]:
+    keys = [key for key, _ in mapping.value]
+    names = [(key.tag, key.value) for key in keys]
+    for index, key in enumerate(keys):
+        if names[index] in names[:index]:
+            yield RepeatedKey(name=str(key.value), line=key.start_mark.line + 1)
+
+
+def find_repeated_key(document: str) -> RepeatedKey | None:
+    root = yaml.compose(document, Loader=LOADER)
+    mappings = () if root is None else list_mappings(root)
+    return next(chain.from_iterable(map(list_repeated_keys, mappings)), None)
+
+
+def find_yaml_fault(document: str) -> str | None:
+    cut = find_cut_value(document)
+    if cut is not None:
+        return CUT_VALUE.format(line=cut.line)
+
+    repeated = find_repeated_key(document)
+    if repeated is not None:
+        return REPEATED_KEY.format(line=repeated.line, key=repeated.name)
+
+    return None
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class JsonCodec:
     def encode(self, value: object) -> bytes:
@@ -86,12 +135,12 @@ class YamlCodec:
         try:
             text = as_text(data) if isinstance(data, bytes) else data
             decoded = msgspec.yaml.decode(text, type=shape)
-            cut = find_cut_value(text)
+            fault = find_yaml_fault(text)
         except UNREADABLE as error:
             return MalformedDocumentError(form='yaml', reason=str(error))
 
-        if cut is not None:
-            return MalformedDocumentError(form='yaml', reason=CUT_VALUE.format(line=cut.line))
+        if fault is not None:
+            return MalformedDocumentError(form='yaml', reason=fault)
 
         return decoded
 

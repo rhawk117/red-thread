@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import pytest
-from red_thread_plans.issues.policy import ClosePolicy, LandingPolicy
+from red_thread_plans.issues.landing import ClosePolicy, LandingPolicy
 
 from tests.plans.issues.builders import create_pull, create_tracked, name_issue, name_pull
 
@@ -12,46 +12,42 @@ RECORD = '.red-thread/tickets/20261126-cap-retries/plan.md'
 BRANCH = 'cap-attempts'
 
 
-@pytest.fixture
-def landed() -> ClosePolicy:
-    pulls = {BRANCH: (create_pull('main', number=10), create_pull('main', number=9))}
-    return ClosePolicy(
-        label=LABEL,
-        record=RECORD,
-        branch=BRANCH,
-        tracked=create_tracked(number=3),
-        landing=LandingPolicy(pulls=pulls, target='main'),
-    )
-
-
-@pytest.fixture
-def stranded() -> ClosePolicy:
-    return ClosePolicy(
-        label=LABEL,
-        record=RECORD,
-        branch=BRANCH,
-        tracked=create_tracked(number=3),
-        landing=LandingPolicy(pulls={BRANCH: (create_pull('count-attempts'),)}, target='main'),
-    )
-
-
-@pytest.fixture
-def claimed_done(stranded: ClosePolicy) -> ClosePolicy:
-    return replace(stranded, is_done=True)
-
-
-@pytest.fixture
-def closed_unmerged() -> ClosePolicy:
-    return ClosePolicy(
-        label=LABEL,
-        record=RECORD,
-        branch=BRANCH,
-        tracked=create_tracked(number=3, state='CLOSED'),
-        landing=LandingPolicy(target='main'),
-    )
-
-
 class TestClosePolicy:
+    @pytest.fixture
+    def landed(self) -> ClosePolicy:
+        pulls = {BRANCH: (create_pull('main', number=10), create_pull('main', number=9))}
+        return ClosePolicy(
+            label=LABEL,
+            record=RECORD,
+            branch=BRANCH,
+            tracked=create_tracked(number=3),
+            landing=LandingPolicy(pulls=pulls, target='main'),
+        )
+
+    @pytest.fixture
+    def stranded(self) -> ClosePolicy:
+        return ClosePolicy(
+            label=LABEL,
+            record=RECORD,
+            branch=BRANCH,
+            tracked=create_tracked(number=3),
+            landing=LandingPolicy(pulls={BRANCH: (create_pull('count-attempts'),)}, target='main'),
+        )
+
+    @pytest.fixture
+    def claimed_done(self, stranded: ClosePolicy) -> ClosePolicy:
+        return replace(stranded, is_done=True)
+
+    @pytest.fixture
+    def closed_unmerged(self) -> ClosePolicy:
+        return ClosePolicy(
+            label=LABEL,
+            record=RECORD,
+            branch=BRANCH,
+            tracked=create_tracked(number=3, state='CLOSED'),
+            landing=LandingPolicy(target='main'),
+        )
+
     def test_a_landed_issue_is_closed_as_completed_in_its_pull_request(
         self, landed: ClosePolicy
     ) -> None:

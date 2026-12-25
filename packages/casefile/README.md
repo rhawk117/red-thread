@@ -35,7 +35,7 @@ A case lives in the repository under investigation:
   out/               brief.md, issue.md, handoff.md, report.md and their HTML
 ```
 
-A case id is the UTC date and a slug of the target, such as `20261121-retry-queue-slowdown`. `init` adds `.red-thread/` to the repository's local git exclude file, so a case is never committed.
+A case id is the UTC date and a slug of the target, such as `20261121-retry-queue-slowdown`. The slug holds up to five words in the letters a to z and digits, with accents dropped. When the target has no such word, pass `--slug`. `init` adds `.red-thread/` to the repository's local git exclude file, so a case is never committed.
 
 ## Commands
 

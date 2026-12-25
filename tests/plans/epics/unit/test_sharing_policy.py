@@ -126,28 +126,27 @@ def separate_value_cases() -> pytest.MarkDecorator:
 
 
 class TestSharedValues:
+    doubled = EpicState(
+        tickets={CAP: create_fields(plan=CAP), LOG: create_fields(plan=CAP)},
+        plans=(plan_cap(issue=SECOND, branch=WORK),),
+    )
+
     def assert_named_alone_with_both_holders(self, shared: SharedValue) -> None:
         (problem,) = open_epic(shared.state).find_problems()
         assert isinstance(problem, SharedValueError), problem
         assert (problem.field, problem.value) == (shared.field, shared.value)
         assert problem.holders == shared.holders
 
-    @pytest.mark.regression
     @shared_issue_cases()
     def test_an_issue_with_two_holders_is_refused(self, shared: SharedValue) -> None:
         self.assert_named_alone_with_both_holders(shared)
 
-    @pytest.mark.regression
     @shared_branch_cases()
     def test_a_branch_with_two_holders_is_refused(self, shared: SharedValue) -> None:
         self.assert_named_alone_with_both_holders(shared)
 
-    @pytest.mark.regression
     def test_two_tickets_on_one_plan_are_told_so_once(self) -> None:
-        tickets = {CAP: create_fields(plan=CAP), LOG: create_fields(plan=CAP)}
-        state = EpicState(tickets=tickets, plans=(plan_cap(issue=SECOND, branch=WORK),))
-
-        (problem,) = open_epic(state).find_problems()
+        (problem,) = open_epic(self.doubled).find_problems()
 
         assert isinstance(problem, DuplicateNameError), problem
         assert (problem.field, problem.name) == ('plan', CAP)

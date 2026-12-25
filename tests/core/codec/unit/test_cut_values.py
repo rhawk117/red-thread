@@ -1,12 +1,32 @@
 """A YAML value that a comment would cut short is refused, and every other comment is allowed."""
 
+from dataclasses import dataclass
+
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_core.codec import create_yaml_codec
 from red_thread_core.errors import MalformedDocumentError
 
+from tests.params import as_params
+
 CODEC = create_yaml_codec()
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class CutValue:
+    name: str
+    text: str
+    line: int
+    marks: tuple[pytest.MarkDecorator, ...] = ()
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class WholeValue:
+    name: str
+    text: str
+    value: object
+    marks: tuple[pytest.MarkDecorator, ...] = ()
 
 
 def cut_value_cases() -> pytest.MarkDecorator:
@@ -19,9 +39,8 @@ def cut_value_cases() -> pytest.MarkDecorator:
         'item-of-a-list': ('delivers:\n  - see #12', 2),
         'windows-line-ends': ('slug: cap\r\ndelivers: see #12\r\n', 2),
     }
-    return pytest.mark.parametrize(
-        ('text', 'line'), [pytest.param(*case, id=name) for name, case in cases.items()]
-    )
+    cut = (CutValue(name=name, text=text, line=line) for name, (text, line) in cases.items())
+    return pytest.mark.parametrize('cut', as_params(cut))
 
 
 def whole_value_cases() -> pytest.MarkDecorator:
@@ -33,22 +52,21 @@ def whole_value_cases() -> pytest.MarkDecorator:
         'block': ('value: |-\n  see #12', 'see #12'),
         'after-a-list': ('value: [one two, three]  # both', ['one two', 'three']),
     }
-    return pytest.mark.parametrize(
-        ('text', 'value'), [pytest.param(*case, id=name) for name, case in cases.items()]
-    )
+    whole = (WholeValue(name=name, text=text, value=held) for name, (text, held) in cases.items())
+    return pytest.mark.parametrize('whole', as_params(whole))
 
 
 @cut_value_cases()
-def test_a_value_that_would_lose_its_end_is_refused_by_its_line(text: str, line: int) -> None:
-    refused = CODEC.decode(text, dict)
+def test_a_value_that_would_lose_its_end_is_refused_by_its_line(cut: CutValue) -> None:
+    refused = CODEC.decode(cut.text, dict)
 
     assert isinstance(refused, MalformedDocumentError)
-    assert refused.reason.startswith(f'line {line}: ')
+    assert refused.reason.startswith(f'line {cut.line}: ')
 
 
 @whole_value_cases()
-def test_a_value_that_loses_nothing_is_read(text: str, value: object) -> None:
-    assert CODEC.decode(text, dict) == {'value': value}
+def test_a_value_that_loses_nothing_is_read(whole: WholeValue) -> None:
+    assert CODEC.decode(whole.text, dict) == {'value': whole.value}
 
 
 @given(text=st.text())

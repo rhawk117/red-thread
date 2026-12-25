@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_plans.epics.domain import EpicFrontmatter
 from red_thread_plans.epics.errors import EpicShapeError
@@ -31,7 +31,7 @@ from tests.plans.epics.strategies import sound_fields
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from red_thread_plans.epics.domain import TicketFields
+    from red_thread_plans.epics.domain import EpicTicket, TicketFields
 
 FIRST = 'cap-attempts'
 SECOND = 'write-docs'
@@ -154,6 +154,25 @@ class TestWriteEpic:
 
         assert tuple(section.title for section in document.sections) == load_epic_outline().sections
         assert (document.tickets, document.faults) == ((), ())
+
+
+class TestWrappedValues:
+    phrases = st.lists(words, min_size=2, max_size=4)
+
+    def read_ticket(self, wrapped: str) -> EpicTicket:
+        fields = create_fields(delivers=wrapped, why=wrapped, dropped=wrapped)
+        text = write_sound_epic(create_epic_frontmatter(CASE_ID), {FIRST: fields})
+        (ticket,) = read_document(text).tickets
+        return ticket
+
+    @pytest.mark.regression
+    @given(phrases=phrases)
+    @example(phrases=['The queue caps it.', '# Not a heading'])
+    def test_a_value_over_several_lines_reads_as_one(self, phrases: list[str]) -> None:
+        ticket = self.read_ticket('\n'.join(phrases))
+
+        said = {ticket.delivers.text, ticket.why.text, ticket.dropped}
+        assert said == {' '.join(phrases)}
 
 
 class TestReadTickets:

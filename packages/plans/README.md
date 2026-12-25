@@ -46,7 +46,7 @@ issue: null
 ## Changes
 ```
 
-`status` is `draft`, `accepted` or `done`. `lights` is `"on"` when the owner is in the loop while the work runs and `"off"` when they are away, written with the quotes because YAML reads a bare `on` or `off` as a boolean. `cases` gives each case the plan rests on an alias, and a finding id names a finding through it: `C1.e4` is finding `e4` of case C1, and `C2.T1.e2` is finding `e2` of thread T1 in case C2. Each `- ` line under Acceptance is a criterion, and ends with the finding ids of the live `decision` or `known` findings that require it. `branch` names the branch the ticket is built on, and `null` means one named after the plan's id. `epic` is the id of the epic the ticket belongs to, and `issue` the address of its GitHub issue.
+`status` is `draft`, `accepted` or `done`. `lights` is `"on"` when the owner is in the loop while the work runs and `"off"` when they are away, written with the quotes because YAML reads a bare `on` or `off` as a boolean. `cases` gives each case the plan rests on an alias, and a finding id names a finding through it: `C1.e4` is finding `e4` of case C1, and `C2.T1.e2` is finding `e2` of thread T1 in case C2. Each `- ` item under Acceptance is a criterion, wrapped lines included, and ends with the finding ids of the live `decision` or `known` findings that require it. `branch` names the branch the ticket is built on, and `null` means one named after the plan's id. `epic` is the id of the epic the ticket belongs to, and `issue` the address of its GitHub issue.
 
 The plan is edited in place. Once it is accepted, each change adds one to `revision` and a line under Changes.
 
@@ -57,15 +57,17 @@ The section headings, in order, and the ones `check` refuses to find empty are i
 | Command | What it does |
 | --- | --- |
 | `init --title T --case ID [--case ID ...] [--slug S] [--root R]` | writes `plan.md` with its frontmatter and its section headings, and prints its path. It refuses no case, a case that is not under `.red-thread/`, and a plan that exists already |
-| `check --plan PATH` | reads the plan, or the `plan.md` in a directory, against its cases and names every fault with its line and its fix. It writes nothing |
+| `check --plan PATH` | reads the plan, or the `plan.md` in a directory, against its cases and names every fault with its line and its fix. A sound plan then has its issue body judged as `publish` would, for its length and for secrets. It writes nothing |
 | `publish --plan PATH` | writes the issue body to `out/issue.md` beside the plan and prints the `gh` commands that bring the issue in step. It refuses a draft, a plan that belongs to an epic, a body over its line budget, and a title or a body that holds a secret |
-| `close --plan PATH` | prints the `gh` command that closes the issue once the pull request of the plan's branch has merged |
+| `close --plan PATH` | prints the `gh` command that closes the issue once the pull request of the plan's branch has reached the default branch, directly or through another branch |
 
-`publish` and `close` read GitHub through `gh` and change nothing there. Run the commands they print and call them again until they print none. `in step: no command to run` means that GitHub says what the files say. When something waits, or the owner has to know something, the first line is `no command to run now: read what stands below`.
+`publish` and `close` read GitHub through `gh` and change nothing there. Run the commands they print from the root of the main checkout, which the first line names, and call them again until they print none. `in step: no command to run` means that GitHub says what the files say. When something waits, or the owner has to know something, the first line is `no command to run now: read what stands below`.
 
-Each body ends with a comment that holds a digest of the text above it. When the body on GitHub no longer matches its own digest, somebody edited it there, and `publish` says so beside the command that would replace it.
+Each body ends with a comment that holds a digest of the text above it. When the body on GitHub no longer matches its own digest, somebody edited it there, and `publish` says so beside the command that would replace it. A command that replaces a title or a parent, or takes a dependency away, says what GitHub has now.
 
-`check` refuses a frontmatter that does not decode, with an unknown key or a bare `lights` value among the reasons, at the first fault. So is a value that a ` #` cuts short, because YAML starts a comment there: quote it. A code block that never closes is refused the same way, and a heading inside a closed one is text. A readable plan is checked whole: no case or a case missing from `.red-thread/`, an accepted or done plan with no `lights`, a title or a branch GitHub would refuse, a section heading that is missing, unknown or repeated, a risk without its three parts or whose `tasks` holds more than task numbers or `all`, Intent, Approach, Acceptance or Tasks left empty, no criterion, a criterion with no finding id, a finding id that is unknown or retired anywhere in the body, and a criterion finding id that is not a `decision` or `known`.
+A pull request from a fork never closes an issue, because its branch can have any name, and neither does one that merged before the plan was written. `close` names it and leaves the question to the owner. A plan whose finding was replaced after the work was agreed can still be closed.
+
+`check` refuses a frontmatter that does not decode, with an unknown key or a bare `lights` value among the reasons, at the first fault. So is a value that a ` #` cuts short, because YAML starts a comment there: quote it, and a key that stands twice in one block, of which YAML would read the last. A code block that never closes is refused the same way, and a heading inside a closed one is text. A readable plan is checked whole: no case or a case missing from `.red-thread/`, an accepted or done plan with no `lights`, a title or a branch GitHub would refuse, a section heading that is missing, unknown or repeated, a risk without its three parts or whose `tasks` holds more than task numbers or `all`, Intent, Approach, Acceptance or Tasks left empty, no criterion, a criterion with no finding id, a finding id that is unknown or retired anywhere in the body, and a criterion finding id that is not a `decision` or `known`.
 
 ## The epic file
 
@@ -93,12 +95,12 @@ A worktree is one git worktree and one stack of pull requests, in the order `aft
 | Command | What it does |
 | --- | --- |
 | `init --title T --base B --case ID [--case ID ...] [--slug S] [--root R]` | writes `epic.md` with its frontmatter and its section headings, and prints its path |
-| `check --epic PATH` | reads the epic with its cases and its tickets' plans, an accepted plan as strictly as its own `check`, names every fault with its fix, and prints the order of each worktree's stack. It writes nothing |
+| `check --epic PATH` | reads the epic with its cases and its tickets' plans, an accepted plan as strictly as its own `check`, names every fault with its fix, and prints the order of each worktree's stack. The epic's body and each ticket's body that could go out now are judged as `publish` would. It writes nothing |
 | `publish --epic PATH` | writes the bodies to `out/epic.md` and `out/tickets/<slug>.md`, and prints the `gh` commands for the epic's issue, its sub-issues, the links between them and the issues of dropped tickets |
 | `close --epic PATH` | prints the `gh` commands that close each ticket whose pull request landed on `base`, then the epic once all have, and the issues of dropped tickets that are still open |
 
 `check` refuses, besides what it refuses in a plan: a ticket block it cannot read, a slug or an owned path in the wrong form, a `why` with no `decision` or `known` behind it, a dependency on a ticket that is not there or is in another worktree, a cycle, two worktrees whose tickets could change the same path, two tickets that share an issue or a branch, a ticket not yet landed that rests on a retired finding, a ticket whose plan is missing or does not name the epic, and a plan that names the epic and that no ticket names.
 
-An owned path without a wildcard covers itself and everything below it.
+An owned path without a wildcard covers itself and everything below it. `*`, `**` and `?` are the wildcards: a `[ ]` class and several paths in `{ }` are refused, so give each path its own entry.
 
 The words of an issue body and its line budget are in `src/red_thread_plans/assets/issue.yaml`.

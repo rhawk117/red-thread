@@ -1,14 +1,16 @@
 """PlanPublisher.close: an issue closes once its branch merged, and until then it waits or asks."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
+from red_thread_plans.errors import PlanRejectedError
 from red_thread_plans.issues.errors import UnpublishedError
 
 from tests.params import as_params
 from tests.plans.document.builders import PLAN_ID
-from tests.plans.issues.builders import create_pull, create_tracked, name_pull
+from tests.plans.issues.builders import MERGED_AT, create_pull, create_tracked, name_pull
 from tests.plans.issues.unit.harness import DONE, ISSUE
 from tests.plans.issues.unit.refusals import plan_standing_refusal_cases
 
@@ -61,13 +63,6 @@ class TestClosePlan:
         return published
 
     @pytest.fixture
-    def branched(self, published: PublisherHarness) -> PublisherHarness:
-        published.edit(('branch: null', f'branch: {BRANCH}'))
-        published.offer(PLAN_ID, create_pull('main', number=20))
-        published.offer(BRANCH, create_pull('main', number=21))
-        return published
-
-    @pytest.fixture
     def done_without_issue(self, accepted: PublisherHarness) -> PublisherHarness:
         accepted.edit(DONE)
         return accepted
@@ -83,7 +78,6 @@ class TestClosePlan:
         with pytest.raises(UnpublishedError, match=PLAN_ID):
             accepted.publisher.close()
 
-    @pytest.mark.regression
     def test_a_done_plan_with_no_issue_is_told_that_nothing_is_left(
         self, done_without_issue: PublisherHarness
     ) -> None:
@@ -102,6 +96,54 @@ class TestClosePlan:
 
         found = (bool(report.steps), bool(report.waiting), bool(report.notes))
         assert found == (state.closes, state.waits, state.notes)
+
+
+class TestWorkThatLanded:
+    @pytest.fixture
+    def branched(self, published: PublisherHarness) -> PublisherHarness:
+        published.edit(('branch: null', f'branch: {BRANCH}'))
+        published.offer(PLAN_ID, create_pull('main', number=20))
+        published.offer(BRANCH, create_pull('main', number=21))
+        return published
+
+    @pytest.fixture
+    def developed(self, published: PublisherHarness) -> PublisherHarness:
+        published.offer(PLAN_ID, create_pull('develop', number=20))
+        return published
+
+    @pytest.fixture
+    def carried(self, developed: PublisherHarness) -> PublisherHarness:
+        later = MERGED_AT + timedelta(days=1)
+        developed.offer('develop', create_pull('main', number=21, merged_at=later))
+        return developed
+
+    @pytest.fixture
+    def replaced(self, carried: PublisherHarness) -> PublisherHarness:
+        carried.replace_first_finding()
+        return carried
+
+    def test_a_merge_that_has_not_reached_the_default_branch_waits(
+        self, developed: PublisherHarness
+    ) -> None:
+        report = developed.publisher.close()
+
+        assert report.steps == ()
+        assert ['develop, which has not reached main' in line for line in report.waiting] == [True]
+
+    def test_a_branch_outside_the_plan_that_carried_the_work_is_looked_up(
+        self, carried: PublisherHarness
+    ) -> None:
+        (step,) = carried.publisher.close().steps
+
+        assert name_pull(20) in ' '.join(step.command)
+
+    def test_a_finding_replaced_after_the_work_was_agreed_stops_publish_and_not_close(
+        self, replaced: PublisherHarness
+    ) -> None:
+        with pytest.raises(PlanRejectedError, match='retired'):
+            replaced.publisher.publish()
+
+        assert replaced.publisher.close().steps
 
     def test_the_pull_request_of_the_named_branch_closes_the_issue(
         self, branched: PublisherHarness

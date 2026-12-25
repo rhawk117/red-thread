@@ -111,6 +111,20 @@ class TestCheckFaults:
         edit_record(stacked.bottom, ("lights: 'on'", 'lights: on'))
         return stacked
 
+    @pytest.fixture
+    def leaking(self, stacked: StackedEpic) -> StackedEpic:
+        leak = 'Sign in with password = hunter2hunter2'
+        edit_record(stacked.epic, ('## Intent\n', f'## Intent\n\n{leak}\n'))
+        return stacked
+
+    def test_a_secret_the_issue_would_show_is_refused(
+        self, epics: EpicHarness, leaking: StackedEpic
+    ) -> None:
+        result = epics.check(leaking.epic)
+
+        assert (result.code, result.out) == (1, '')
+        assert 'reads as a secret' in result.err
+
     def test_a_fresh_epic_is_told_what_to_write(self, epics: EpicHarness, fresh: Path) -> None:
         result = epics.check(fresh)
 

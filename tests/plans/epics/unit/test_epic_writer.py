@@ -47,6 +47,11 @@ class TestEpicWriter:
     def body(self, epic: MemoryEpic) -> str:
         return write_body(epic)
 
+    @pytest.fixture
+    def limited_body(self, epic: MemoryEpic) -> str:
+        epic.edit(EPIC_PATH, (f'{NON_GOALS}\n', f'{NON_GOALS}\n\n- No new queue (C1.e5).\n'))
+        return write_body(epic)
+
     def test_each_worktree_lists_its_live_tickets_bottom_first(self, body: str) -> None:
         assert LISTED.findall(body) == [
             ('Worktree', 'queue'),
@@ -67,10 +72,6 @@ class TestEpicWriter:
     def test_an_empty_section_is_left_out(self, body: str) -> None:
         assert NON_GOALS not in body
 
-    def test_a_written_non_goal_is_shown_with_the_finding_it_cites(self, epic: MemoryEpic) -> None:
-        epic.edit(EPIC_PATH, (f'{NON_GOALS}\n', f'{NON_GOALS}\n\n- No new queue (C1.e5).\n'))
-
-        body = write_body(epic)
-
-        assert f'{NON_GOALS}\n\n- No new queue (C1.e5).\n' in body
-        assert '[C1.e5]' in body
+    def test_a_written_non_goal_is_shown_with_the_finding_it_cites(self, limited_body: str) -> None:
+        assert f'{NON_GOALS}\n\n- No new queue (C1.e5).\n' in limited_body
+        assert '[C1.e5]' in limited_body

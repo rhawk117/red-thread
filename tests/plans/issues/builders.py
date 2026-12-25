@@ -74,5 +74,12 @@ def create_pull(
     number: int = 10,
     state: PullState = 'MERGED',
     merged_at: datetime | None = MERGED_AT,
+    is_cross_repository: bool = False,
 ) -> PullRequest:
-    return PullRequest(url=name_pull(number), state=state, base_ref_name=base, merged_at=merged_at)
+    return PullRequest(
+        url=name_pull(number),
+        state=state,
+        base_ref_name=base,
+        merged_at=merged_at,
+        is_cross_repository=is_cross_repository,
+    )

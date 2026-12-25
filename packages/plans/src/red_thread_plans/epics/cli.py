@@ -13,6 +13,7 @@ from red_thread_plans.domain import EPIC_HOME
 from red_thread_plans.epics.domain import EPIC_FILE, EpicOpening
 from red_thread_plans.epics.factory import Epics
 from red_thread_plans.epics.views import write_soundness
+from red_thread_plans.factory import locate
 from red_thread_plans.issues.views import write_report
 
 if TYPE_CHECKING:
@@ -82,7 +83,7 @@ class CheckCommand:
     summary: str = "read an epic, report every fault and print each worktree's stack"
 
     def run(self, arguments: EpicArguments) -> int:
-        epic = self.epics.open_planner(arguments.path).check()
+        epic = self.epics.open_publisher(arguments.path).check()
         print(f'checked {arguments.path.resolve()}: {write_soundness(epic)}')
         return EXIT_OK
 
@@ -94,7 +95,8 @@ class PublishCommand:
     summary: str = 'write the issue bodies and print the gh commands that bring GitHub in step'
 
     def run(self, arguments: EpicArguments) -> int:
-        print(write_report(self.epics.open_publisher(arguments.path).publish()))
+        path = arguments.path
+        print(write_report(self.epics.open_publisher(path).publish(), locate(path).root))
         return EXIT_OK
 
 
@@ -105,7 +107,8 @@ class CloseCommand:
     summary: str = 'print the gh commands that close the issues whose work has landed'
 
     def run(self, arguments: EpicArguments) -> int:
-        print(write_report(self.epics.open_publisher(arguments.path).close()))
+        path = arguments.path
+        print(write_report(self.epics.open_publisher(path).close(), locate(path).root))
         return EXIT_OK
 
 

@@ -2,18 +2,19 @@
 
 import re
 from datetime import date
-from itertools import chain
+from itertools import chain, pairwise
 from typing import TYPE_CHECKING, Literal
 
 import msgspec
 from red_thread_casefile.domain import Filled
 from red_thread_core.dto import DTO
-from red_thread_core.lines import Line
+from red_thread_core.lines import Line, cut_at, find_fenced
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from red_thread_casefile.domain import FindingKind
+    from red_thread_core.lines import Cut
 
 type Status = Literal['draft', 'accepted', 'done']
 type Lights = Literal['on', 'off']
@@ -62,10 +63,6 @@ class Frontmatter(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, gc
         return self.branch or self.id
 
 
-def is_item(line: Line) -> bool:
-    return line.text.startswith(ITEM)
-
-
 def find_cited_finding_ids(line: Line) -> tuple[str, ...]:
     return tuple(match.group() for match in FINDING_ID.finditer(line.text))
 
@@ -79,9 +76,36 @@ class Section(DTO, frozen=True, kw_only=True, gc=False):
     def is_empty(self) -> bool:
         return not any(line.text.strip() for line in self.lines)
 
+
+class Criterion(DTO, frozen=True, kw_only=True, gc=False):
+    lines: tuple[Line, ...]
+
     @property
-    def items(self) -> tuple[Line, ...]:
-        return tuple(line for line in self.lines if is_item(line))
+    def number(self) -> int:
+        return self.lines[0].number
+
+    @property
+    def finding_ids(self) -> tuple[str, ...]:
+        return tuple(chain.from_iterable(map(find_cited_finding_ids, self.lines)))
+
+
+def list_item_lines(cut: Cut) -> tuple[Line, ...]:
+    lines = (cut.head, *cut.body)
+    loose = (
+        after.number
+        for before, after in pairwise(lines)
+        if before.is_blank and after.text[:1].strip()
+    )
+    end = next(loose, None)
+    return lines if end is None else tuple(line for line in lines if line.number < end)
+
+
+def read_criteria(lines: tuple[Line, ...]) -> tuple[Criterion, ...]:
+    fenced = find_fenced(lines)
+    items = map(list_item_lines, cut_at(lines, ITEM, fenced).parts)
+    return tuple(
+        Criterion(lines=tuple(line for line in item if line.number not in fenced)) for item in items
+    )
 
 
 class Risk(DTO, frozen=True, kw_only=True, gc=False):
@@ -137,9 +161,9 @@ class PlanDocument(DTO, frozen=True, kw_only=True, gc=False):
         return tuple(chain.from_iterable(section.lines for section in self.sections))
 
     @property
-    def criteria(self) -> tuple[Line, ...]:
+    def criteria(self) -> tuple[Criterion, ...]:
         acceptance = self.find_section(ACCEPTANCE)
-        return () if acceptance is None else acceptance.items
+        return () if acceptance is None else read_criteria(acceptance.lines)
 
     @property
     def task_numbers(self) -> frozenset[int]:

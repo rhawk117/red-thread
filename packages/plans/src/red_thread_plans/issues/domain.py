@@ -90,6 +90,15 @@ class PullRequest(DTO, frozen=True, kw_only=True, gc=False, rename='camel'):
     state: PullState
     base_ref_name: str
     merged_at: datetime | None = None
+    is_cross_repository: bool = False
+
+
+class GitBranch(DTO, frozen=True, kw_only=True, gc=False):
+    name: str
+
+
+class Repository(DTO, frozen=True, kw_only=True, gc=False, rename='camel'):
+    default_branch_ref: GitBranch
 
 
 class IssueDraft(DTO, frozen=True, kw_only=True, gc=False):

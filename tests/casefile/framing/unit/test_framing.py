@@ -1,12 +1,8 @@
 """Framing a case over memory fakes: its id, its record and its refusal to reuse a case."""
 
-import re
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 from red_thread_casefile.domain import build_case_id
 from red_thread_casefile.errors import CaseExistsError
 from red_thread_casefile.services import Framing
@@ -16,16 +12,8 @@ from tests.casefile.ledger.memory import HEAD
 from tests.core.timekeeping.clock import MOMENT
 
 if TYPE_CHECKING:
-    from datetime import date
-
     from tests.casefile.framing.cases import CaseIdCase, LanguageCase
     from tests.casefile.ledger.builders import CaseHarness
-
-CASE_ID_SHAPE = re.compile(r'\d{8}(-[a-z0-9]+){0,5}')
-
-
-def make_moment(day: date) -> datetime:
-    return datetime(day.year, day.month, day.day, 10, tzinfo=UTC)
 
 
 def case_id_cases() -> pytest.MarkDecorator:
@@ -37,21 +25,9 @@ def language_cases() -> pytest.MarkDecorator:
 
 
 class TestCaseId:
-    moments = st.dates().map(make_moment)
-    labels = st.text(max_size=120)
-
     @case_id_cases()
     def test_id_is_the_utc_date_and_the_leading_words(self, case: CaseIdCase) -> None:
         assert build_case_id(case.created, case.label) == case.expected
-
-    @given(created=moments, label=labels)
-    def test_id_is_a_date_and_at_most_five_lowercase_words(
-        self, created: datetime, label: str
-    ) -> None:
-        case_id = build_case_id(created, label)
-
-        assert CASE_ID_SHAPE.fullmatch(case_id)
-        assert case_id.startswith(created.date().isoformat().replace('-', ''))
 
 
 class TestFrame:

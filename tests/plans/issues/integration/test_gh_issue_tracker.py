@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 BRANCH = 'cap-attempts'
 OPEN_PULL = Pull(branch=BRANCH, base='main', state='OPEN', merged_at=None)
 MERGED_PULL = Pull(branch=BRANCH, base='count-attempts', merged_at='2026-12-01T10:00:00Z')
+FORKED_PULL = Pull(branch='from-a-fork', base='main', is_cross_repository=True)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -33,7 +34,7 @@ class HubHarness:
     tracker: GhIssueTracker
 
     def run(self, step: Step) -> str:
-        printed = write_report(Report(steps=(step,)))
+        printed = write_report(Report(steps=(step,)), self.root)
         (answer,) = self.hub.run_printed(ChildRunner(cwd=self.root), printed)
         return answer
 
@@ -144,6 +145,7 @@ class TestReadPulls:
         harness.hub.add_pull(OPEN_PULL)
         harness.hub.add_pull(Pull(branch='another-branch', base='main'))
         harness.hub.add_pull(MERGED_PULL)
+        harness.hub.add_pull(FORKED_PULL)
         return harness
 
     def test_the_pull_requests_of_the_branch_alone_come_back(self, stocked: HubHarness) -> None:
@@ -156,6 +158,14 @@ class TestReadPulls:
 
     def test_a_branch_with_no_pull_request_has_none(self, stocked: HubHarness) -> None:
         assert stocked.tracker.list_pulls('nowhere') == ()
+
+    def test_a_pull_request_of_a_fork_is_told_apart(self, stocked: HubHarness) -> None:
+        (own, _), (forked,) = map(stocked.tracker.list_pulls, (BRANCH, FORKED_PULL.branch))
+
+        assert (own.is_cross_repository, forked.is_cross_repository) == (False, True)
+
+    def test_the_default_branch_is_the_one_the_repository_names(self, harness: HubHarness) -> None:
+        assert harness.tracker.get_default_branch() == 'main'
 
 
 class TestUnreadableGh:

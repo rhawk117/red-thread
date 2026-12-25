@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from red_thread_plans.issues.domain import PullRequest
-from red_thread_plans.issues.policy import LandingPolicy
+from red_thread_plans.issues.landing import LandingPolicy
 
 from tests.params import as_params
 from tests.plans.issues.builders import MERGED_AT, create_pull, name_pull
@@ -18,7 +18,9 @@ type Pulls = dict[str, tuple[PullRequest, ...]]
 TARGET = 'main'
 BRANCH = 'cap-attempts'
 BASE = 'count-attempts'
+RELEASE = 'release'
 LATER = MERGED_AT + timedelta(hours=1)
+IN_PLAY = dict.fromkeys((BRANCH, BASE), MERGED_AT.date())
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -26,15 +28,37 @@ class Landing:
     name: str
     pulls: Pulls
     mentions: tuple[str, ...] = ()
-    target: str | None = TARGET
     marks: tuple[pytest.MarkDecorator, ...] = ()
 
 
 def branch_landed_cases() -> pytest.MarkDecorator:
     opened = create_pull(TARGET, number=9, state='CLOSED', merged_at=None)
+    landed = create_pull(TARGET)
+    backport = create_pull(RELEASE, number=11, merged_at=LATER)
     landings = (
-        Landing(name='merged-directly', pulls={BRANCH: (create_pull(TARGET),)}),
-        Landing(name='merged-at-the-second-try', pulls={BRANCH: (opened, create_pull(TARGET))}),
+        Landing(name='merged-directly', pulls={BRANCH: (landed,)}),
+        Landing(name='merged-at-the-second-try', pulls={BRANCH: (opened, landed)}),
+        Landing(name='merged-again-into-a-release', pulls={BRANCH: (backport, landed)}),
+        Landing(
+            name='release-pull-request-still-open',
+            pulls={BRANCH: (create_pull(RELEASE, state='OPEN', merged_at=None), landed)},
+        ),
+        Landing(
+            name='carried-by-a-branch-outside-the-work',
+            pulls={
+                BRANCH: (create_pull('develop'),),
+                'develop': (create_pull(TARGET, number=11, merged_at=LATER),),
+            },
+        ),
+        Landing(
+            name='open-pull-request-of-a-fork-beside-it',
+            pulls={
+                BRANCH: (
+                    create_pull(TARGET, state='OPEN', merged_at=None, is_cross_repository=True),
+                    landed,
+                )
+            },
+        ),
         Landing(
             name='base-merged-again-later',
             pulls={
@@ -49,7 +73,6 @@ def branch_landed_cases() -> pytest.MarkDecorator:
             name='stack-merged-in-one-second',
             pulls={BRANCH: (create_pull(BASE),), BASE: (create_pull(TARGET, number=11),)},
         ),
-        Landing(name='no-target', pulls={BRANCH: (create_pull(BASE),)}, target=None),
     )
     return pytest.mark.parametrize('landing', as_params(landings))
 
@@ -65,6 +88,26 @@ def branch_unlanded_cases() -> pytest.MarkDecorator:
             name='reopened-after-a-merge',
             pulls={BRANCH: (create_pull(TARGET), pending)},
             mentions=(name_pull(11), 'open'),
+        ),
+        Landing(
+            name='open-into-a-branch-of-the-work-after-a-merge',
+            pulls={
+                BRANCH: (
+                    create_pull(TARGET),
+                    create_pull(BASE, number=11, state='OPEN', merged_at=None),
+                )
+            },
+            mentions=(name_pull(11), 'open'),
+        ),
+        Landing(
+            name='merged-the-day-before-the-plan-was-written',
+            pulls={BRANCH: (create_pull(TARGET, merged_at=MERGED_AT - timedelta(days=1)),)},
+            mentions=(name_pull(10), 'before the plan was written'),
+        ),
+        Landing(
+            name='merged-from-a-fork-alone',
+            pulls={BRANCH: (create_pull(TARGET, is_cross_repository=True),)},
+            mentions=(name_pull(10), 'fork', 'ask the owner'),
         ),
         Landing(
             name='closed-without-merging',
@@ -115,7 +158,7 @@ class TestLandingPolicy:
     )
 
     def find_problem(self, landing: Landing) -> str | None:
-        policy = LandingPolicy(pulls=landing.pulls, target=landing.target)
+        policy = LandingPolicy(pulls=landing.pulls, target=TARGET, created=IN_PLAY)
         return policy.get_landing_problem(BRANCH)
 
     @branch_landed_cases()

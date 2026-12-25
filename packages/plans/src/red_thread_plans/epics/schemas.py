@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from red_thread_core.errors import MalformedDocumentError
 from red_thread_core.lines import Line, cut_at, find_fenced, trim
+from red_thread_core.util import squeeze
 
 from red_thread_plans.domain import find_section
 from red_thread_plans.epics.domain import (
@@ -59,13 +60,13 @@ def read_ticket(codec: Codec, cut: Cut) -> EpicTicket | TicketFault:
     return EpicTicket(
         slug=slug,
         line=line,
-        delivers=Line(number=line, text=fields.delivers.strip()),
-        why=Line(number=line, text=fields.why.strip()),
+        delivers=Line(number=line, text=squeeze(fields.delivers)),
+        why=Line(number=line, text=squeeze(fields.why)),
         worktree=fields.worktree,
         owns=fields.owns,
         after=fields.after,
         plan=fields.plan,
-        dropped=fields.dropped,
+        dropped=None if fields.dropped is None else squeeze(fields.dropped),
     )
 
 

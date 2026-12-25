@@ -26,6 +26,15 @@ class CaseExistsError(CaseFileError):
         )
 
 
+class UnnameableCaseError(CaseFileError):
+    def __init__(self, *, label: str) -> None:
+        self.label = label
+        super().__init__(
+            f'no id can be made from {label!r}, because it has no letter from a to z and no digit. '
+            'Pass --slug with one to five words written in those.'
+        )
+
+
 class MalformedSelectionError(CaseFileError):
     def __init__(self, *, reason: str) -> None:
         self.reason = reason

@@ -20,6 +20,7 @@ from red_thread_plans.errors import (
     MalformedIssueError,
     MissingSectionError,
     NoCasesError,
+    RetiredFindingError,
     UnknownCaseError,
     UnknownFindingError,
     WrongFindingKindError,
@@ -128,6 +129,11 @@ def epic_text_fault_cases() -> pytest.MarkDecorator:
             issue_types=(UnknownFindingError,),
         ),
         EpicCase(
+            name='retired-finding-in-the-intent',
+            state=edit_sound(('(C1.e1)', '(C1.e4)')),
+            issue_types=(RetiredFindingError,),
+        ),
+        EpicCase(
             name='case-that-is-not-there',
             state=edit_sound((f'C1: {CASE_ID}', 'C1: 20260101-gone')),
             issue_types=(UnknownCaseError,),
@@ -136,7 +142,6 @@ def epic_text_fault_cases() -> pytest.MarkDecorator:
             name='no-case-under-cited-findings',
             state=edit_sound((f'cases:\n  C1: {CASE_ID}', 'cases: {}')),
             issue_types=(NoCasesError,),
-            marks=(pytest.mark.regression,),
         ),
     )
     return pytest.mark.parametrize('case', as_params(faults))
@@ -166,6 +171,12 @@ def sound_epic_cases() -> pytest.MarkDecorator:
             state=EpicState(
                 tickets={**create_tickets(), OLD: dropped.replace_with(plan=OLD)},
                 plans=(create_ticket_plan(OLD), create_ticket_plan(DOCS).replace_with(epic=None)),
+            ),
+        ),
+        EpicCase(
+            name='done-epic-with-a-retired-finding-in-the-intent',
+            state=EpicState(
+                tickets=create_tickets(), status='done', edits=(('(C1.e1)', '(C1.e4)'),)
             ),
         ),
         EpicCase(name='issue', state=EpicState(tickets=create_tickets(), issue=name_issue(12))),

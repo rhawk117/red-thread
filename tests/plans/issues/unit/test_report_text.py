@@ -1,6 +1,7 @@
 """A report as text: each printed command pastes into a shell as the words the step holds."""
 
 import shlex
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
     from red_thread_plans.issues.domain import Step
 
 COMMAND_INDENT = '\n   '
+ROOT = Path('work/project')
 
 
 def write_edit(title: str) -> Step:
@@ -52,40 +54,42 @@ class TestWriteReport:
     def test_any_title_comes_back_whole_from_the_shell(self, title: str) -> None:
         step = write_creation(create_draft(title=title))
 
-        *_, printed = write_report(Report(steps=(step,))).partition(COMMAND_INDENT)
+        *_, printed = write_report(Report(steps=(step,)), ROOT).partition(COMMAND_INDENT)
 
         assert tuple(shlex.split(printed)) == step.command
 
     @given(steps=steps)
     def test_every_command_is_printed_on_its_line_in_order(self, steps: tuple[Step, ...]) -> None:
-        printed = write_report(Report(steps=steps, waiting=('a merge',), notes=('a note',)))
+        report = Report(steps=steps, waiting=('a merge',), notes=('a note',))
+
+        printed = write_report(report, ROOT)
 
         assert list_commands(printed) == [list(step.command) for step in steps]
 
-    def test_what_waits_and_what_to_know_follow_the_commands(self) -> None:
+    def test_where_to_run_comes_first_and_what_waits_follows_the_commands(self) -> None:
         report = Report(
             steps=(write_creation(create_draft()),), waiting=('a merge',), notes=('ask the owner',)
         )
 
-        printed = write_report(report)
+        printed = write_report(report, ROOT)
 
-        shown = ('gh issue create', '- a merge', '- ask the owner')
+        shown = (f'from {ROOT}', 'gh issue create', '- a merge', '- ask the owner')
         assert sorted(shown, key=printed.index) == list(shown)
 
     def test_an_empty_report_says_in_step_and_nothing_else(self) -> None:
-        assert write_report(Report()) == IN_STEP
+        assert write_report(Report(), ROOT) == IN_STEP
 
     @pytest.mark.regression
     @given(report=held_reports)
     @example(report=Report(notes=('the issue is closed, but its plan is not done',)))
     @example(report=Report(waiting=('no pull request comes from the branch',)))
     def test_what_waits_or_is_noted_is_never_called_in_step(self, report: Report) -> None:
-        opening, *_ = write_report(report).split('\n\n')
+        opening, *_ = write_report(report, ROOT).split('\n\n')
 
         assert opening == HELD
 
     def test_a_report_with_no_step_prints_no_command(self) -> None:
-        printed = write_report(Report(waiting=('a merge',)))
+        printed = write_report(Report(waiting=('a merge',)), ROOT)
 
         assert list_commands(printed) == []
         assert '- a merge' in printed

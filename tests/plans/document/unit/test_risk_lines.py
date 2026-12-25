@@ -62,7 +62,6 @@ class TestStrayLines:
 
         self.assert_only_stray(write_risky_plan(body), nested[0])
 
-    @pytest.mark.regression
     @risk_part_cases()
     def test_a_part_written_twice_is_reported_and_the_first_is_kept(self, part: str) -> None:
         second = f'  - {part}: 1, written again'
@@ -71,14 +70,12 @@ class TestStrayLines:
         self.assert_only_stray(text, second)
         assert read_document(text).risks == read_document(write_risky_plan(SOUND_RISK)).risks
 
-    @pytest.mark.regression
     @other_bullet_cases()
     def test_a_risk_with_another_bullet_is_reported_once(self, bullet: str) -> None:
         head = HEAD_LINE.replace('-', bullet, 1)
 
         self.assert_only_stray(write_risky_plan(SOUND_RISK.replace(HEAD_LINE, head)), head)
 
-    @pytest.mark.regression
     @other_bullet_cases()
     def test_another_bullet_below_a_sound_risk_is_reported(self, bullet: str) -> None:
         stray = f'{bullet} R2: The count is lost on a restart.'

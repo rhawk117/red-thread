@@ -1,6 +1,7 @@
 """What makes a plan sound: its sections written, and every criterion resting on live findings."""
 
 from dataclasses import dataclass, field
+from itertools import chain
 from typing import TYPE_CHECKING
 
 from red_thread_plans.domain import (
@@ -34,12 +35,19 @@ from red_thread_plans.errors import (
 from red_thread_plans.fields import get_branch_problem, get_issue_problem, get_title_problem
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Iterable, Mapping
 
     from red_thread_casefile.domain import CaseFinding, CaseLedger
     from red_thread_core.lines import Line
 
-    from red_thread_plans.domain import Frontmatter, Outline, PlanDocument, Risk, Section
+    from red_thread_plans.domain import (
+        Criterion,
+        Frontmatter,
+        Outline,
+        PlanDocument,
+        Risk,
+        Section,
+    )
 
 type Problems = tuple[PlanError, ...]
 
@@ -84,6 +92,10 @@ def create_grounds(ledgers: Mapping[str, CaseLedger]) -> Grounds:
 
 def find_alias(finding_id: str) -> str:
     return finding_id.partition('.')[0]
+
+
+def drop_retired(problems: Iterable[PlanError]) -> Problems:
+    return tuple(problem for problem in problems if not isinstance(problem, RetiredFindingError))
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -159,6 +171,7 @@ class PlanPolicy:
     grounds: Grounds
     outline: Outline
     missing: Mapping[str, str] = field(default_factory=dict)
+    allows_retired: bool = False
 
     def get_frontmatter_issues(self) -> Problems:
         frontmatter = self.document.frontmatter
@@ -178,7 +191,7 @@ class PlanPolicy:
 
     def get_criteria_problem(self) -> NoCriteriaError | None:
         acceptance = self.document.find_section(ACCEPTANCE)
-        if acceptance is None or acceptance.is_empty or acceptance.items:
+        if acceptance is None or acceptance.is_empty or self.document.criteria:
             return None
         return NoCriteriaError(line=acceptance.number)
 
@@ -198,21 +211,25 @@ class PlanPolicy:
         )
         return tuple(filter(None, found))
 
-    def get_criterion_issues(self, line: Line) -> Problems:
-        if not find_cited_finding_ids(line):
-            return (GroundlessCriterionError(line=line.number),)
+    def get_criterion_issues(self, criterion: Criterion) -> Problems:
+        if not criterion.finding_ids:
+            return (GroundlessCriterionError(line=criterion.number),)
 
-        finding_ids = filter(self.is_checkable, find_cited_finding_ids(line))
         found = (
-            self.grounds.get_resting_problem(line.number, finding_id) for finding_id in finding_ids
+            self.grounds.get_resting_problem(line.number, finding_id)
+            for line in criterion.lines
+            for finding_id in filter(self.is_checkable, find_cited_finding_ids(line))
         )
         return tuple(filter(None, found))
 
     def get_finding_id_issues(self) -> Problems:
         criteria = self.document.criteria
-        others = (line for line in self.document.lines if line not in criteria)
+        read = {line.number for criterion in criteria for line in criterion.lines}
+        others = (line for line in self.document.lines if line.number not in read)
         checked = (*map(self.get_line_issues, others), *map(self.get_criterion_issues, criteria))
-        return tuple(problem for problems in checked for problem in problems)
+        problems = tuple(chain.from_iterable(checked))
+        is_done = self.document.frontmatter.status == 'done'
+        return drop_retired(problems) if is_done or self.allows_retired else problems
 
     def get_risk_issues(self) -> Problems:
         task_numbers = self.document.task_numbers

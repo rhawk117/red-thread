@@ -1,6 +1,7 @@
 """The planner: starts a ticket's plan beside its cases, and checks a plan against them."""
 
 from dataclasses import dataclass
+from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -8,7 +9,7 @@ from red_thread_casefile.domain import CaseRecord, shorten_head
 from red_thread_casefile.services.casefile import EXCLUDED
 from red_thread_core.dto import DTO
 
-from red_thread_plans.domain import Frontmatter, PlanDocument, find_cited_finding_ids
+from red_thread_plans.domain import Frontmatter, PlanDocument
 from red_thread_plans.errors import (
     NoCasesError,
     PlanRejectedError,
@@ -46,10 +47,9 @@ def alias_cases(case_ids: Sequence[str]) -> dict[str, str]:
     return {f'C{number}': case_id for number, case_id in enumerate(case_ids, 1)}
 
 
-def count_findings(document: PlanDocument) -> int:
-    return len({
-        finding_id for line in document.criteria for finding_id in find_cited_finding_ids(line)
-    })
+def count_grounds(document: PlanDocument) -> Checked:
+    cited = chain.from_iterable(criterion.finding_ids for criterion in document.criteria)
+    return Checked(criteria=len(document.criteria), findings=len(frozenset(cited)))
 
 
 def gather_records(shelf: CaseShelf, cases: Mapping[str, str]) -> dict[str, CaseRecord]:
@@ -108,7 +108,7 @@ class Planner:
 
         return document
 
-    def load(self) -> SoundPlan:
+    def load(self, *, allows_retired: bool = False) -> SoundPlan:
         document = self.read()
         cases = document.frontmatter.cases
         records = gather_records(self.shelf, cases)
@@ -118,6 +118,7 @@ class Planner:
             grounds=create_grounds(get_ledgers(records)),
             outline=self.outline,
             missing=missing,
+            allows_retired=allows_retired,
         )
         if problems := policy.get_plan_issues():
             raise PlanRejectedError(problems=problems)
@@ -125,5 +126,4 @@ class Planner:
         return SoundPlan(path=self.plan.path, document=document, records=records)
 
     def check(self) -> Checked:
-        document = self.load().document
-        return Checked(criteria=len(document.criteria), findings=count_findings(document))
+        return count_grounds(self.load().document)
