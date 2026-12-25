@@ -86,7 +86,7 @@ NAVIGATE is the absolute path of the navigate script, derived the same way:
 ${CLAUDE_PLUGIN_ROOT}/bin/redthread-navigate
 ```
 
-Run SCRIPT from the repository root, and pass both absolute paths in every brief that has the field.
+Run SCRIPT from the repository root, and pass both absolute paths in every brief that has the field. Write the path out in full at the start of each command, one command per call. A shell variable that holds the path, or another command chained to it such as `; echo "exit $?"`, is not covered by this skill's permissions: it asks the owner, and is refused when nobody can answer.
 
 | Command | Use |
 | --- | --- |
@@ -96,10 +96,10 @@ Run SCRIPT from the repository root, and pass both absolute paths in every brief
 
 The files:
 
-- `CASE/case.md` is yours. `init` writes its frontmatter (the keys between the `---` lines), the title and the `## Round 0` heading. Change no frontmatter key except `page_url`.
+- `CASE/case.md` is yours. `init` writes its frontmatter (the keys between the `---` lines), the title and the `## Round 0` heading. Change no frontmatter key except `page_url`, and `target` or `bar` when check reports a secret there. The `# ` title repeats the target, so replace the secret in both.
 - `CASE/threads/T<n>.md` belongs to lead T<n>, which appends its own findings. Read it; do not write to it, except to remove a secret that check reports.
 
-A round is a heading, then its findings. Append each round to `case.md` with a quoted heredoc, so the shell leaves `$`, backticks and quotes as written:
+A round is a heading, then its findings. Append each round to `case.md` with a quoted heredoc, so the shell leaves `$`, backticks and quotes as written. When the shell refuses the command because of a brace or a quote in a finding, append the same text with the Edit tool.
 
 ````sh
 cat >> CASE/case.md <<'EOF'
@@ -142,7 +142,7 @@ EOF
 
 - The round heading is `## Round N · YYYY-MM-DD · HEAD`: the round number, TODAY, and the short commit from `git rev-parse --short HEAD` (`none` outside git). Every finding under it takes its round, date and commit from it. Framing findings go under the `## Round 0` heading that `init` wrote.
 - Each finding is a `### e<n>` heading over one block that opens with a `` ```yaml `` line and closes with a `` ``` `` line. Number the findings of a file e1, e2 and so on, continuing from the last one in the file, with no gap and no repeat. Its finding id is `e<n>` in `case.md` and `T1.e<n>` in `threads/T1.md`.
-- Fields: `kind` (`known`, `open`, `decision`, `hypothesis`, `ruled_out`, `resource`, `next`), `text` (one claim or question, as a sentence), `source` (the agent that found it, `primary` or `user`), `verdict`, `cite` (`path:line` from the repository root, a URL, or a command), `quote`, `rests_on`, `refute`, `supersedes` (a list of earlier finding ids this finding retires, such as `[e2, T1.e3]`) and `diagram` (mermaid source, shown on the HTML page only). Any other key is a fault.
+- Fields: `kind` (`known`, `open`, `decision`, `hypothesis`, `ruled_out`, `resource`, `next`), `text` (one claim or question, as a sentence), `source` (the agent that found it, `primary` or `user`), `verdict`, `cite` (`path:line` from the repository root, a URL, or the command exactly as the report gives it, so that somebody can run it again), `quote`, `rests_on`, `refute`, `supersedes` (a list of earlier finding ids this finding retires, such as `[e2, T1.e3]`) and `diagram` (mermaid source, shown on the HTML page only). Any other key is a fault.
 - Write a value as a `|-` block whenever it quotes code or a command, or holds a colon, a `#`, a quote mark or a bracket, or starts with a sign. A block is the key, then `|-`, then the value indented on the next line, as `text` in e8 above. Three values need no block: a URL, the list in `supersedes`, and a `path:line` that starts with a letter, a digit, a dot or an underscore.
 
 Before the first finding of a case, load the `red-thread:artifact-authoring` skill with the Skill tool. It covers how to word a finding, the summary at a gate and a handoff for a reader who was not in this conversation.

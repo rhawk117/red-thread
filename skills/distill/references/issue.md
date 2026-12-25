@@ -19,10 +19,12 @@ Sections the script writes: Summary, Findings (the `known` findings), Open quest
 
 ## Delivering
 
-Creating an issue is public and hard to take back. Ask the owner first with AskUserQuestion, naming the repository, the title and any labels. Then:
+Creating an issue is public and hard to take back. Ask the owner first with AskUserQuestion, naming the repository, the title and any labels. Take TITLE from the first line of the exported file, where a secret the script knows is already replaced. Then:
 
 ```sh
-tail -n +3 CASE/out/issue.md | gh issue create --title "TITLE" --body-file -
+tail -n +3 CASE/out/issue.md | gh issue create --title 'TITLE' --body-file -
 ```
+
+Write an apostrophe in the title as `'\''`.
 
 Afterwards record the issue link as a `resource` finding, so the case points at where the work went.

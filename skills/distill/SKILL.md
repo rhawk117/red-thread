@@ -29,6 +29,8 @@ In this file, SCRIPT means:
 ${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile
 ```
 
+Write the path out in full at the start of each command, one command per call. A shell variable that holds the path, or another command chained to it such as `; echo "exit $?"`, is not covered by this skill's permissions: it asks the owner, and is refused when nobody can answer.
+
 ## Steps
 
 1. Find the case: `ls .red-thread` (`epics` and `tickets` are not cases). With one case, use it. With several, ask the owner which. With none, follow "With no case open" below first. CASE is the case directory.
@@ -36,24 +38,26 @@ ${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile
 3. Check before anything else: `SCRIPT check --case CASE`. When it lists a fault in how a finding is written, such as a block it cannot read or a field that is missing, correct the finding as check says and run it again: render and export refuse a case they cannot read. When a line that a finding quotes has changed or gone, leave the finding as it is, also when check lists it as a fault, and ask the owner whether to verify it again with investigate, export with the flag showing, or stop. The export flags such a finding and never hides it. When the line has only moved, leave the finding as it is and go on, also when check lists it as a fault: the export says where the line is now.
 4. Read the record: `SCRIPT render --case CASE --full`.
 5. Read the lens file from the table. It says who reads the output and how to choose.
-6. Send a selection and export:
+6. Write the selection to `CASE/selection.json` with the Write tool, and export with it. The JSON goes in a file because Claude Code refuses it inside a shell command.
 
-   ```sh
-   SCRIPT export --case CASE --lens brief <<'EOF'
+   ```json
    {
      "title": "Cap retries in the job pool",
      "goal": "Plan the change that stops retries starving the pool. The owner accepted the cause in e9.",
      "include": ["e3", "T1.e2", "e7", "e5"],
      "blocking": ["e5"]
    }
-   EOF
+   ```
+
+   ```sh
+   SCRIPT export --case CASE --lens brief < CASE/selection.json
    ```
 
    Every key is optional:
 
    - `title`: the heading. Without it, the case target.
    - `goal`: one or two sentences for the first section. Without it, the target and the bar.
-   - `include`: the finding ids to show, most important first. Without it, every live finding in ledger order. Decisions always appear.
+   - `include`: the finding ids to show, most important first. Without it, every live finding in ledger order. Decisions always appear in a lens that has a section for them. Export refuses an id whose kind the lens has no section for, and names it.
    - `blocking`: the `open` finding ids the reader cannot proceed without. They sort first and each open finding is labelled blocking or not blocking.
 
    Add `--html` to also write the output as a page.

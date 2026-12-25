@@ -64,7 +64,7 @@ KNOWN: send_invoice is defined at services/billing/mailer.py:40
 SKIP: services/billing/migrations/
 ```
 
-Required: QUESTION, SCOPE. Give NAVIGATE every time; without it the scout falls back to text search. It returns `path:line` citations, each with the text of the line.
+Required: QUESTION, SCOPE. Give NAVIGATE every time; without it the scout falls back to text search. It returns `path:line` citations, each with the text of the line, and for git history or a command you named, the command with the output line that answers.
 
 ### code-lens
 
@@ -101,7 +101,8 @@ Required: HYPOTHESIS, REFUTE. Give SCOPE and NAVIGATE as well. EXPERIMENT is opt
 - REFUTE is the observation that would prove the hypothesis wrong. Write one that a single run can show happening or not; otherwise the report is NEEDS-ANALYSIS.
 - The worktree starts from the repository's default branch, not from your HEAD, and holds committed files only: no uncommitted edits, untracked or ignored files, installed dependencies or local services. When the commit matters, begin EXPERIMENT with `git checkout --detach SHA`.
 - It calls no external service unless the brief names the command.
-- Its report adds `outcome`: `refuted`, `survived` or `inconclusive`. A hypothesis that survived is not proven. The command it ran is the citation. A run that could not start comes back BLOCKED, and says nothing about the hypothesis.
+- Its report adds `outcome`: `refuted`, `survived` or `inconclusive`. A hypothesis that survived is not proven. The command it ran is the citation, copied exactly. A run that could not start comes back BLOCKED, and says nothing about the hypothesis.
+- When that command runs a script the agent wrote, the script lies only in its worktree. Before you record the finding, copy it into the case, under a name no other script there has, and cite the command with the path of the copy: `mkdir -p CASE/experiments`, then `cp WORKTREE/scratch/NAME CASE/experiments/NAME`. A lead does the same for its own `lab-rat`s.
 
 ## Reading a scout's report
 
@@ -172,7 +173,7 @@ TODAY: 2026-11-26
 NAVIGATE: /abs/path/bin/redthread-navigate
 ```
 
-Required: PLAN, CASES, SCRIPT. It checks that each criterion follows from the findings that require it, that no decision on the boards is left without work, that its tasks can be done in the order written, and what the plan assumes without evidence, and it names the plan's risks itself, because the draft reaches it with none. It returns a table of findings, each with where it is in the plan, and a table of risks, each with a signal and the tasks it touches; each row carries a finding id or a `path:line`, and you drop any that has neither. Say nothing about how the plan was reached: a reviewer who hears the argument checks the argument, and its risks come out in your framing.
+Required: PLAN, CASES, SCRIPT. For a ticket of an epic, add EPIC with the path of its epic.md: what a ticket below delivers and what another ticket carries is then no gap. It checks that each criterion follows from the findings that require it, that no decision on the boards is left without work, that its tasks can be done in the order written, and what the plan assumes without evidence, and it names the plan's risks itself, because the draft reaches it with none. It returns a table of findings, each with where it is in the plan, and a table of risks, each with a signal and the tasks it touches; each row carries a finding id or a `path:line`, and you drop any that has neither. Say nothing about how the plan was reached: a reviewer who hears the argument checks the argument, and its risks come out in your framing.
 
 ## blueprint (primary only)
 
@@ -198,7 +199,7 @@ Required: PLAN, HEAD (the `head` of the plan). Give NAVIGATE every time. SCOPE, 
 
 ## Clearing up a worktree (primary only)
 
-`lab-rat` and `blueprint` each work in a git worktree that Claude Code makes under `.claude/worktrees/`, on a branch of its own. Claude Code removes it only when the agent left it as it was, and one that checked out a commit or wrote a file did not. The worktree and its branch then stay in the repository, and the result of your dispatch names the path. Once you have used the report and need no second look, remove what that result named:
+`lab-rat` and `blueprint` each work in a git worktree that Claude Code makes under `.claude/worktrees/`, on a branch of its own. Claude Code removes it only when the agent left it as it was, and one that checked out another commit or wrote a file did not. The worktree and its branch then stay in the repository, and the result of your dispatch names the path. Once you have used the report, have copied every script the case cites and need no second look, remove what that result named:
 
 ```sh
 git worktree remove --force '.claude/worktrees/agent-a1b2c3'
@@ -206,5 +207,6 @@ git branch -D 'worktree-agent-a1b2c3'
 ```
 
 - Remove only a path that the result of your own dispatch named. Another session's agents work in the same directory, and `--force` discards what they have not reported yet.
+- A result that names no worktree can still have left its branch: that happens when the agent checked out the commit it was already on. `git branch --list 'worktree-agent-*'` shows what is there. Delete the ones that end in the agent id of your own dispatches.
 - A worktree that a lead's `lab-rat` left is not named to you. When `git worktree list` still shows one at the end of a round, tell the owner and leave it.
 - When either command is refused, as it is in a sandbox that keeps `.git/worktrees` read-only, give the owner both commands and carry on.

@@ -7,7 +7,7 @@ description: >-
 
 # navigate
 
-The navigate script answers questions about the structure of code in Python, JavaScript, TypeScript and TSX, Go, Rust and Terraform, and never prints more than the budget you give it. Your briefing names its absolute path as NAVIGATE. Below, NAV is that path. Run it through Bash from the repository root, which is also the root it reads; it refuses paths outside it.
+The navigate script answers questions about the structure of code in Python, JavaScript, TypeScript and TSX, Go, Rust and Terraform, and never prints more than the budget you give it. Your briefing names its absolute path as NAVIGATE. Below, NAV is that path. Run it through Bash from the repository root, which is also the root it reads; it refuses paths outside it. Write the path out in full at the start of every command, one command per call. A shell variable that holds it (`NAV=...; $NAV map src`), or a second command chained to it, is not covered by the permissions, and in a scout nobody can answer the question.
 
 ## When to reach for it
 
@@ -53,7 +53,7 @@ Use `rg -n` or Read with offset and limit instead for:
 
 ## Reading the output
 
-- `slice` numbers every line. Cite those numbers. `find` gives a line number without its text, so before citing a reference, slice that line (`FILE#L88`) or run `rg -n -F "text" FILE`.
+- `slice` numbers every line of the code it shows. Cite those numbers. `find` gives a line number without its text, so before citing a reference, slice that line (`FILE#L88`) or run `rg -n -F "text" FILE`.
 - A Python span starts at the `def` or `class` line, after any decorators. A TypeScript class span starts at its first decorator.
 - A `slice` shows up to 100 lines. A longer definition comes back as an outline: the signature, the docstring, one line per child with its span and address, and a last line `body: FILE#Lstart-Lend`. Slice a child, or a part of that range.
 - When several definitions share a name, `find` lists them all and `slice` prints each one under `N definitions match`, labelled with its parent (`in Class` or `at the top level`), its span and, for a Rust method, `(impl Trait)`.
