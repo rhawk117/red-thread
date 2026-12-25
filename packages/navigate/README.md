@@ -21,7 +21,7 @@ Nothing is installed into the repository under investigation, and a uv setting i
 - **Getting oriented.** `map` shows which files in a directory hold the most-referenced symbols, so a scout knows where to look before reading anything.
 - **Following a name.** `find` lists where a function, type or Terraform block is defined and every line that references it.
 - **Reading one symbol.** `slice` prints just the code an address names, with line numbers, instead of a whole file.
-- **Citing what it saw.** `slice` prints the path in its header and numbers every line below it, and `find` prints each reference as `path:line`. A scout joins the path and the number into the citation of a finding.
+- **Citing what it saw.** `slice` prints the path in its header and numbers each line of code below it, and `find` prints each reference as `path:line`. A scout joins the path and the number into the citation of a finding.
 
 It replaces agentlens, an external tool the plugin used to depend on, so the plugin ships no binaries and needs no Rust toolchain.
 
@@ -37,7 +37,7 @@ redthread-navigate [--budget N] slice ADDRESS
 | --- | --- |
 | `map PATH` | a header with the file and symbol counts, then each file with its symbol count and its reference count, the file with the most references first. Under a file stands one line per symbol: its kind, its signature line, its line span, its address and its reference count |
 | `find NAME PATH` | the definitions of the name, each with its address, kind and line span, then the references as `path:line`; with no match, `no matches for NAME in PATH` and a next step |
-| `slice ADDRESS` | a header with the address, the kind and the line span, then the code the address names, each line with its number |
+| `slice ADDRESS` | a header with the address, the kind and the line span, then the code the address names, each line with its number. An outline takes the place of the code of a long symbol, and gives spans and addresses in place of line numbers |
 
 For example, `map` over this package's `slice` directory:
 
@@ -65,7 +65,7 @@ errors.py  9 symbols  29 references  FileRefusedError, __init__, __init__, and 6
 
 An address is `file#Symbol`, `file#A.b.c`, `file#Lnn` or `file#Lnn-Lmm`. A Go method is `Type.Method` for a value or pointer receiver, and a Rust method is `Type.method`.
 
-A symbol of 100 lines or fewer comes back whole. A longer one comes back as its signature, its docstring and an outline of its children, each with its span and the line-range address of its body, and the scout reads the part it needs with a second `slice`. An explicit line range comes back as asked. An address that matches several definitions returns all of them, each labelled with its context, and an unknown symbol lists the nearest names.
+A symbol of 100 lines or fewer comes back whole. A longer one comes back as an outline: its signature, its docstring, one line per child with the child's span and address, and the line-range address of its body. The scout reads the part it needs with a second `slice`. An explicit line range comes back as asked. An address that matches several definitions returns all of them, each labelled with its context, and an unknown symbol lists the nearest names.
 
 ### The budget
 
@@ -73,7 +73,7 @@ A symbol of 100 lines or fewer comes back whole. A longer one comes back as its 
 
 ### Refusals
 
-A refusal also fits the budget. One the scout can recover from says how. An address past the end of the file, a path outside the root and a directory each print `Next step: ...` with the command to run. A name the file does not have prints `nearest names: ...` when it has similar ones, and a `Next step: ...` when it has none. The navigate skill matches refusals by their stable markers (`Next step:`, `cannot be sliced:`, `nearest names:`, `is not valid:`) rather than the wording around them. A missing PATH exits 1, and an empty one is a usage error that exits 2.
+A refusal also fits the budget. One the scout can recover from says how. An address past the end of the file and a directory each print `Next step: ...` with the command to run, and a path outside the root prints `Next step: use a path under the root`. A name the file does not have prints `nearest names: ...` when it has similar ones, and a `Next step: ...` when it has none. The navigate skill matches refusals by their stable markers (`Next step:`, `cannot be sliced:`, `nearest names:`, `is not valid:`) rather than the wording around them. A missing PATH exits 1, and an empty one is a usage error that exits 2.
 
 ## What it reads
 
