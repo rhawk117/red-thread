@@ -65,8 +65,10 @@ class TagInIssueError(PlanError):
         self.tags = tags
         super().__init__(
             f'the body of {label} has HTML outside code: {", ".join(tags)}. GitHub drops such a tag'
-            ' or acts on it, and it can hide the text after it. Put each one in backticks in the'
-            ' file it comes from.'
+            ' or acts on it, and it can hide the text after it. In the file it comes from, put each'
+            ' one in backticks that open and close on one line, with the whole web address when it'
+            ' is part of one. Lines that are only indented do not count as code here: put them in'
+            ' a fence.'
         )
 
 

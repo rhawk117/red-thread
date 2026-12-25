@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 
 from red_thread_casefile.views import Annotator
 from red_thread_core.dto import DTO
-from red_thread_core.writers.escapes import unescape
 
 from red_thread_plans.issues.commands import write_creation, write_drop
 from red_thread_plans.issues.domain import IssueDraft, Report, TicketPlace
@@ -108,13 +107,14 @@ class IssueDesk:
 
     def get_page_problem(self, page: IssuePage) -> PlanError | None:
         body = BodyPolicy(label=page.label, body=page.text, budget=self.wording.budget)
+        markup = MarkupPolicy(label=page.label, prose=page.prose)
         return (
             self.get_secret_problem(f'the title of {page.label}', page.title)
             or self.get_secret_problem(f'the body of {page.label}', page.text)
-            or self.get_secret_problem(f'the body of {page.label}', unescape(page.text))
+            or self.get_secret_problem(f'the body of {page.label}', markup.shown)
             or body.get_budget_problem()
             or body.get_length_problem()
-            or MarkupPolicy(label=page.label, prose=page.prose).get_tag_problem()
+            or markup.get_tag_problem()
         )
 
     def get_drop_problem(self, label: str, reason: str) -> SecretInIssueError | None:

@@ -7,7 +7,8 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_plans.issues.errors import SecretInIssueError
 
-from tests.plans.document.builders import PLAN_ID, TITLE
+from tests.params import as_labelled_params
+from tests.plans.document.builders import PLAN_ID, SOUND_SECTIONS, TITLE
 from tests.plans.epics.builders import create_fields
 from tests.plans.epics.memory import DOCS, EpicState, create_ticket_plan, open_epic
 from tests.plans.issues.builders import create_tracked, name_issue
@@ -20,6 +21,16 @@ if TYPE_CHECKING:
 
 TOKEN = 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'
 MARKED_KEY = 'sk-ant-' + '_a1B2c3D4-_e5F6g7H8-_i9J0k1L2_-m3N4'
+ESCAPED_JSON = r'curl -d "{\"user\": \"$USER\", \"password\": \"$WORKER_PASSWORD\"}" localhost'
+
+
+def escaped_json_cases() -> pytest.MarkDecorator:
+    samples = {
+        'fence': f'Sign in:\n\n```sh\n{ESCAPED_JSON}\n```',
+        'fence-in-a-quote': f'> ```sh\n> {ESCAPED_JSON}\n> ```',
+        'code-span': f'It runs `{ESCAPED_JSON}`.',
+    }
+    return pytest.mark.parametrize('sample', as_labelled_params(samples))
 
 
 @pytest.mark.usefixtures('warm_publisher')
@@ -79,3 +90,17 @@ class TestSecretsInFindings:
             harness.publisher.publish()
 
         assert harness.bodies.files == {}
+
+
+class TestEscapedSamples:
+    @pytest.fixture
+    def harness(self, sample: str) -> PublisherHarness:
+        return create_publisher_harness(*ACCEPTED, (SOUND_SECTIONS['Approach'], sample))
+
+    @escaped_json_cases()
+    def test_escaped_json_in_code_is_sent_as_it_is(
+        self, harness: PublisherHarness, sample: str
+    ) -> None:
+        harness.publisher.publish()
+
+        assert sample in harness.body

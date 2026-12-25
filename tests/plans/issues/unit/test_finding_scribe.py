@@ -59,6 +59,7 @@ class TestFindingScribe:
     @pytest.mark.regression
     @given(phrases=phrases)
     @example(phrases=['a page of', '- another release'])
+    @example(phrases=['t', 't'])
     def test_a_caveat_over_several_lines_stays_on_the_line_of_its_finding(
         self, phrases: list[str]
     ) -> None:
@@ -71,7 +72,8 @@ class TestFindingScribe:
 
         (line,) = scribe.write_cited((f'It holds ({CITED}).',))
 
-        assert read_markdown(line).count(' '.join(phrases)) == len(('rests on', 'refuted by'))
+        caveat = f': {" ".join(phrases)}'
+        assert read_markdown(line).count(caveat) == len(('rests on', 'refuted by'))
         assert '\n' not in line
 
     def test_a_finding_a_later_one_replaced_keeps_its_line(self) -> None:

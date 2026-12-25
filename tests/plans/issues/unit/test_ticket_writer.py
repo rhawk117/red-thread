@@ -18,14 +18,16 @@ from red_thread_plans.schemas import read_plan, write_plan
 from tests.casefile.ledger.builders import create_finding, create_valid_finding
 from tests.casefile.ledger.memory import HEAD
 from tests.codec import YAML
-from tests.params import as_params
 from tests.plans.document.builders import CREATED, PLAN_ID, create_frontmatter, fill_plan
 from tests.plans.issues.cases import finding_kind_cases
+from tests.plans.issues.unit.placings import PLACE, ticket_place_cases
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from red_thread_casefile.domain import FindingKind
+
+    from tests.plans.issues.unit.placings import Placing
 
 INTENT = 'Stop a failing job from running without end.'
 APPROACH = 'Count the attempts beside the job, where the queue keeps it (C1.e1).'
@@ -55,56 +57,6 @@ FULL = {
 }
 KEPT = 'the queue keeps the attempts'
 CAPPED = 'the cap is five'
-PLACE = TicketPlace(
-    epic='20261126-stop-endless-retries',
-    worktree='queue',
-    position=2,
-    size=3,
-    base='count-attempts',
-    below='Count the attempts',
-    owns=('src/queue.py', 'src/retry.py'),
-)
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class Placing:
-    name: str
-    place: TicketPlace | None
-    says: tuple[str, ...]
-    leaves_out: tuple[str, ...] = ()
-    marks: tuple[pytest.MarkDecorator, ...] = ()
-
-
-def ticket_place_cases() -> pytest.MarkDecorator:
-    bottom = PLACE.replace_with(position=1, base='main', below=None)
-    alone = Placing(
-        name='alone', place=None, says=('the default branch',), leaves_out=('Worktree', '2 of 3')
-    )
-    stacked = Placing(
-        name='on-another-ticket',
-        place=PLACE,
-        says=(
-            'cut from `count-attempts`',
-            'into `count-attempts`',
-            '`queue`',
-            '2 of 3',
-            '"Count the attempts"',
-            '`src/queue.py`, `src/retry.py`',
-        ),
-        leaves_out=('the default branch',),
-    )
-    first = Placing(
-        name='at-the-bottom',
-        place=bottom,
-        says=('cut from `main`', '1 of 3'),
-        leaves_out=('on top of', 'the default branch'),
-    )
-    typed = Placing(
-        name='on-a-ticket-with-a-type-in-its-title',
-        place=PLACE.replace_with(below='Return a List<Job>'),
-        says=(r'"Return a List\<Job>"',),
-    )
-    return pytest.mark.parametrize('placing', as_params((alone, stacked, first, typed)))
 
 
 def create_ledgers() -> dict[str, CaseLedger]:

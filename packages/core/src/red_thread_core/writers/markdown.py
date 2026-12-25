@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from itertools import chain
 from typing import TYPE_CHECKING
 
-from red_thread_core.writers.escapes import escape, mask, mask_urls
+from red_thread_core.writers.escapes import escape, mask
 
 if TYPE_CHECKING:
     from red_thread_core.documents import (
@@ -38,7 +38,7 @@ class MaskedInlines:
     inlines: MarkdownInlines = field(default_factory=MarkdownInlines)
 
     def write_text(self, node: Text) -> str:
-        return mask_urls(node.value)
+        return node.value
 
     def write_code(self, node: Code) -> str:
         return mask(self.inlines.write_code(node))

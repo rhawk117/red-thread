@@ -1,7 +1,7 @@
 """MarkupPolicy: HTML outside code is refused, and a finding's text never counts as HTML."""
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_core.documents import parse_line
 from red_thread_core.writers.markdown import write_markdown_line
@@ -22,6 +22,14 @@ def code_with_a_tag_cases() -> pytest.MarkDecorator:
         'fence': f'{FENCE}html\n<details>\n{FENCE}',
         'indented-fence': f'- Return this.\n\n  {FENCE}\n  List<Job>\n  {FENCE}',
         'escaped': r'Return a List\<Job>.',
+        'code-span-wrapped-before-an-arrow': 'Add `retry(pool: List<Pool>)\n-> Result<Job>`.',
+        'code-span-wrapped-before-a-star': 'Add `retry(pool: List<Pool>,\n*args)`.',
+        'code-span-wrapped-before-a-number-sign': 'Add `List<Job>\n#12`.',
+        'code-span-in-a-quote': '> Return `List<Job>\n> or Map<Job>`.',
+        'fence-in-a-quote': f'> {FENCE}\n> List<Job>\n> {FENCE}',
+        'quote-in-a-fence': f'{FENCE}\n> `\n> List<Job>\n{FENCE}',
+        'address-in-a-code-span': 'GET `https://example.com/<Job>` fails.',
+        'escaped-behind-a-closed-address': r'GET <https://example.com/>\<Job> fails.',
     }
     return pytest.mark.parametrize('text', as_labelled_params(texts))
 
@@ -36,6 +44,17 @@ def no_tag_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('text', as_labelled_params(texts))
 
 
+def tag_in_an_address_cases() -> pytest.MarkDecorator:
+    texts = {
+        'as-it-is': 'GET https://example.com/<Job> fails.',
+        'escaped': r'GET https://example.com/\<Job> fails.',
+        'in-backticks': 'GET https://example.com/`<Job>` fails.',
+        'in-longer-backticks': 'GET https://example.com/`Job List<Job>` fails.',
+        'without-a-scheme': r'GET www.example.com/\<Job> fails.',
+    }
+    return pytest.mark.parametrize('text', as_labelled_params(texts))
+
+
 def stray_backtick_cases() -> pytest.MarkDecorator:
     texts = {
         'one-backtick': 'Return a `List<Job>.',
@@ -43,6 +62,10 @@ def stray_backtick_cases() -> pytest.MarkDecorator:
         'the-next-paragraph': 'a ` here\n\na List<Job> there `',
         'another-length': 'a `` here, a List<Job> there `',
         'below-a-fence': f'{FENCE}\na ` here\n{FENCE}\na List<Job> there `',
+        'above-a-heading': 'a ` here\n## a List<Job> there `',
+        'above-a-rule': 'a ` here\n---\na List<Job> there `',
+        'above-a-tag-that-starts-a-line': 'a ` here\n<Job> there `',
+        'below-a-quote-with-an-open-fence': f'> {FENCE}\n> a `\na List<Job> there',
     }
     return pytest.mark.parametrize('text', as_labelled_params(texts))
 
@@ -86,6 +109,19 @@ class TestMarkupPolicy:
     def test_a_backtick_that_opens_no_code_hides_no_tag(self, text: str) -> None:
         assert self.find_tags(text) == ('<Job>',)
 
+    @tag_in_an_address_cases()
+    def test_a_tag_that_ends_an_address_is_named(self, text: str) -> None:
+        assert self.find_tags(text) == ('<Job>',)
+
+    def test_a_tag_in_indented_lines_is_named_with_the_way_out(self) -> None:
+        prose = 'Call it:\n\n    retry(List<Job>)\n'
+        problem = MarkupPolicy(label=LABEL, prose=prose).get_tag_problem()
+
+        assert isinstance(problem, TagInIssueError)
+        assert 'only indented' in str(problem)
+
+    @pytest.mark.regression
     @given(claim=claims)
+    @example(claim='GET https://example.com/<b> fails')
     def test_the_text_of_a_finding_holds_no_tag(self, claim: str) -> None:
         assert self.find_tags(f'- {write_markdown_line(parse_line(claim))} [C1.e1]') == ()
