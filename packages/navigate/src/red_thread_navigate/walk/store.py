@@ -73,11 +73,21 @@ def read_limited(target: Path) -> bytes | SkipKind:
         return 'unreadable'
 
 
+def escape_character(character: str) -> str:
+    if character.isprintable():
+        return character
+    return character.encode('unicode_escape').decode('ascii')
+
+
+def escape_name(name: PurePosixPath) -> PurePosixPath:
+    return PurePosixPath(''.join(map(escape_character, str(name))))
+
+
 def decode_source(name: PurePosixPath, data: bytes) -> SourceFile | SkipKind:
     if b'\0' in data[:SNIFF_BYTES]:
         return 'binary'
     try:
-        return SourceFile(path=name, text=data.decode('utf-8'))
+        return SourceFile(path=escape_name(name), text=data.decode('utf-8'))
     except UnicodeDecodeError:
         return 'not_utf8'
 

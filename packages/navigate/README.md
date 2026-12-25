@@ -79,7 +79,7 @@ A refusal also fits the budget. One the scout can recover from says how. An addr
 
 Inside a git repository only tracked files are listed. Outside git, dot-directories and the usual build and dependency directories (`node_modules`, `target`, `build`, `dist`, `venv`, `.venv`, `site-packages`, `__pycache__` and the like) are left out. Files over 1 MiB, binary files and files that aren't UTF-8 are skipped, and a note counts what was skipped and why.
 
-The tool resolves no path outside the root it was given and doesn't follow a symlink that leads out of it. It runs nothing from the repository it reads and writes nothing into it.
+The tool resolves no path outside the root it was given and doesn't follow a symlink that leads out of it. It runs nothing from the repository it reads and writes nothing into it. A character in a file name that does not print, such as a line break, is shown as its escape (`\n`), so a file name cannot add a line to the output.
 
 ## Languages
 
