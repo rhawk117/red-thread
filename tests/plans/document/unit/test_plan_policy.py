@@ -40,6 +40,8 @@ from tests.plans.document.harness import (
 
 FINDING_IDS = '(C1.e1, C1.e2)'
 ISSUE = 'https://github.com/example/project/issues/7'
+CODE_OPENING = '- ```sh'
+CODE_ITEM = f'{CODE_OPENING}\n  make test\n  ```\n  passes on a clean clone.'
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -160,6 +162,17 @@ def plan_criterion_shape_cases() -> pytest.MarkDecorator:
             (CRITERION, f'{claim}\n### Why\n{FINDING_IDS}'),
             issue=GroundlessCriterionError,
         ),
+        create_fault('opens-with-a-code-block', (CRITERION, f'{CODE_ITEM} {FINDING_IDS}')),
+        create_fault(
+            'second-one-opens-with-a-code-block',
+            (CRITERION, f'{CRITERION}\n{CODE_ITEM}'),
+            issue=GroundlessCriterionError,
+        ),
+        create_fault(
+            'nothing-but-a-code-block',
+            (CRITERION, f'- ~~~\n  make test {FINDING_IDS}\n  ~~~'),
+            issue=GroundlessCriterionError,
+        ),
     )
     return pytest.mark.parametrize('fault', as_params(faults))
 
@@ -225,6 +238,15 @@ class TestPlanPolicy:
 
         assert [issue.line for issue in issues if isinstance(issue, WrongFindingKindError)] == [
             find_line_number(text, CRITERION.replace(FINDING_IDS, '(C1.e3)'))
+        ]
+
+    def test_a_criterion_that_opens_with_a_code_block_is_named_by_its_first_line(self) -> None:
+        text = edit_plan(write_sound_plan(CASE_ID), ((CRITERION, CODE_ITEM),))
+
+        issues = create_policy(text).get_plan_issues()
+
+        assert [issue.line for issue in issues if isinstance(issue, GroundlessCriterionError)] == [
+            find_line_number(text, CODE_OPENING)
         ]
 
     def test_a_plan_with_no_case_is_refused_for_that_alone(self) -> None:

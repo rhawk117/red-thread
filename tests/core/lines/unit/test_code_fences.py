@@ -5,7 +5,13 @@ from dataclasses import dataclass
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from red_thread_core.lines import find_fenced, find_open_fence, follow_fence, number_lines
+from red_thread_core.lines import (
+    find_enclosed,
+    find_fenced,
+    find_open_fence,
+    follow_fence,
+    number_lines,
+)
 
 from tests.params import as_params
 
@@ -92,6 +98,7 @@ class TestFencedLines:
         lines = number_lines(texts, 1)
 
         assert find_fenced(lines) == frozenset()
+        assert find_enclosed(lines) == frozenset()
         assert find_open_fence(lines) is None
 
     @given(fence=fences, above=texts, held=texts, below=texts)
@@ -102,12 +109,14 @@ class TestFencedLines:
         opening = len(above) + 1
 
         assert find_fenced(lines) == frozenset(range(opening, opening + len(held) + 2))
+        assert find_fenced(lines) - find_enclosed(lines) == {opening}
         assert find_open_fence(lines) is None
 
     def test_a_block_in_a_list_item_ends_at_its_closing_fence(self) -> None:
         lines = number_lines(('- ```sh', '  make test', '  ```', '- run it'), 1)
 
         assert find_fenced(lines) == frozenset({1, 2, 3})
+        assert find_enclosed(lines) == frozenset({2, 3})
         assert find_open_fence(lines) is None
 
     @given(fence=fences, above=texts, held=texts)

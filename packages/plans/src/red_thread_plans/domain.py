@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Literal
 import msgspec
 from red_thread_casefile.domain import Filled
 from red_thread_core.dto import DTO
-from red_thread_core.lines import Line, cut_at, find_fenced
+from red_thread_core.lines import Line, cut_at, find_enclosed, find_fenced
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -88,11 +88,8 @@ class Section(DTO, frozen=True, kw_only=True, gc=False):
 
 
 class Criterion(DTO, frozen=True, kw_only=True, gc=False):
+    number: int
     lines: tuple[Line, ...]
-
-    @property
-    def number(self) -> int:
-        return self.lines[0].number
 
     @property
     def finding_ids(self) -> tuple[str, ...]:
@@ -123,9 +120,15 @@ def list_item_lines(cut: Cut, fenced: frozenset[int]) -> tuple[Line, ...]:
 
 def read_criteria(lines: tuple[Line, ...]) -> tuple[Criterion, ...]:
     fenced = find_fenced(lines)
-    items = (list_item_lines(cut, fenced) for cut in cut_at(lines, ITEM, fenced).parts)
+    items = (
+        list_item_lines(cut, fenced) for cut in cut_at(lines, ITEM, find_enclosed(lines)).parts
+    )
     return tuple(
-        Criterion(lines=tuple(line for line in item if line.number not in fenced)) for item in items
+        Criterion(
+            number=item[0].number,
+            lines=tuple(line for line in item if line.number not in fenced),
+        )
+        for item in items
     )
 
 

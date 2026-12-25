@@ -68,6 +68,10 @@ def find_fenced(lines: Sequence[Line]) -> frozenset[int]:
     return frozenset(line.number for line in compress(lines, map(any, around)))
 
 
+def find_enclosed(lines: Sequence[Line]) -> frozenset[int]:
+    return frozenset(line.number for line in compress(lines, trace_fences(lines)))
+
+
 def find_open_fence(lines: Sequence[Line]) -> Line | None:
     traced = trace_fences(lines)
     if not traced[-1]:
