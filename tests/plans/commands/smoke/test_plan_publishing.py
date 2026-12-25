@@ -17,6 +17,7 @@ from tests.plans.commands.records import (
     read_issue,
     write_issue,
 )
+from tests.plans.commands.refusals import Refusal
 from tests.plans.document.builders import CRITERION, TITLE
 from tests.plans.issues.builders import name_issue
 from tests.plans.issues.hub import Pull, list_commands
@@ -24,7 +25,6 @@ from tests.plans.issues.hub import Pull, list_commands
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from tests.casefile.commands.cli import CliRun
     from tests.casefile.launcher.children import ChildRunner
     from tests.plans.commands.cli import Terminal
     from tests.plans.issues.hub import FakeHub
@@ -34,15 +34,6 @@ BRANCH = 'fix/cap-retries'
 UNKNOWN_ISSUE = name_issue(9)
 APPROACH = ('Count the attempts beside the job', 'Store the attempts on the job')
 WAITING = 'waiting:'
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class Refusal:
-    name: str
-    command: str
-    reason: str
-    edits: tuple[tuple[str, str], ...] = ()
-    marks: tuple[pytest.MarkDecorator, ...] = ()
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -252,15 +243,11 @@ class TestClose:
 
 
 class TestRefusals:
-    def ask_edited(self, planner: PlanHarness, plan: Path, refusal: Refusal) -> CliRun:
-        edit_record(plan, *refusal.edits)
-        return planner.ask(refusal.command, plan)
-
     @plan_refusal_cases()
     def test_a_refusal_names_its_reason_and_writes_nothing(
         self, planner: PlanHarness, plan: Path, refusal: Refusal
     ) -> None:
-        result = self.ask_edited(planner, plan, refusal)
+        result = refusal.ask(planner, plan)
 
         assert (result.code, result.out) == (1, '')
         assert refusal.reason in result.err

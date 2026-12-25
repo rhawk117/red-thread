@@ -1,12 +1,11 @@
 """A plan's publisher over a plan, a case, a source tree and a tracker held in memory."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from red_thread_casefile.domain import CaseLedger, CaseRecord
 from red_thread_core.redaction import create_secret_patterns
-from red_thread_plans.errors import MissingPlanError, PlanExistsError
 from red_thread_plans.issues.services import PLAN_BODY, IssueDesk, PlanPublisher
 from red_thread_plans.packaged import load_issue_wording, load_outline
 from red_thread_plans.services import Planner
@@ -16,6 +15,7 @@ from tests.casefile.ledger.memory import MemoryPageStore, MemorySourceTree
 from tests.codec import YAML
 from tests.core.timekeeping.clock import FixedClock
 from tests.plans.document.builders import TITLE, edit_plan, write_sound_plan
+from tests.plans.document.memory import MemoryCaseShelf, MemoryPlanRepository
 from tests.plans.issues.builders import create_tracked, name_issue
 from tests.plans.issues.memory import MemoryIssueTracker
 
@@ -37,34 +37,6 @@ QUOTED_LINE = 3
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
-class MemoryPlanRepository:
-    path: Path = PLAN_PATH
-    texts: list[str] = field(default_factory=list)
-
-    def exists(self) -> bool:
-        return bool(self.texts)
-
-    def read(self) -> str:
-        if not self.exists():
-            raise MissingPlanError(path=self.path)
-        return self.texts[-1]
-
-    def create(self, text: str) -> Path:
-        if self.exists():
-            raise PlanExistsError(path=self.path)
-        self.texts.append(text)
-        return self.path
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class MemoryCaseShelf:
-    records: dict[str, CaseRecord] = field(default_factory=dict)
-
-    def find(self, case_id: str) -> CaseRecord | None:
-        return self.records.get(case_id)
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
 class PublisherHarness:
     plan: MemoryPlanRepository
     shelf: MemoryCaseShelf
@@ -78,7 +50,7 @@ class PublisherHarness:
         return self.bodies.files[PLAN_BODY]
 
     def edit(self, *edits: Edit) -> None:
-        self.plan.texts.append(edit_plan(self.plan.read(), edits))
+        self.plan.texts[PLAN_PATH] = edit_plan(self.plan.read(), edits)
 
     def replace_first_finding(self) -> None:
         record = self.shelf.records[CASE_ID]
@@ -116,7 +88,8 @@ def create_ledger() -> CaseLedger:
 
 
 def create_publisher_harness(*edits: Edit) -> PublisherHarness:
-    plan = MemoryPlanRepository(texts=[edit_plan(write_sound_plan(CASE_ID), edits)])
+    text = edit_plan(write_sound_plan(CASE_ID), edits)
+    plan = MemoryPlanRepository(path=PLAN_PATH, texts={PLAN_PATH: text})
     tree = MemorySourceTree(files={QUEUE_PATH: QUEUE_LINES})
     tracker = MemoryIssueTracker()
     bodies = MemoryPageStore()

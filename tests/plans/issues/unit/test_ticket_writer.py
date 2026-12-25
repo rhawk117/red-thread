@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from red_thread_casefile.domain import FINDING_KINDS, CaseLedger
+from red_thread_casefile.domain import CaseLedger
 from red_thread_casefile.views import Annotator
 from red_thread_plans.domain import FINDING_ID, HEADING, Frontmatter, PlanDocument
 from red_thread_plans.issues.domain import TicketPlace
@@ -20,6 +20,7 @@ from tests.casefile.ledger.memory import HEAD
 from tests.codec import YAML
 from tests.params import as_params
 from tests.plans.document.builders import CREATED, PLAN_ID, create_frontmatter, fill_plan
+from tests.plans.issues.cases import finding_kind_cases
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -98,10 +99,6 @@ def ticket_place_cases() -> pytest.MarkDecorator:
         leaves_out=('on top of', 'the default branch'),
     )
     return pytest.mark.parametrize('placing', as_params((alone, stacked, first)))
-
-
-def finding_kind_cases() -> pytest.MarkDecorator:
-    return pytest.mark.parametrize('kind', [pytest.param(kind, id=kind) for kind in FINDING_KINDS])
 
 
 def create_ledgers() -> dict[str, CaseLedger]:

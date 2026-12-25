@@ -12,7 +12,6 @@ from red_thread_plans.epics.domain import EPIC_FILE
 from red_thread_plans.epics.errors import EpicRejectedError
 from red_thread_plans.epics.publishing import EpicPublisher
 from red_thread_plans.epics.services import EpicPlanner
-from red_thread_plans.errors import MissingPlanError, PlanExistsError
 from red_thread_plans.issues.domain import IssueLink, IssueLinks
 from red_thread_plans.issues.services import IssueDesk
 from red_thread_plans.packaged import load_epic_outline, load_issue_wording, load_outline
@@ -30,6 +29,7 @@ from tests.casefile.ledger.memory import MemoryPageStore, MemorySourceTree
 from tests.codec import YAML
 from tests.core.timekeeping.clock import FixedClock
 from tests.plans.document.builders import SOUND_SECTIONS, create_frontmatter, edit_plan, fill_plan
+from tests.plans.document.memory import MemoryCaseShelf, MemoryPlanRepository
 from tests.plans.epics.builders import (
     EPIC_ID,
     create_epic_frontmatter,
@@ -47,6 +47,8 @@ if TYPE_CHECKING:
     from red_thread_plans.issues.domain import Report, Step, TrackedIssue
     from red_thread_plans.policy import Problems
 
+    from tests.plans.document.memory import Texts
+
 STATE = Path('.red-thread')
 EPIC_PATH = STATE.joinpath('epics', EPIC_ID, EPIC_FILE)
 DOCS = 'write-docs'
@@ -54,8 +56,6 @@ UNWRITTEN_ISSUE = 'issue: null'
 FINISHED = ('status: accepted', 'status: done')
 DECISION_TEXT = 'cap each job at five attempts'
 KNOWN_TEXT = 'the sleep blocks the queue'
-
-type Texts = dict[Path, str]
 
 
 def create_ledger() -> CaseLedger:
@@ -70,8 +70,9 @@ def create_ledger() -> CaseLedger:
     )
 
 
-def start_records() -> dict[str, CaseRecord]:
-    return {CASE_ID: CaseRecord(case=create_case(), ledger=create_ledger())}
+def start_shelf() -> MemoryCaseShelf:
+    record = CaseRecord(case=create_case(), ledger=create_ledger())
+    return MemoryCaseShelf(records={CASE_ID: record})
 
 
 def start_tree() -> MemorySourceTree:
@@ -97,34 +98,6 @@ def create_tickets(**changes: object) -> dict[str, TicketFields]:
         'cap-attempts': create_fields(after=('count-attempts',)),
         DOCS: docs.replace_with(**changes),
     }
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class MemoryPlanRepository:
-    path: Path
-    texts: Texts = field(default_factory=dict)
-
-    def exists(self) -> bool:
-        return self.path in self.texts
-
-    def read(self) -> str:
-        if not self.exists():
-            raise MissingPlanError(path=self.path)
-        return self.texts[self.path]
-
-    def create(self, text: str) -> Path:
-        if self.exists():
-            raise PlanExistsError(path=self.path)
-        self.texts[self.path] = text
-        return self.path
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class MemoryCaseShelf:
-    records: dict[str, CaseRecord] = field(default_factory=start_records)
-
-    def find(self, case_id: str) -> CaseRecord | None:
-        return self.records.get(case_id)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -210,7 +183,7 @@ class MemoryOwner:
 @dataclass(slots=True, kw_only=True, frozen=True)
 class MemoryEpic:
     texts: Texts = field(default_factory=dict)
-    cases: MemoryCaseShelf = field(default_factory=MemoryCaseShelf)
+    cases: MemoryCaseShelf = field(default_factory=start_shelf)
     tree: MemorySourceTree = field(default_factory=start_tree)
     tracker: MemoryIssueTracker = field(default_factory=MemoryIssueTracker)
     bodies: MemoryPageStore = field(default_factory=MemoryPageStore)

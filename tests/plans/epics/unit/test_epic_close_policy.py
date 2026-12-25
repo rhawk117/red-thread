@@ -11,6 +11,7 @@ from red_thread_plans.issues.landing import LandingPolicy
 from tests.params import as_params
 from tests.plans.epics.builders import BASE, create_fields
 from tests.plans.epics.memory import EPIC_PATH, EpicState, create_ticket_plan, name_plan, open_epic
+from tests.plans.epics.reports import list_closed
 from tests.plans.issues.builders import create_pull, create_tracked, name_issue, name_pull
 
 if TYPE_CHECKING:
@@ -84,10 +85,6 @@ def create_policy(case: CloseCase) -> EpicClosePolicy:
         landing=LandingPolicy(pulls={SLUG: case.pulls}, target=BASE),
         has_open_drops=case.has_open_drops,
     )
-
-
-def list_closed(report: Report) -> list[str]:
-    return [step.command[3] for step in report.steps]
 
 
 class TestEpicReport:

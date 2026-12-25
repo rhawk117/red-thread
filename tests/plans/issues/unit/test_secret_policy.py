@@ -7,14 +7,11 @@ from red_thread_core.redaction import create_secret_patterns
 from red_thread_plans.issues.errors import SecretInIssueError
 from red_thread_plans.issues.redaction import SecretPolicy
 
+from tests.plans.issues.builders import write_sample
 from tests.plans.issues.strategies import tokens
 
 LABEL = 'the body of ticket cap-attempts'
 KEY = '-----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAKj34GkxFhD90vcN\n-----END RSA PRIVATE KEY-----'
-
-
-def write_sample(line: str) -> str:
-    return f'Count it.\n\n```python\n{line}\n```\n'
 
 
 class TestSecretPolicy:

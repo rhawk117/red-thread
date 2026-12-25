@@ -29,6 +29,10 @@ def name_pull(number: int) -> str:
     return f'{REPOSITORY}/pull/{number}'
 
 
+def write_sample(line: str) -> str:
+    return f'Count it.\n\n```python\n{line}\n```\n'
+
+
 def create_draft(
     *,
     title: str = 'Cap the attempts',

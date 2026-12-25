@@ -1,6 +1,5 @@
 """redthread-epic close: a published stack from its first merged pull request to a done epic."""
 
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
@@ -13,18 +12,15 @@ from tests.plans.commands.records import (
     DONE,
     TOP,
     edit_record,
-    open_stacked_epic,
     read_issue,
 )
+from tests.plans.commands.refusals import Refusal
 from tests.plans.epics.builders import BASE
 from tests.plans.issues.hub import Pull, list_commands
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
-    from tests.casefile.commands.cli import CliRun
     from tests.casefile.launcher.children import ChildRunner
-    from tests.plans.commands.cli import EpicHarness, PlanHarness
+    from tests.plans.commands.cli import EpicHarness
     from tests.plans.commands.records import StackedEpic
     from tests.plans.issues.hub import FakeHub
 
@@ -32,28 +28,14 @@ TOP_MERGED_AT = '2026-12-01T10:00:00Z'
 BOTTOM_MERGED_AT = '2026-12-02T10:00:00Z'
 
 
-@dataclass(slots=True, kw_only=True, frozen=True)
-class EpicRefusal:
-    name: str
-    command: str
-    reason: str
-    edits: tuple[tuple[str, str], ...] = ()
-    marks: tuple[pytest.MarkDecorator, ...] = ()
-
-
 def epic_refusal_cases() -> pytest.MarkDecorator:
     draft = (('status: accepted', 'status: draft'),)
     refusals = (
-        EpicRefusal(name='publish-draft', command='publish', edits=draft, reason='is a draft'),
-        EpicRefusal(name='close-draft', command='close', edits=draft, reason='is a draft'),
-        EpicRefusal(name='close-unpublished', command='close', reason='has no issue to close'),
+        Refusal(name='publish-draft', command='publish', edits=draft, reason='is a draft'),
+        Refusal(name='close-draft', command='close', edits=draft, reason='is a draft'),
+        Refusal(name='close-unpublished', command='close', reason='has no issue to close'),
     )
     return pytest.mark.parametrize('refusal', as_params(refusals))
-
-
-@pytest.fixture
-def stacked(epics: EpicHarness, planner: PlanHarness, grounded: Path) -> StackedEpic:
-    return open_stacked_epic(epics, planner, grounded)
 
 
 @pytest.fixture
@@ -160,15 +142,11 @@ class TestRefusals:
         edit_record(stacked.bottom, ('(C1.e1, C1.e2)', ''))
         return stacked
 
-    def ask_edited(self, epics: EpicHarness, epic: Path, refusal: EpicRefusal) -> CliRun:
-        edit_record(epic, *refusal.edits)
-        return epics.ask(refusal.command, epic)
-
     @epic_refusal_cases()
     def test_a_refusal_names_its_reason_and_writes_nothing(
-        self, epics: EpicHarness, stacked: StackedEpic, refusal: EpicRefusal
+        self, epics: EpicHarness, stacked: StackedEpic, refusal: Refusal
     ) -> None:
-        result = self.ask_edited(epics, stacked.epic, refusal)
+        result = refusal.ask(epics, stacked.epic)
 
         assert (result.code, result.out) == (1, '')
         assert refusal.reason in result.err

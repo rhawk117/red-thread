@@ -13,6 +13,7 @@ from red_thread_plans.packaged import load_issue_wording
 from tests.casefile.findings.strategies import words
 from tests.casefile.ledger.builders import create_valid_finding
 from tests.casefile.ledger.memory import HEAD
+from tests.plans.issues.cases import finding_kind_cases
 
 if TYPE_CHECKING:
     from red_thread_casefile.domain import FindingKind
@@ -24,10 +25,6 @@ CITED = 'C1.e1'
 def perishable_kind_cases() -> pytest.MarkDecorator:
     kinds = [kind for kind in FINDING_KINDS if kind != 'decision']
     return pytest.mark.parametrize('kind', [pytest.param(kind, id=kind) for kind in kinds])
-
-
-def finding_kind_cases() -> pytest.MarkDecorator:
-    return pytest.mark.parametrize('kind', [pytest.param(kind, id=kind) for kind in FINDING_KINDS])
 
 
 class TestFindingScribe:

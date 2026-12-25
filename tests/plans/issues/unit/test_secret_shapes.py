@@ -7,6 +7,7 @@ from red_thread_core.redaction import create_secret_patterns
 from red_thread_plans.issues.errors import SecretInIssueError
 from red_thread_plans.issues.redaction import SecretPolicy
 
+from tests.plans.issues.builders import write_sample
 from tests.plans.issues.strategies import tokens
 
 KEY_MARKER = '[REDACTED:private-key]'
@@ -14,10 +15,6 @@ KEY_ROW = 'MIIBOgIBAAJBAKj34GkxFhD90vcN'
 KEY_END = '-----END RSA PRIVATE KEY-----'
 KEY = f'-----BEGIN RSA PRIVATE KEY-----\n{KEY_ROW}\n{KEY_END}'
 VALUE = 'hunter2hunter2'
-
-
-def write_sample(line: str) -> str:
-    return f'Count it.\n\n```python\n{line}\n```\n'
 
 
 def code_type_cases() -> pytest.MarkDecorator:

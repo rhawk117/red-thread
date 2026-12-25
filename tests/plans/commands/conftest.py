@@ -11,13 +11,14 @@ from tests.casefile.launcher.children import ChildRunner
 from tests.casefile.ledger.builders import KNOWN
 from tests.core.timekeeping.clock import FixedClock
 from tests.plans.commands.cli import EpicHarness, PlanHarness, Terminal
-from tests.plans.commands.records import DECISION
+from tests.plans.commands.records import DECISION, open_stacked_epic
 from tests.plans.issues.hub import FakeHub
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from tests.casefile.ledger.git_repository import GitRepository
+    from tests.plans.commands.records import StackedEpic
 
 
 @pytest.fixture
@@ -68,3 +69,8 @@ def planner(git_repository: GitRepository, terminal: Terminal, plans: Plans) -> 
 @pytest.fixture
 def epics(git_repository: GitRepository, terminal: Terminal, plans: Plans) -> EpicHarness:
     return EpicHarness(root=git_repository.root, terminal=terminal, epics=Epics(plans=plans))
+
+
+@pytest.fixture
+def stacked(epics: EpicHarness, planner: PlanHarness, grounded: Path) -> StackedEpic:
+    return open_stacked_epic(epics, planner, grounded)

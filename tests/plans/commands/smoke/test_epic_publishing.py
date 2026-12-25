@@ -19,7 +19,6 @@ from tests.plans.commands.records import (
     TOP_TITLE,
     drop_ticket,
     edit_record,
-    open_stacked_epic,
     read_issue,
 )
 from tests.plans.epics.builders import TITLE
@@ -30,7 +29,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from tests.casefile.launcher.children import ChildRunner
-    from tests.plans.commands.cli import PlanHarness, Terminal
+    from tests.plans.commands.cli import Terminal
     from tests.plans.commands.records import StackedEpic
     from tests.plans.issues.hub import FakeHub
 
@@ -44,11 +43,6 @@ def epic_record_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize(
         'pick', [pytest.param(attrgetter(name), id=name) for name in names]
     )
-
-
-@pytest.fixture
-def stacked(epics: EpicHarness, planner: PlanHarness, grounded: Path) -> StackedEpic:
-    return open_stacked_epic(epics, planner, grounded)
 
 
 @pytest.fixture
