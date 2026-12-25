@@ -2,17 +2,17 @@
 
 The case file behind the red-thread plugin. A case file is Markdown with YAML frontmatter that records what an investigation found. The skills and the leads write its findings by hand; this package creates the file, checks every finding and citation, renders the board at every gate, and assembles the final outputs from the findings. It writes no finding itself.
 
-It depends on msgspec, which decodes the frontmatter and each finding's YAML block into strict Structs, and on `red-thread-core` (`packages/core`), which holds the document tree, the page and its assets, redaction, the source tree and page store, and the clock and time text (`timekeeping.py`). This package adds what only a case file knows: the case file format, its rules, the board and the lenses, and the finding list block the core page renders. `docs/design.md` section 4 holds the format, the rules and the decisions behind them.
+It depends on msgspec, which decodes the frontmatter and each finding's YAML block into strict Structs, on cyclopts, which reads the command line, and on `red-thread-core` (`packages/core`), which holds the document tree, the page and its assets, redaction, the source tree and page store, and the clock and time text (`timekeeping.py`). This package adds what only a case file knows: the case file format, its rules, the board and the lenses, and the finding list block the core page renders. `docs/design.md` section 4 holds the format, the rules and the decisions behind them.
 
 ## Who uses it
 
-The `investigate` and `distill` skills call it through `bin/redthread-casefile`, and so do the agents: `research-lead` appends its rounds to its own thread file and runs `check` until it passes, and `peer-review` runs `render` and `check` to test a conclusion against the record. The `debug`, `game-plan`, `cross-examine` and `course-correction` skills append to `case.md` the same way. The launcher runs:
+The `investigate` and `distill` skills call it through `bin/redthread-casefile`, and so do the agents: `research-lead` appends its rounds to its own thread file and runs `check` until it passes, and `peer-review` runs `render` and `check` to test a conclusion against the record. The `debug`, `game-plan`, `epic`, `cross-examine` and `course-correction` skills append to `case.md` the same way. The launcher runs:
 
 ```sh
-uv run --no-config --no-project --python 3.14 --with-editable <plugin>/packages/casefile -- python -m red_thread_casefile "$@"
+uv run --no-config --no-project --python 3.14 --with-editable <plugin>/packages/casefile -- python -P -m red_thread_casefile "$@"
 ```
 
-uv takes the dependencies from this package's `pyproject.toml`, installs `packages/core` editable beside it as a workspace source, and keeps the environment in its cache. Nothing is installed into the repository under investigation, and `--no-config` stops a uv setting in that repository from changing what gets installed. The first run on a machine downloads msgspec and, if needed, Python 3.14.
+uv takes the dependencies from this package's `pyproject.toml`, installs `packages/core` editable beside it as a workspace source, and keeps the environment in its cache. Nothing is installed into the repository under investigation, `--no-config` stops a uv setting in that repository from changing what gets installed, and `-P` stops a Python file in the current directory from being imported in place of a dependency. The first run on a machine downloads the dependencies and, if needed, Python 3.14.
 
 ## What it is for
 
@@ -42,9 +42,9 @@ A case id is the UTC date and a slug of the target, such as `20261121-retry-queu
 | Command | What it does |
 | --- | --- |
 | `init --target T --kind K --bar B [--slug S] [--publish] [--root R]` | creates the case, records HEAD and detects the repository's languages once; `--kind` is `root-cause`, `claim`, `research` or `survey` |
-| `render --case DIR [--full] [--html]` | opens every citation again and prints the board with a changed, moved or missing citation flagged beside its finding; `--full` shows every live finding, `--html` also writes `board.html` |
+| `render --case DIR [--full] [--html]` | opens every citation again and prints the board with a changed, moved or missing citation flagged beside its finding; `--full` shows every live finding, `--html` also writes `board.html`. It shows the text of the case as it stands, a secret included, so run `check` first |
 | `check --case DIR` | reads every file of the case and reports each fault as `file:line finding id: problem` with its fix, then resolves every live citation against the current tree; it changes no file and exits 1 on a fault |
-| `export --case DIR --lens L [--selection F] [--html]` | writes one output to `out/` from the findings; `--lens` is `brief`, `issue`, `handoff` or `report` |
+| `export --case DIR --lens L [--selection F] [--html]` | writes one output to `out/` from the findings, with every secret pattern it knows replaced; `--lens` is `brief`, `issue`, `handoff` or `report` |
 
 `--case` takes the directory `init` printed. `init` writes the frontmatter, the `# target` title and the `## Round 0` heading. Round 0 is framing, and the rounds count up from there. `render` and `export` refuse a case whose files cannot be read and point at `check`.
 
@@ -60,7 +60,7 @@ A finding is a `### e<n>` heading over one fenced `yaml` block, under a `## Roun
 2. A `decision` comes only from the owner.
 3. A finding is corrected where it stands until a gate or a report has shown it. After that, a later finding retires it by naming it, and it is never edited.
 4. Every file is read whole, and each fault is named with its `file:line`, its finding id and its fix, not just the first one.
-5. Text matching a secret pattern is a fault, and `check` prints the text with the secret replaced, to put in its place.
+5. Text matching a secret pattern is a fault, in a finding, the target or the bar, and `check` prints the text with the secret replaced, to put in its place. The secret stays in the file until somebody does that.
 6. A finding whose round commit differs from the current HEAD is a lead to re-verify, not evidence.
 7. A `hypothesis` needs a `refute` line.
 8. A `ruled_out` finding needs a citation or the owner as its source.

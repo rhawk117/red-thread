@@ -15,20 +15,21 @@ The case directory is added to the repository's local git exclude file, so it is
 ## Requirements
 
 - Claude Code
-- [uv](https://docs.astral.sh/uv/), which runs the case file script and fetches Python 3.14 for it
+- [uv](https://docs.astral.sh/uv/), which runs the plugin's scripts and fetches Python 3.14 and their dependencies on the first run
 - git
-- [GitHub CLI](https://cli.github.com/) 2.94 or later, only to publish a plan or an epic as issues
+- [GitHub CLI](https://cli.github.com/) 2.94 or later, logged in with `gh auth login`: to publish and close plans and epics, to file a distilled issue, and for the scouts to read issues, pull requests and CI logs. The rest works without it.
 
 ## Try it
 
-No marketplace lists the plugin yet, so load it from a clone:
+No marketplace lists the plugin yet, so load it from a clone. Start Claude Code in the repository you want to investigate, and give it the path of the clone each time you start a session:
 
 ```sh
-git clone https://github.com/rhawk117/red-thread
-claude --plugin-dir ./red-thread
+git clone https://github.com/rhawk117/red-thread ~/red-thread
+cd path/to/your-repository
+claude --plugin-dir ~/red-thread
 ```
 
-Then, in a session opened in the repository you want to investigate:
+Then, in that session:
 
 ```text
 /red-thread:investigate why does the retry queue stall under load
@@ -45,12 +46,14 @@ When something is broken and you want it working, start from the failure instead
 
 `debug` reproduces the failure, tests rival hypotheses by experiment, and applies a fix only after you approve it. It then reports why the defect was introduced and why nothing caught it, prices the guards that would have, and offers an investigation of any technical debt behind it. You decide which of those are worth building.
 
-When you know what to do and want it planned:
+When a case holds what you need and you want the work planned:
 
 ```text
 /red-thread:game-plan cap the attempts of each job
 /red-thread:epic stop endless retries
 ```
+
+Both start from at least one case, so run `investigate` or `debug` first, also when you already know what to do. Every criterion of a plan names a decision or a verified fact in a case, and the script refuses a plan that names no case.
 
 `game-plan` questions the design with you, writes the plan of one ticket under `.red-thread/tickets/`, and offers a preview of its interface and a review by an agent that never heard the reasoning. `epic` cuts work that is more than one pull request into tickets that can be built side by side, has `game-plan` plan each one, and writes the cut under `.red-thread/epics/`. Both show you the issues before anything reaches GitHub, bring them in step when the plan changes, and close them once the pull requests have merged. When the work hits something the plan did not expect, `/red-thread:course-correction` finds out why and adapts it.
 
@@ -65,14 +68,15 @@ When you know what to do and want it planned:
 | `skills/epic` | larger work cut into tickets, worktrees and stacks, then planned, published and closed; one reference file for the epic |
 | `skills/cross-examine` | the interview that settles a design before it is planned, also usable alone |
 | `skills/course-correction` | what to do when the work leaves the plan |
-| `skills/agents/navigate` | how the scouts use the navigate script; preloaded into them, not a command you run |
+| `skills/agents/navigate` | how the agents that read code use the navigate script; preloaded into them, not a command you run |
 | `skills/agents/meet-the-team` | who the agents are and how to brief each one; preloaded into `research-lead` and loaded by name from the skills that dispatch agents, not a command you run |
 | `skills/agents/artifact-authoring` | how an agent words what it writes for a reader who was not there: findings, reports, gate summaries, distill titles and handoffs; preloaded into `research-lead` and loaded by name from the skills that write, not a command you run |
 | `skills/agents/risk-register`, `skills/agents/break-it-down` | how a plan names its risks, and how work is sized and cut; loaded by name, not commands you run |
 | `skills/agents/publish-issues` | how a plan or an epic reaches GitHub and stays in step with it; loaded by name, not a command you run |
 | `agents/` | `research-lead`, which runs one thread of a case, the scouts in `agents/swarm/` (`code-sense`, `code-lens`, `web-head` and `lab-rat`), the skeptic `peer-review`, and `blueprint`, which drafts and type-checks the interface of a planned ticket |
 | `hooks/roster.py` | a hook that denies a red-thread agent's dispatch outside its roster |
-| `packages/casefile` | creates, checks and renders a case file: `init`, `render`, `check` and `export` |
+| `packages/core` | what the other packages share: the page and its writers, redaction, the file formats and the command-line scaffolding |
+| `packages/casefile` | creates, checks and renders a case file, and writes the outputs of `distill`: `init`, `check`, `render` and `export` |
 | `bin/redthread-casefile` | how the skills and agents run that package, without installing anything into your project |
 | `packages/plans` | starts and checks a plan or an epic, writes the issue bodies and prints the `gh` commands: `init`, `check`, `publish` and `close` |
 | `bin/redthread-plan`, `bin/redthread-epic` | how the skills run that package |
@@ -87,7 +91,7 @@ make check     # lint, then the fast tests
 make quality   # every hook, then the tests of CI's quality job
 ```
 
-- `uv run pytest -q -m integration` runs what CI's integration job runs. The tests of the page's script need Node and skip without it.
+- `uv run pytest -q -m integration` runs the tests of CI's integration job. The tests of the page's script need Node and skip without it. The same job also validates the plugin with `claude plugin validate --strict .`.
 - Tests live in `tests/<tree>/<concept>/<tier>/`, and the directory sets the tier: `unit`, `integration`, `smoke` or `e2e`.
 - `.claude/CLAUDE.md` lists every command, the layout, the conventions and what to verify before calling work done. `.claude/rules/` holds the Python and testing rules.
 - `docs/design.md` holds the design, each decision with its date, and the build status. Read it before changing a skill, an agent or the case file format.

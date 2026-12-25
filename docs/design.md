@@ -14,7 +14,7 @@ Status on 2026-12-25: version 1 is built. Steps 1 to 5 of the build order in sec
 
 red-thread is a Claude Code plugin that runs a human-gated investigation and turns the result into something a later session, or a person, can act on without re-reading the investigation.
 
-It replaces one part of the mightymodels plugin (`/home/rhawk/projects/personal/cc-marketplace/mightymodels`): the investigation loop. mightymodels wires that loop to tickets, tasks, a review pipeline, an MCP state server on SQLite with 36 tools, and nine hook findings, in about 15,600 lines of Python. red-thread keeps the loop and drops the rest.
+It replaces one part of the mightymodels plugin (`/home/rhawk/projects/personal/cc-marketplace/mightymodels`): the investigation loop. mightymodels wires that loop to tickets, tasks, a review pipeline, an MCP state server on SQLite with 36 tools, and nine hook entries, in about 15,600 lines of Python. red-thread keeps the loop and drops the rest.
 
 Use cases:
 
@@ -24,7 +24,7 @@ Use cases:
 4. Troubleshoot to a root cause, or survey a codebase for technical debt: what it is, why it happened and what to do.
 5. Debug a failure to a fix the owner approves, then say why it broke, why nothing caught it and what preventing it would cost (added 2026-11-25).
 
-Out of scope: tickets, task tracking, code review, implementing changes, an MCP server and a database. Version 1 ships no hooks.
+Out of scope: tickets, task tracking, code review, implementing changes, an MCP server and a database. Version 1 ships one hook, which checks who dispatches which agent (section 3).
 
 **Changed 2026-11-25:** the `debug` skill applies a fix, and the guards the owner chooses, after the owner approves each at a gate (section 12). Implementing anything else stays out of scope.
 
@@ -136,16 +136,16 @@ quote: WORKERS = int(os.environ.get("WORKERS", 4))
 
 ### The script
 
-**Decided:** one Python package reads, checks and renders the case file. It replaces the MCP server, the database and the recorder hooks. It depends on msgspec and, through `red_thread_core`, on PyYAML, which `msgspec.yaml` uses.
+**Decided:** one Python package reads, checks and renders the case file. It replaces the MCP server, the database and the recorder hooks. It depends on msgspec and cyclopts and, through `red_thread_core`, on PyYAML, which `msgspec.yaml` uses, and on detect-secrets.
 
 The code is the workspace package `packages/casefile`. The stored shapes (`CaseFinding`, `Case` and `Capabilities`) are frozen msgspec Structs built on `red_thread_core.dto.DTO`, so a block or a frontmatter that does not match its type is a fault with its file and line named. Export selections keep their own validation. Each package keeps the files it ships under `src/<module>/assets/`, inside the package, and reads them through `red_thread_core.packaged` with `importlib.resources`: the page's skeleton, styles and script in core, and in casefile the map header, `wording.yaml` (the section headings, the note prefixes, the map and retired notes, and the glossary) and `lenses.yaml` (the lens parts, budgets and the reading lines). The YAML files decode into frozen Structs that refuse unknown keys, once, when the factory builds the case file, and are handed to the code that writes the board and the lenses. A built wheel carries them. The HTML fragments are built with core's element builder, `red_thread_core.elements`, which escapes every text and attribute value (historical: Python 3.14 t-strings until 2026-11-27, see the decision log). Imports inside the package are absolute.
 
 | Command | What it does | Status |
 | --- | --- | --- |
 | `init` | creates the case directory and writes `case.md`: the frontmatter with HEAD and the capabilities detected once (repository languages), the title and the `## Round 0` heading | Built |
-| `check` | reads every file of the case and reports each fault as `file:line finding id: problem` with its fix, then re-resolves every live citation against the current tree. It changes no file and exits 1 on a fault | Built 2026-11-26 |
-| `render` | prints the board, capped at about one screen, after opening every citation again, so a changed, moved or missing one is flagged beside its finding; writes `board.html` on request. It refuses a case whose files cannot be read | Built |
-| `export` | assembles a lens output from the ledger and fails when it is over its line budget. It refuses a case whose files cannot be read | Built |
+| `check` | reads every file of the case and reports each fault as `file:line finding id: problem` with its fix, then re-resolves every live citation against the current tree. A known secret pattern in a finding, the target or the bar is a fault. It changes no file and exits 1 on a fault | Built 2026-11-26 |
+| `render` | prints the board, capped at about one screen, after opening every citation again, so a changed, moved or missing one is flagged beside its finding; writes `board.html` on request. It shows the text as it stands, a secret included. It refuses a case whose files cannot be read | Built |
+| `export` | assembles a lens output from the ledger, replaces every known secret pattern in it, and fails when it is over its line budget. It refuses a case whose files cannot be read | Built |
 | `add` | validated a batch of findings as JSON and appended it | Removed 2026-11-26: findings are written by hand |
 | `page` | recorded the link of the published board | Removed 2026-11-26: `page_url` is a frontmatter key written by hand, and `check` faults one that is not an https link |
 | `plan` | moved on 2026-11-26 to its own package and launcher, `bin/redthread-plan` (section 13) | Moved |
@@ -179,7 +179,7 @@ Rules. The first six come from mightymodels. `check` enforces all eight and repo
 2. A `decision` comes only from the owner.
 3. A finding is corrected where it stands until a gate or a report has shown it. After that it is retired by a later finding that names it, never edited. (2026-11-26: was "files are append-only", which the script enforced when it was the only writer.)
 4. `check` reads every file whole and names each fault with its place and fix. `render` and `export` refuse a case whose files cannot be read. (2026-11-26: was "a batch is validated whole before anything is stored".)
-5. Text matching a secret pattern is a fault, and `check` prints the text with the secret replaced, to put in its place. (2026-11-26: was redacted before it was stored.) **Decided 2026-11-26:** the patterns come from detect-secrets: its regex detectors (every one but the public IP detector) and its keyword detector. Core adds detectors only for what it misses: a whole PEM block, Stripe test and restricted keys, `sk-` API keys, Bearer tokens, GitHub fine-grained tokens, URL credentials with punctuation, and unquoted `key=value` assignments. A hit is widened to the whole token around it and labelled `[REDACTED:<type>]` from the detector's type. Rejected: keeping the hand-written patterns, and detect-secrets' entropy detectors, which flag ordinary prose.
+5. Text matching a secret pattern is a fault, and `check` prints the text with the secret replaced, to put in its place. (2026-11-26: was redacted before it was stored.) The secret stays in the file until somebody replaces it. **Changed 2026-12-25:** `check` looks at the target and the bar as well as at the findings, and `export` redacts the findings' text as well as the title and the goal, because an output is written to leave the machine and `export` does not run `check` itself. `render` shows the text as it stands. **Decided 2026-11-26:** the patterns come from detect-secrets: its regex detectors (every one but the public IP detector) and its keyword detector. Core adds detectors only for what it misses: a whole PEM block, Stripe test and restricted keys, `sk-` API keys, Bearer tokens, GitHub fine-grained tokens, URL credentials with punctuation, and unquoted `key=value` assignments. A hit is widened to the whole token around it and labelled `[REDACTED:<type>]` from the detector's type. Rejected: keeping the hand-written patterns, and detect-secrets' entropy detectors, which flag ordinary prose.
 6. A finding whose `head` differs from the current HEAD is a lead to re-verify, not evidence.
 7. A `hypothesis` needs a `refute` line.
 8. A `ruled_out` finding needs a citation or the owner as its source.
@@ -225,14 +225,14 @@ It runs before every export. It also catches a citation a scout invented before 
 
 **Built 2026-11-25**, with these differences from the design below:
 
-- The nodes are in `documents.py`: the inlines `Text`, `Code` and `Link`; the blocks `Paragraph`, `FindingList`, `PointList` (a list without finding ids, such as the pointers) and `Flowchart`; and `Section`, `Fact` and `Document`. A section carries its kind, note and fold, so no `Heading` or `Fold` node is needed. The board's map and retired list are sections in `Document.appendix`. A finding id and a state badge are fields of `FindingNode` that each writer draws, not inline nodes.
+- The nodes are in `documents.py` of `red_thread_core`: the inlines `Text`, `Code` and `Link`; the blocks `Paragraph`, `PointList` (a list without finding ids, such as the pointers), `Flowchart` and `CodeListing`; and `Section`, `Fact`, `Term` and `Document`. Since 2026-11-26 `FindingList`, `FindingNode`, `Note` and `CitationNode` are in `documents.py` of `red_thread_casefile`, because only a case has findings. A section carries its kind, note and fold, so no `Heading` or `Fold` node is needed. The board's map and retired list are sections in `Document.appendix`. A finding id and a state badge are fields of `FindingNode` that each writer draws, not inline nodes.
 - Notes are typed `Note` values with a kind (`rests_on`, `refuted_by`, `retires`, `retired_by`, `urgency`, `source`), and a citation is a `CitationNode` holding its target, quote and citation check.
-- Two Protocols, `InlineWriter` and `BlockWriter`, take the place of one `Writer`, because ruff allows ten public methods to a class. Each node's `write` calls its writer method, so ty fails a writer that lacks one.
-- The writers are in `writers/`: `markdown.py`, `markup.py` (findings and blocks as HTML, with the one escaping `render`) and `page.py` (the toolbar, the header and `page.html`). `pages.py` and the old `Item`, `Section`, `Fact`, `Document` and `MarkdownWriter` in `views.py` are gone.
+- An inline's `write` calls its method of the `InlineWriter` Protocol, so ty fails a writer that lacks one. A block writes itself: the `Block` Protocol asks for `write_html` and `write_markdown`, so a package adds a block without a change in core. (2026-11-26: was a second Protocol, `BlockWriter`, with a method for each block.)
+- The writers are in `writers/` of each package: `markdown.py`, `markup.py` (HTML, built with `red_thread_core.elements`, which does the escaping) and `page.py`. Core's `page.py` draws the toolbar, the header and `page.html`, and the case file's adds the filters of its findings. `pages.py` and the old `Item`, `Section`, `Fact`, `Document` and `MarkdownWriter` in `views.py` are gone.
 - The board page and every lens output were byte-identical before and after the port, checked on a sample case with every finding kind.
 - Size: the source grew by about 300 lines (745 added, 437 removed), not shrank. `documents.py` is 250 lines, not 80, because the typed notes, citation and finding builder live there. The writers together are about the size of `pages.py` and the old `MarkdownWriter`.
 
-What is wrong now:
+What was wrong before it was built:
 
 - `Item` in `views.py` is one record with thirteen optional fields. It carries a ledger finding, a pointer line and a reading line, and a writer tells them apart by which fields are empty.
 - Meaning becomes strings before a writer sees it: notes such as `rests on: X` and `retired by E3`, citations wrapped in backticks, flags with a prefix. `pages.py` parses the backticks back out with a regex, and the page cannot style a caveat apart from a flag.
@@ -263,6 +263,8 @@ Routes not chosen:
 **Decided:** two user-facing skills, `investigate` and `distill`, plus the preloaded `navigate` support skill (see section 8). Use cases are kinds and lenses, each a small reference file loaded on demand. There is no skill per use case and no pickup skill.
 
 **Changed 2026-11-25:** a third user-facing skill, `debug`, takes a failure to a fix. It keeps its record in a `root-cause` case and hands technical debt back to `investigate` (section 12).
+
+**Changed since:** the owner can call seven skills: `investigate`, `distill`, `debug`, `cross-examine`, `game-plan`, `course-correction` and `epic`. Section 12 records when each was added, and section 13 describes the last three with planning.
 
 ### Round zero
 
@@ -319,7 +321,7 @@ Rules:
 - With no case open, `distill` first builds a ledger from the conversation, and any claim it cannot cite becomes `open`.
 - The brief carries its own reading instructions, so it works for a person, for an agent without the plugin, and inside a GitHub issue.
 
-`export` takes an optional JSON selection on standard input (named a "plan" until 2026-11-25, renamed when the plan record took the word, section 13): `title`, `goal`, `include` (finding ids, most important first) and `blocking` (open finding ids). The model chooses and ranks. The script writes each finding's own text, citation and finding id, flags leads and changed citations, redacts the title and goal, and writes nothing when the output is over budget. A budget counts lines that carry text: brief 60, issue 80, handoff 40, report 200. The last three were set while building. **Decided 2026-11-21:** the owner accepted them as built. A budget that a real case shows to be wrong is reported, not changed on the spot.
+`export` takes an optional JSON selection on standard input (named a "plan" until 2026-11-25, renamed when the plan record took the word, section 13): `title`, `goal`, `include` (finding ids, most important first) and `blocking` (open finding ids). The model chooses and ranks. The script writes each finding's own text, citation and finding id, flags leads and changed citations, redacts every text it writes, and writes nothing when the output is over budget. A budget counts lines that carry text: brief 60, issue 80, handoff 40, report 200. The last three were set while building. **Decided 2026-11-21:** the owner accepted them as built. A budget that a real case shows to be wrong is reported, not changed on the spot.
 
 Brief template (Decided):
 
@@ -337,7 +339,7 @@ All scouts share one report contract, already used by `code-sense` and `web-head
 
 | Agent | Change |
 | --- | --- |
-| `research-lead` | writes its thread file through the script instead of a ledger in a temporary directory; gains the lab scout on its team |
+| `research-lead` | writes its thread file by hand and runs `check` on it, in place of a ledger in a temporary directory; gains the lab scout on its team |
 | `code-sense` (was `eyes`) | renamed; LSP dropped; navigates with `rg` and ranged reads, and takes the behavior questions that `code-lens` does not; cites paths from the repository root, because the ledger opens them |
 | `code-lens` (lens scout) | new: the `code-sense` contract over the navigate verbs `map`, `find` and `slice`, with a budget of tool output in place of five calls (section 8) |
 | `web-head` | the brief gains today's date |
@@ -348,17 +350,17 @@ Every agent file is rewritten against section 10 before it ships.
 
 ## 8. Navigation tool
 
-**Decided 2026-11-23:** red-thread ships its own code navigation, the workspace package `packages/navigate` (`red_thread_navigate`), run through `bin/redthread-navigate`. It replaces the external agentlens tool, which the first version of this section planned to gut and distribute as wheels. agentlens 0.2.0 (`/home/rhawk/dev/agentlens`) stays the source of the command surface and the evaluation harness, and nothing in the plugin depends on it. The launcher starts the package the way `bin/redthread-casefile` starts the case file script, so nothing is installed into the project under investigation. Both launchers run uv with `--no-config`, so a `uv.toml` or `pyproject.toml` uv setting in the investigated repository cannot change what they install.
+**Decided 2026-11-23:** red-thread ships its own code navigation, the workspace package `packages/navigate` (`red_thread_navigate`), run through `bin/redthread-navigate`. It replaces the external agentlens tool, which the first version of this section planned to gut and distribute as wheels. agentlens 0.2.0 (`/home/rhawk/dev/agentlens`) stays the source of the command surface and the evaluation harness, and nothing in the plugin depends on it. The launcher starts the package the way `bin/redthread-casefile` starts the case file script, so nothing is installed into the project under investigation. Every launcher runs uv with `--no-config`, so a `uv.toml` or `pyproject.toml` uv setting in the investigated repository cannot change what they install.
 
 ### What it is
 
 | Verb | Output |
 | --- | --- |
-| `map PATH` | a header with the file and symbol counts, then one line per file with its symbol count, its reference count and its most referenced symbols; files with the most references come first |
+| `map PATH` | a header with the file and symbol counts, then each file with its symbol count and its reference count, the file with the most references first, and under it one line per symbol: kind, signature line, span, address and reference count. Over the budget it gives each file one line with its most referenced names, then leaves the names out, then cuts the list |
 | `find NAME PATH` | the definitions of the name, each with its address, kind and line span, then the references as `path:line`; with no match, `no matches for NAME in PATH` and a next step |
-| `slice ADDRESS` | the code the address names, with line numbers |
+| `slice ADDRESS` | a header with the address, the kind and the span, then the code the address names, each line with its number |
 
-An address is `file#Symbol`, `file#A.b.c`, `file#Lnn` or `file#Lnn-Lmm`. A symbol of 100 lines or fewer comes back whole. A longer one comes back as its signature, its docstring and an outline of its children, each with its span and the line-range address of its body, and the scout reads the body with a second slice. An explicit line range comes back as asked. An address that matches several definitions returns all of them, each labelled with its context, and an unknown symbol lists the nearest names. Every output line starts with a path and a line, so it drops into the ledger as a citation.
+An address is `file#Symbol`, `file#A.b.c`, `file#Lnn` or `file#Lnn-Lmm`. A symbol of 100 lines or fewer comes back whole. A longer one comes back as its signature, its docstring and an outline of its children, each with its span and the line-range address of its body, and the scout reads the body with a second slice. An explicit line range comes back as asked. An address that matches several definitions returns all of them, each labelled with its context, and an unknown symbol lists the nearest names. `slice` prints the path in its header and numbers every line below it, and `find` prints each reference as `path:line`, so a scout joins the path and the number into a citation. The paths `map` and `find` print are relative to the PATH of the call.
 
 **Hard budget cap.** `--budget N` is the most tokens a call prints, at least 32, and the default is 2,000. The tool estimates tokens at 3.5 characters each, rounded up, and no output goes over the budget by that estimate. When a result does not fit, it steps down to a shorter form and then cuts at a line boundary with the footer `showing N of M, raise --budget`. The footer counts against the budget too. Notes (below) lead `map` and `find` output, trail `slice` output, and are cut first, to `and N more notes`. A refusal also fits the budget and keeps the tail of a long file name, since the end of a path is the part that tells files apart. An unknown flag, `--no-cache` included, is an error that names the valid flags. There is no index and no cache.
 
@@ -384,7 +386,7 @@ One symbol model sits behind a per-language backend, chosen by file suffix.
 - In Go, a use of a type counts as a reference to it, so `find` and the `map` reference counts include type uses.
 - In Rust, a type name counts as a reference in these positions: parameter, return (including a trait method signature), `let` annotation, `const`, `static` and `type` right-hand sides, struct and tuple-struct fields, `fn(T)` pointer parameters, the left side of a `where` predicate, generic argument and generic head, struct literal, scoped type, types nested in `&T`, `*const T`, `[T; N]` and tuples, and the self type of an impl. A bare value that starts with an uppercase letter counts too, such as a unit struct or a constant, and so does a capitalized path segment such as `T` in `T::new()` or `E` in `E::Start`. Generic parameters match by name, as in Go. A declaring name is never its own reference. A lowercase path segment such as `std`, `fmt` or `m` is not listed as a reference.
 - `find` matches a definition or a reference by its full address as well as by its last part, so `find aws_vpc.this` and `find this` both reach it.
-- A refused slice names the next command, so a scout does not guess. An unknown name, an address past the end of the file, a path outside the root and a directory each print `Next step: ...`. The read refusals (over 1 MiB, binary, not UTF-8, unreadable) print no hint, and the navigate skill says what to do instead. The navigate skill describes a refusal by its stable markers (`Next step:`, `cannot be sliced:`, `nearest names:`, `is not valid:`) and not by the wording around them.
+- A refused slice names the next command, so a scout does not guess. An unknown name with no similar name in the file, an address past the end of the file, a path outside the root and a directory each print `Next step: ...`. An unknown name with similar ones prints `nearest names: ...` and no next step, because slicing one of them is the next step. The read refusals (over 1 MiB, binary, not UTF-8, unreadable) print no hint, and the navigate skill says what to do instead. The navigate skill describes a refusal by its stable markers (`Next step:`, `cannot be sliced:`, `nearest names:`, `is not valid:`) and not by the wording around them.
 
 ### Evaluation
 
@@ -396,9 +398,9 @@ The strongest competitor is no tool. In the agentlens 0.2.0 evaluation (agentlen
 
 ### In red-thread
 
-- `init` does not look for the tool, the board header does not show it and a lead's brief does not mention it. The case file's `navigation_tool` field is gone from new cases, and a `case.json` that still has it loads and renders.
+- `init` does not look for the tool, the board header does not show it and a lead's brief does not mention it. The case file has no `navigation_tool` field.
 - `code-lens` runs only `bin/redthread-navigate` (named in the briefing as NAVIGATE) and `rg`, with a budget of 6,000 tokens of output a question. The primary or a lead, through `skills/investigate/SKILL.md`, sends it questions about the structure of code in the six languages. Questions about behavior still go to `code-sense`.
-- `skills/agents/navigate` holds how to use navigate: the commands, addresses, output, recipes for common asks and every refusal with its next step. It is preloaded through the `skills` field into `code-lens`, `code-sense`, `lab-rat` and `peer-review`, and each of them gets NAVIGATE in its brief. `code-lens` runs only navigate and `rg`; the other three use navigate first for structure in the six languages and keep their own tools for the rest.
+- `skills/agents/navigate` holds how to use navigate: the commands, addresses, output, recipes for common asks and every refusal with its next step. It is preloaded through the `skills` field into `code-lens`, `code-sense`, `lab-rat`, `peer-review` and `blueprint`, and each of them gets NAVIGATE in its brief. `code-lens` runs only navigate and `rg`; the other four use navigate first for structure in the six languages and keep their own tools for the rest.
 - `map` prints each symbol's signature line and `find` prints each definition's address, kind and span with no line text, so the scout cites only lines it saw in `slice` or `rg -n` output.
 
 ### Why not the other routes
@@ -551,11 +553,11 @@ Source: the Claude Code docs on subagents, skills and best practices, fetched by
 Open:
 
 - Step 6 has run once. On 2026-11-21 each agent ran headless on a canned brief, and then one real case went from framing to a brief on this repository (both below). The owner has not driven a case by hand, and nothing has been published or commented on. The scouts' budgets are reported below and not changed: `code-sense` passed five calls in one run of five, and `code-lens` passed 6,000 tokens in two runs of nine.
-- `research-cell` worked outside its worktree in the real case (below). Its prompt now says to run plain `git` from the worktree and to keep every scratch file under it. No run has tested the change.
-- Both skills pre-approve `bin/redthread-casefile` through `allowed-tools`. The docs say `${CLAUDE_PLUGIN_ROOT}` is substituted in Bash rules there, and that the grant lasts for the invoking turn only. Whether it reaches a subagent is not documented, so step 6 must confirm it. The real case could not: it ran in `auto` permission mode, where sandboxed Bash never asks. It needs a session where Bash asks.
+- `lab-rat`, then named `research-cell`, worked outside its worktree in the real case (below). Its prompt now says to run plain `git` from the worktree and to keep every scratch file under it. One headless run on 2026-12-25 (section 13, Open) wrote nothing outside the worktree. No real case has tested the change.
+- Every skill that runs a script pre-approves its launcher through `allowed-tools`. The docs say `${CLAUDE_PLUGIN_ROOT}` is substituted in Bash rules there, and that the grant lasts for the invoking turn only. Whether it reaches a subagent is not documented, so step 6 must confirm it. The real case could not: it ran in `auto` permission mode, where sandboxed Bash never asks. It needs a session where Bash asks.
 - Owner comments are read at the gate (section 4). No published page has carried a comment through that step yet, so the shape of what the Artifact tool returns for a thread is untested.
 - The restyled page has not been looked at in a browser from this machine, which has none, and its Tailwind block has not been compiled outside a browser. The owner checks a sample board. Since 2026-11-21 the tests run the page's script under Node (`tests/casefile/pages/integration`), against a small fake DOM and a stand-in for mermaid in `tests/casefile/pages/dom_harness.js`: the filters, the fold button, copying, and drawing and redrawing diagrams. That checks the script's logic and not what a browser or the real mermaid does with it.
-- The `debug` skill is written and validated, and has not run on a real failure. Untested: the worktree check in its phase 2, `git bisect` inside a `research-cell` worktree, proving a guard against the unfixed commit, and loading `investigate` from its close.
+- The `debug` skill is written and validated, and has not run on a real failure. Untested: the worktree check in its phase 2, `git bisect` inside a `lab-rat` worktree, proving a guard against the unfixed commit, and loading `investigate` from its close.
 
 Build order:
 
@@ -664,7 +666,7 @@ Made by the owner from 2026-11-23; each row begins with its own date.
 | Rust impl methods | an optional impl field printed as `(impl NAME)`, in place of a wider kind, so the set of kinds stays the same in every language |
 | Syntax errors | every tree-sitter language keeps what parses and adds a syntax-error note, because a half-parsed file still answers most questions; Python keeps nothing, because `ast` stops at the first error |
 | `code-lens` | the default scout for structure questions in six languages, no longer experimental and not conditional on an install check, because the tool ships in the plugin and a scout that exists only where an install was found would leave most cases without it |
-| Navigation-tool detection | removed from `init`, the board header and the lead's brief, because the tool is always there and a check that cannot fail only adds a field; `case.json` files that carry the old key still load |
+| Navigation-tool detection | removed from `init`, the board header and the lead's brief, because the tool is always there and a check that cannot fail only adds a field; `case.json` files that carry the old key still load (historical: no `case.json` is read since 2026-11-26, see below) |
 | Evaluation gate | kept as a measurement and no longer a condition for shipping, since the tool is part of the plugin |
 | 2026-11-23: refusal next steps | a refused slice names the next command (unknown name, past the end, outside the root, a directory), so a scout does not guess |
 | 2026-11-23: read refusals | not hinted by the launcher: the navigate skill (`skills/navigate/SKILL.md`, before it `code-lens.md`) names them (over 1 MiB, binary, not UTF-8, unreadable) and says what to do instead |
@@ -975,7 +977,7 @@ Decided 2026-11-25 (section 12).
 | Publishing an epic or a single ticket, and syncing a revision | |
 | The close step | |
 
-A plain Claude Code session in a worktree executes a ticket from the issue alone. It writes no events, so progress in version 1 is GitHub's rollup and the page as of the last revision.
+A plain Claude Code session in a worktree executes a ticket from the issue alone. It writes no events, so progress in version 1 is GitHub's rollup and what `close` prints: the tickets that landed and what the others wait for.
 
 ### What crosses the boundary
 
@@ -989,14 +991,14 @@ red-thread ends at a published ticket and its briefs. The implementation plugin 
 | Brief | `briefs/T<n>.md` in the ticket's worktree: YAML frontmatter, then the body | the page when the ticket starts | the subagent the brief names |
 | Events | a JSONL file the implementation plugin's hooks append to, summarised in an issue comment when the ticket closes | status and elapsed time on the page | the retrospective |
 
-Each record carries a schema version, so the two plugins release separately.
+What the implementation plugin reads names its schema, so the two plugins release separately: the YAML block of a ticket carries `red-thread/ticket@1`, and a brief is to carry its own. The plan and the epic carry none, because only red-thread reads them.
 
 ### The plan file
 
 **Built 2026-11-26.** `red_thread_plans` is the only code that starts or checks a plan, and the skill writes the body by hand.
 
 - `init --title T --case ID [--case ID ...] [--slug S] [--root R]` refuses no case, a case that is not under `.red-thread/`, and a plan that exists already. Otherwise it writes `plan.md` with the frontmatter (`status: draft`, `revision: 1`, the date, the short HEAD, the cases as C1, C2 in the order given) and one heading per section, and prints `created` and the path. The plan id is the UTC date and a slug of the title, as for a case.
-- `check --plan PATH` takes the file or its directory. It refuses a file that does not open with `---`, has no closing `---`, or whose frontmatter does not decode, at the first fault. A readable plan is checked whole and every fault is named with its line: no case, a case missing from `.red-thread/`, an accepted or done plan with no `lights`, a section heading missing, Intent, Approach, Acceptance or Tasks left empty, no `- ` criterion, a criterion with no finding id, a finding id anywhere in the body that is not a finding of its case or was retired, and a criterion finding id that is not a `decision` or `known`. Finding ids to a missing case are not checked twice. It prints `checked <path>: N criteria rest on M findings`.
+- `check --plan PATH` takes the file or its directory. It refuses a file that does not open with `---`, has no closing `---`, or whose frontmatter does not decode, at the first fault. A readable plan is checked whole and every fault is named with its line: no case, a case missing from `.red-thread/`, an accepted or done plan with no `lights`, a section heading missing, Intent, Approach, Acceptance or Tasks left empty, no `- ` criterion, a criterion with no finding id, a finding id anywhere in the body that is not a finding of its case or was retired, and a criterion finding id that is not a `decision` or `known`. Finding ids to a missing case are not checked twice. It prints `checked <path>: N criteria rest on M findings`. The checks added since are in section 12 ("version 1 of planning finished"), and `packages/plans/README.md` lists them all.
 
 ### The plan record (superseded 2026-11-26)
 
@@ -1101,7 +1103,7 @@ Optional, per ticket, by a dedicated agent written for Opus 5.5 and not yet name
 
 **Changed 2026-11-26:** worktrees and stacks belong to the epic and no longer to a plan. Since 2026-12-25 `redthread-epic check` prints each worktree's stack, and `break-it-down` holds the rules for cutting them.
 
-A worktree is one git worktree and one stack (called a lane until 2026-11-26). Tickets that depend on each other share a worktree and become one pull request each, bottom up. Worktrees that own disjoint files run in parallel. The plan records only `worktree` and position. In version 1 the owner creates the worktrees and runs `gh stack`; later that belongs to the implementation plugin. A ticket that cannot keep its files apart from another worktree joins that worktree.
+A worktree is one git worktree and one stack (called a lane until 2026-11-26). Tickets that depend on each other share a worktree and become one pull request each, bottom up. Worktrees that own disjoint files run in parallel. The epic records the `worktree` of each ticket and what it comes `after`, and the script works out its place in the stack. In version 1 the owner creates the worktrees and runs `gh stack`; later that belongs to the implementation plugin. A ticket that cannot keep its files apart from another worktree joins that worktree.
 
 ### Ticket start: briefs and routing
 
@@ -1160,12 +1162,10 @@ Not verified: no study was found of padded options in agent plans or of interfac
 - No epic has been published to GitHub. The commands ran against a stand-in for `gh` that keeps issues in memory and in a file, and the flags were read from the help of gh 2.106.1.
 - Whether 120 lines is the right budget for a ticket body. A real ticket has to show it.
 - An epic has no review of its own. Each ticket's plan is reviewed, and the cut is checked by the script and by the owner at the gate.
-- Which session republishes the page, and from what, when the case directory is in another checkout.
 - Which plugin owns the retrospective. It reads execution events and reasons like an investigation.
 - Whether a skill can dispatch another plugin's subagent by name. The docs do not say; a run has to confirm it.
 - Whether a closing keyword takes effect after GitHub retargets a stacked pull request onto the default branch.
 - The name of the routing agent.
-- `plan.html` links each board as `../../<case-id>/board.html`, and a board links its plans as `../plans/<plan-id>/plan.html`. On a page published through the Artifact tool neither link opens, and `plan.json` has no field for the published page, so a later session publishes a new artifact. The game-plan skill says so when it offers to publish.
 - `peer-review`'s plan briefing ran once headless on 2026-11-26 (Sonnet 5.5, `claude -p --plugin-dir`, $0.33, 2 turns of the primary) against a scratch plan with one criterion planted that its finding did not support. The report kept the plan format and listed 8 findings, the planted criterion first, each with a finding id or a `path:line`. One line of text followed the report, from the agent or from the primary that relayed it. It ran `check` and `git ls-files`, both on its allowed list. On 2026-12-25 it ran again on Sonnet 5.6, together with `lab-rat` ($0.44 for the two), on the scratch plan `blueprint` had worked from, with a time limit planted that no finding sets. It listed five findings, the planted one among them, and named five risks, each with a signal, the tasks it touches and a `path:line`: the first run of its Risks check. `lab-rat` checked out the commit, ran the command in its worktree and wrote nothing outside it. Neither has run from a real game-plan session.
 
 Build order for version 1:
@@ -1174,7 +1174,7 @@ Build order for version 1:
 | --- | --- |
 | 1. Rename the export plan to a selection | built 2026-11-25 |
 | 2. The plan record, the `plan` command and its checks: traceability, cycles and lane collisions | built 2026-11-25 |
-| 3. The plan page | built 2026-11-25 |
+| 3. The plan page | built 2026-11-25, removed 2026-11-26 |
 | 3a. Core, casefile and plans packages; worktrees; criteria; cases by alias; `bin/redthread-plan`; the page's grounds, changes and terms; the rail and columns layout; links between plans and boards | built 2026-11-26 |
 | 4. The interface agent | built 2026-12-25 as `blueprint` |
 | 5. The game-plan skill: draft, the interface offer, the optional review, the risk dialog and the gate | built 2026-11-26, before step 4; course-correction built the same day; the interface offer added 2026-12-25 |
