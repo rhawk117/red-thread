@@ -115,6 +115,16 @@ class UnresolvedCitationError(CaseFileError):
         )
 
 
+class OutsideCitationError(CaseFileError):
+    def __init__(self, *, location: FindingLocation, citation: str) -> None:
+        self.location = location
+        self.citation = citation
+        super().__init__(
+            f'{name_place(location)} {citation} is not read, because it leaves the repository '
+            'through a symlink. Cite a file inside the repository.'
+        )
+
+
 class MisquotedCitationError(CaseFileError):
     def __init__(self, *, location: FindingLocation, citation: str, found_at: int | None) -> None:
         self.location = location

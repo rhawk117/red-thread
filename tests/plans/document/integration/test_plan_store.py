@@ -19,6 +19,17 @@ def spoil(text: str, byte: int) -> bytes:
 
 
 class TestFilePlanRepository:
+    @pytest.fixture
+    def marked(self, tmp_path: Path) -> FilePlanRepository:
+        path = tmp_path.joinpath(PLAN_FILE)
+        path.write_text('---\n', encoding='utf-8-sig')
+        return FilePlanRepository(path=path)
+
+    @pytest.fixture
+    def below_a_file(self, tmp_path: Path) -> FilePlanRepository:
+        tmp_path.joinpath('tickets').write_text('', encoding='utf-8')
+        return FilePlanRepository(path=tmp_path.joinpath('tickets', PLAN_FILE))
+
     spoiled = st.builds(spoil, st.text(), st.integers(min_value=0x80, max_value=0xFF))
 
     def create_repository(
@@ -41,18 +52,13 @@ class TestFilePlanRepository:
 
         assert refused.value.path == repository.path
 
-    def test_a_byte_order_mark_is_not_part_of_the_plan(
-        self, tmp_path_factory: pytest.TempPathFactory
+    def test_a_byte_order_mark_is_not_part_of_the_plan(self, marked: FilePlanRepository) -> None:
+        assert marked.read() == '---\n'
+
+    def test_a_plan_below_a_file_is_refused_with_its_path(
+        self, below_a_file: FilePlanRepository
     ) -> None:
-        repository = self.create_repository(tmp_path_factory, '---\n'.encode('utf-8-sig'))
-
-        assert repository.read() == '---\n'
-
-    def test_a_plan_below_a_file_is_refused_with_its_path(self, tmp_path: Path) -> None:
-        tmp_path.joinpath('tickets').write_text('', encoding='utf-8')
-        repository = FilePlanRepository(path=tmp_path.joinpath('tickets', PLAN_FILE))
-
         with pytest.raises(FileAccessError) as refused:
-            repository.create('---\n')
+            below_a_file.create('---\n')
 
-        assert refused.value.path == repository.path
+        assert refused.value.path == below_a_file.path

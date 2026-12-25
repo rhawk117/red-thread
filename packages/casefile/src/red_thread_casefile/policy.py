@@ -18,6 +18,7 @@ from red_thread_casefile.errors import (
     MissingQuoteError,
     MissingRefuteError,
     MissingRestsOnError,
+    OutsideCitationError,
     OwnerInThreadError,
     UncitedKnownError,
     UncitedRuledOutError,
@@ -38,8 +39,9 @@ type AuthorityProblem = DecisionInThreadError | DecisionSourceError | OwnerInThr
 type KindProblem = MissingRefuteError | UncitedRuledOutError
 type FindingProblem = ClaimProblem | AuthorityProblem | KindProblem
 type SupersedeProblem = UnknownSupersededError | ForeignSupersededError
-type QuoteProblem = UnresolvedCitationError | MissingQuoteError
-type DriftProblem = UnresolvedCitationError | MisquotedCitationError
+type UnreadProblem = OutsideCitationError | UnresolvedCitationError
+type QuoteProblem = UnreadProblem | MissingQuoteError
+type DriftProblem = UnreadProblem | MisquotedCitationError
 
 CITE_STATES: tuple[CitationState, ...] = ('ok', 'moved', 'changed', 'missing', 'unchecked')
 FAILING_STATES: tuple[CitationState, ...] = ('changed', 'missing')
@@ -177,6 +179,7 @@ class CitationReader:
     quote: str
     line: int
     lines: tuple[str, ...] | None
+    is_outside: bool = False
 
     @property
     def wanted(self) -> str:
@@ -233,13 +236,19 @@ class CitationPolicy:
     def citation(self) -> str:
         return self.finding.citation or ''
 
+    def explain_unread(self) -> UnreadProblem:
+        if self.probe.is_outside:
+            return OutsideCitationError(location=self.location, citation=self.citation)
+
+        return UnresolvedCitationError(location=self.location, citation=self.citation)
+
     def get_quote_problem(self) -> QuoteProblem | None:
         if self.finding.quote is not None:
             return None
 
         cited = self.probe.cited_line
         if cited is None:
-            return UnresolvedCitationError(location=self.location, citation=self.citation)
+            return self.explain_unread()
 
         return MissingQuoteError(location=self.location, citation=self.citation, line=cited)
 
@@ -248,7 +257,7 @@ class CitationPolicy:
             return None
 
         if self.probe.cited_line is None:
-            return UnresolvedCitationError(location=self.location, citation=self.citation)
+            return self.explain_unread()
 
         if self.probe.get_state() in MISPLACED_STATES:
             return MisquotedCitationError(

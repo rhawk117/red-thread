@@ -77,8 +77,12 @@ class Inspector:
         citation = Citation(raw=finding.citation or '')
         if citation.path is None or citation.line is None:
             return None
-        lines = self.read_scrubbed(citation.path)
-        return CitationReader(quote=finding.quote or '', line=citation.line, lines=lines)
+        return CitationReader(
+            quote=finding.quote or '',
+            line=citation.line,
+            lines=self.read_scrubbed(citation.path),
+            is_outside=self.tree.is_outside(citation.path),
+        )
 
     def inspect(self, finding: CaseFinding) -> CitationCheck:
         probe = self.probe(finding)

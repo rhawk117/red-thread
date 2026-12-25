@@ -37,7 +37,7 @@ A case lives in the repository under investigation:
 
 A case id is the UTC date and a slug of the target, such as `20261121-retry-queue-slowdown`. The slug holds up to five words in the letters a to z and digits, with accents dropped. When the target has no such word, pass `--slug`. `init` adds `.red-thread/` to the repository's local git exclude file, so a case is never committed. When it cannot write that file it still creates the case, and a line on standard error says to keep `.red-thread` out of commits.
 
-`.red-thread` may be a symlink to a directory elsewhere. The case still belongs to the repository that holds the link: `init` prints a path under it, and the commit and the citations are read from it.
+`.red-thread` may be a symlink to a directory elsewhere. The case still belongs to the repository that holds the link: `init` prints a path under it, and the commit and the citations are read from it. The repository is the directory that holds the `.red-thread` named in the path. A link of another name that leads to a case works too, and a path with no `.red-thread` in it, before or after its links are followed, is refused.
 
 ## Commands
 
@@ -67,7 +67,7 @@ A finding is a `### e<n>` heading over one fenced `yaml` block, under a `## Roun
 7. A `hypothesis` needs a `refute` line.
 8. A `ruled_out` finding needs a citation or the owner as its source.
 
-It also opens every `path:line` and compares `quote` with the cited line; a `path:line` cite without `quote` is a fault, and `check` prints the line to paste. An absolute path or one containing `..` is never read and stays unchecked. A path that leaves the repository through a symlink is not read either: it is a fault, as if the file were gone. Text outside a round heading, a finding heading or a block is a fault, and so is a field that is present but blank. Round headings in one file go up, one heading for each round. A thread can retire only its own findings, a finding from `user` or a `decision` belongs in `case.md`, an `INFERRED` finding needs `rests_on`, a `known` can't carry a verdict weaker than `VERIFIED`, and `page_url`, when set, must be an https link.
+It also opens every `path:line` and compares `quote` with the cited line; a `path:line` cite without `quote` is a fault, and `check` prints the line to paste. An absolute path or one containing `..` is never read and stays unchecked. A path that leaves the repository through a symlink is not read either: it is a fault that says so, and the citation check counts it as `missing`. Text outside a round heading, a finding heading or a block is a fault, and so is a field that is present but blank. Round headings in one file go up, one heading for each round. A thread can retire only its own findings, a finding from `user` or a `decision` belongs in `case.md`, an `INFERRED` finding needs `rests_on`, a `known` can't carry a verdict weaker than `VERIFIED`, and `page_url`, when set, must be an https link.
 
 ## The citation check
 
@@ -86,7 +86,7 @@ This answers the question a later session has to ask first: which of these claim
 
 `render --html` and `export --html` write HTML pages from the case file. The board page opens with the case facts (bar, kind, round, commit, languages, finding counts, threads and the totals of the citation check), then one panel per section, then a mermaid map of the case: each thread is a line of its findings, and a retired finding has a dashed outline with an edge from the finding that retired it. A folded list of retired findings closes the page. Lens pages share the panels and finding details but leave out the facts and the retired list.
 
-A page loads two scripts from cdnjs, each pinned to an exact version with an integrity hash: the Tailwind browser build for styling and mermaid for diagrams. Offline, a page still reads top to bottom with every finding in the HTML. The page's own script, `page.js` in `red-thread-core`, uses no library. It filters findings by kind and thread, folds sections, copies a finding id or a citation, and redraws diagrams when the theme changes. Finding text reaches the page only as escaped text. A Content-Security-Policy in the page keeps a diagram from loading a picture, a font or a style from an address. A diagram that shows a picture from the web is not drawn.
+A page loads two scripts from cdnjs, each pinned to an exact version with an integrity hash: the Tailwind browser build for styling and mermaid for diagrams. Offline, a page still reads top to bottom with every finding in the HTML. The page's own script, `page.js` in `red-thread-core`, uses no library. It filters findings by kind and thread, folds sections, copies a finding id or a citation, and redraws diagrams when the theme changes. Finding text reaches the page only as escaped text. A Content-Security-Policy in the page keeps a diagram from loading a picture, a font or a style from an address. The picture is left out, and a diagram with a node whose shape is a picture from the web is not drawn.
 
 A page or an output is never written through a symlink inside the case directory. The command stops, names the link and leaves the file behind it as it was.
 

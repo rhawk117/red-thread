@@ -56,12 +56,16 @@ class MemorySourceTree:
     heads: list[str | None] = field(default_factory=start_heads)
     reads: list[str] = field(default_factory=list)
     exclusions: list[str] = field(default_factory=list)
+    outside: set[str] = field(default_factory=set)
 
     def get_head(self) -> str | None:
         return self.heads[-1]
 
     def list_files(self) -> tuple[str, ...]:
         return tuple(self.files)
+
+    def is_outside(self, path: str) -> bool:
+        return path in self.outside
 
     def read_lines(self, path: str) -> tuple[str, ...] | None:
         self.reads.append(path)

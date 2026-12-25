@@ -17,6 +17,15 @@ class CaseNotFoundError(CaseFileError):
         )
 
 
+class MisplacedCaseError(CaseFileError):
+    def __init__(self, *, path: Path) -> None:
+        self.path = path
+        super().__init__(
+            f'{path} is not in a .red-thread directory, so nothing says which repository it '
+            'belongs to. Pass the directory that init printed.'
+        )
+
+
 class CaseExistsError(CaseFileError):
     def __init__(self, *, case_id: str) -> None:
         self.case_id = case_id

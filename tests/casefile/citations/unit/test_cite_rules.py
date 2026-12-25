@@ -3,7 +3,11 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from red_thread_casefile.errors import MissingQuoteError, UnresolvedCitationError
+from red_thread_casefile.errors import (
+    MissingQuoteError,
+    OutsideCitationError,
+    UnresolvedCitationError,
+)
 
 from tests.casefile.citations.cases import (
     SLEEP_CITE,
@@ -13,6 +17,7 @@ from tests.casefile.citations.cases import (
 )
 from tests.casefile.ledger.builders import create_valid_finding
 from tests.casefile.ledger.memory import NEXT_HEAD
+from tests.params import as_labelled_params
 
 if TYPE_CHECKING:
     from red_thread_casefile.domain import CaseFinding
@@ -21,6 +26,8 @@ if TYPE_CHECKING:
     from tests.casefile.citations.cases import CitationRuleCase
     from tests.casefile.ledger.builders import CaseHarness
 
+LINK = 'docs_link.md'
+
 
 def citation_rule_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('case', citation_rule_params())
@@ -28,6 +35,11 @@ def citation_rule_cases() -> pytest.MarkDecorator:
 
 def unread_citation_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('citation', unread_citation_params())
+
+
+def outside_quote_cases() -> pytest.MarkDecorator:
+    quotes = {'without-a-quote': None, 'with-a-quote': 'anything'}
+    return pytest.mark.parametrize('quote', as_labelled_params(quotes))
 
 
 def create_cited(citation: str, quote: str | None, finding_number: int = 1) -> CaseFinding:
@@ -40,6 +52,11 @@ class TestCitationRules:
     @pytest.fixture
     def harness(self, framed_harness: CaseHarness) -> CaseHarness:
         return framed_harness
+
+    @pytest.fixture
+    def linking(self, harness: CaseHarness) -> CaseHarness:
+        harness.tree.outside.add(LINK)
+        return harness
 
     def find_problem(self, harness: CaseHarness) -> CaseFileError | None:
         problems = harness.find_problems()
@@ -78,6 +95,16 @@ class TestCitationRules:
 
         assert isinstance(problem, UnresolvedCitationError)
         assert problem.location.finding_id == 'e2'
+
+    @outside_quote_cases()
+    def test_a_citation_that_leaves_the_repository_says_so(
+        self, linking: CaseHarness, quote: str | None
+    ) -> None:
+        linking.seed(None, create_cited(f'{LINK}:1', quote))
+
+        problem = self.find_problem(linking)
+
+        assert isinstance(problem, OutsideCitationError)
 
     def test_a_ruled_out_finding_is_held_to_its_citation_too(self, harness: CaseHarness) -> None:
         harness.seed(

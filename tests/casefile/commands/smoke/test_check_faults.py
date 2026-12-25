@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pytest
 from red_thread_casefile.domain import CASE_FILE, PROGRAM
 
 from tests.casefile.findings.blocks import ROUND, write_block_finding
@@ -10,11 +11,17 @@ from tests.casefile.ledger.builders import KNOWN
 from tests.casefile.ledger.markdown import append_text
 from tests.casefile.redaction.cases import LEAKED
 from tests.casefile.rules.places import place_finding
+from tests.params import as_labelled_params
 
 if TYPE_CHECKING:
     from tests.casefile.commands.cli import CliHarness
 
 OPEN = {'kind': 'open', 'text': 'what stalls the queue', 'source': 'scout'}
+
+
+def placeless_directory_cases() -> pytest.MarkDecorator:
+    directories = {'root': Path('/'), 'one-below': Path('/no-such-case')}
+    return pytest.mark.parametrize('directory', as_labelled_params(directories))
 
 
 def snapshot(case: Path) -> dict[str, bytes]:
@@ -158,8 +165,11 @@ class TestCheckWithoutACase:
     def test_a_directory_that_is_not_a_case_is_an_error(self, cli: CliHarness) -> None:
         self.assert_no_case(cli, cli.git.root.joinpath('.red-thread', 'nothing-here'))
 
-    def test_a_directory_too_high_for_a_case_is_an_error(self, cli: CliHarness) -> None:
-        root = Path(cli.git.root.anchor)
+    @placeless_directory_cases()
+    def test_a_directory_outside_every_red_thread_is_refused_by_its_path(
+        self, cli: CliHarness, directory: Path
+    ) -> None:
+        result = cli.check(directory)
 
-        self.assert_no_case(cli, root)
-        self.assert_no_case(cli, root.joinpath('no-such-case'))
+        assert (result.code, result.out) == (1, '')
+        assert result.err.startswith(f'{PROGRAM}: {directory} is not in a .red-thread directory')

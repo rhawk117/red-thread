@@ -25,6 +25,8 @@ class SourceTree(Protocol):
 
     def list_files(self) -> tuple[str, ...]: ...
 
+    def is_outside(self, path: str) -> bool: ...
+
     def read_lines(self, path: str) -> tuple[str, ...] | None: ...
 
     def exclude(self, pattern: str) -> None: ...
@@ -93,12 +95,13 @@ class GitSourceTree:
     def list_files(self) -> tuple[str, ...]:
         return tuple((self.run_git('ls-files') or '').splitlines())
 
-    def holds(self, target: Path) -> bool:
-        return target.is_file() and target.resolve().is_relative_to(self.root.resolve())
+    def is_outside(self, path: str) -> bool:
+        target = self.root.joinpath(path)
+        return target.exists() and not target.resolve().is_relative_to(self.root.resolve())
 
     def read_lines(self, path: str) -> tuple[str, ...] | None:
         target = self.root.joinpath(path)
-        if not self.holds(target):
+        if self.is_outside(path) or not target.is_file():
             return None
 
         with guard_access(target, 'read'):
@@ -127,7 +130,7 @@ class GitSourceTree:
             self.add_exclusion(self.root.joinpath(located), named)
         except FileAccessError as error:
             self.notices.warn(
-                f'{error}. Git shows {named} as untracked, so keep it out of commits.'
+                f"{error}. {named} was not added to git's exclude file, so keep it out of commits."
             )
 
 

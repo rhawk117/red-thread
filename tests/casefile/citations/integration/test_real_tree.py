@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from red_thread_casefile.errors import UnresolvedCitationError
+from red_thread_casefile.errors import OutsideCitationError, UnresolvedCitationError
 from red_thread_core.store import GitSourceTree
 
 from tests.casefile.citations.cases import SLEEP_CITE, SLEEP_LINE
@@ -16,6 +16,14 @@ if TYPE_CHECKING:
     from tests.casefile.ledger.git_repository import GitRepository
 
 OUTSIDE_TEXT = 'text of a file outside the repository'
+
+
+def leaving_path_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize('path', ['notes.md', 'docs/notes.md'])
+
+
+def staying_path_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize('path', [QUEUE_PATH, 'queue.py', 'src/gone.py', 'a\0b.py'])
 
 
 class TestGitSourceTreeReads:
@@ -51,22 +59,30 @@ class TestLinkedFiles:
         root.joinpath('queue.py').symlink_to(root.joinpath(QUEUE_PATH))
         return git_repository
 
-    @pytest.mark.parametrize('path', ['notes.md', 'docs/notes.md'])
-    def test_a_link_that_leaves_the_repository_has_no_lines(
+    @pytest.fixture
+    def tree_behind_a_link(self, git_repository: GitRepository) -> GitSourceTree:
+        link = git_repository.root.parent.joinpath('link')
+        link.symlink_to(git_repository.root, target_is_directory=True)
+        return GitSourceTree(root=link)
+
+    @leaving_path_cases()
+    def test_a_link_that_leaves_the_repository_is_outside_and_has_no_lines(
         self, linked: GitRepository, path: str
     ) -> None:
+        assert linked.tree.is_outside(path)
         assert linked.tree.read_lines(path) is None
+
+    @staying_path_cases()
+    def test_every_other_path_is_not_outside(self, linked: GitRepository, path: str) -> None:
+        assert not linked.tree.is_outside(path)
 
     def test_a_link_inside_the_repository_is_followed(self, linked: GitRepository) -> None:
         assert linked.tree.read_lines('queue.py') == QUEUE_LINES
 
     def test_a_repository_reached_through_a_link_is_read(
-        self, git_repository: GitRepository
+        self, tree_behind_a_link: GitSourceTree
     ) -> None:
-        link = git_repository.root.parent.joinpath('link')
-        link.symlink_to(git_repository.root, target_is_directory=True)
-
-        assert GitSourceTree(root=link).read_lines(QUEUE_PATH) == QUEUE_LINES
+        assert tree_behind_a_link.read_lines(QUEUE_PATH) == QUEUE_LINES
 
 
 class TestLineNumbering:
@@ -85,6 +101,14 @@ class TestCitationsAgainstRealFiles:
     @pytest.fixture
     def harness(self, framed_directory_harness: DirectoryHarness) -> DirectoryHarness:
         return framed_directory_harness
+
+    @pytest.fixture
+    def leaving(self, harness: DirectoryHarness) -> DirectoryHarness:
+        outside = harness.git.root.parent.joinpath('outside.txt')
+        outside.write_text(f'{OUTSIDE_TEXT}\n', encoding='utf-8')
+        harness.git.root.joinpath('notes.txt').symlink_to(outside)
+        harness.seed(None, self.create_cited(harness, 'notes.txt:1', None))
+        return harness
 
     def create_cited(
         self, harness: DirectoryHarness, citation: str, quote: str | None
@@ -128,17 +152,13 @@ class TestCitationsAgainstRealFiles:
 
         assert isinstance(problem, UnresolvedCitationError)
 
-    def test_a_citation_that_leaves_through_a_link_is_unresolved_and_its_text_is_not_shown(
-        self, harness: DirectoryHarness
+    def test_a_citation_that_leaves_through_a_link_says_so_and_its_text_is_not_shown(
+        self, leaving: DirectoryHarness
     ) -> None:
-        outside = harness.git.root.parent.joinpath('outside.txt')
-        outside.write_text(f'{OUTSIDE_TEXT}\n', encoding='utf-8')
-        harness.git.root.joinpath('notes.txt').symlink_to(outside)
-        harness.seed(None, self.create_cited(harness, 'notes.txt:1', None))
+        [problem] = leaving.check().problems
 
-        [problem] = harness.check().problems
-
-        assert isinstance(problem, UnresolvedCitationError)
+        assert isinstance(problem, OutsideCitationError)
+        assert 'notes.txt:1 is not read, because it leaves the repository' in str(problem)
         assert OUTSIDE_TEXT not in str(problem)
 
     @pytest.mark.parametrize('style', ['parent', 'absolute'])

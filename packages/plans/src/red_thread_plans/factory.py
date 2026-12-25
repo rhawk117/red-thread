@@ -4,14 +4,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from red_thread_casefile.domain import STATE_DIRECTORY
 from red_thread_core.codec import create_yaml_codec
 from red_thread_core.dto import DTO
-from red_thread_core.places import make_absolute
+from red_thread_core.places import find_placement, make_absolute
 from red_thread_core.redaction import create_secret_patterns
 from red_thread_core.store import DirectoryPageStore, GitSourceTree
 from red_thread_core.timekeeping import SystemClock
 
-from red_thread_plans.domain import STATE_DEPTH
 from red_thread_plans.errors import MisplacedFileError
 from red_thread_plans.issues.services import IssueDesk, PlanPublisher
 from red_thread_plans.issues.store import GH, GhIssueTracker
@@ -25,7 +25,6 @@ if TYPE_CHECKING:
 
     from red_thread_plans.domain import Outline
 
-ROOT_DEPTH = 3
 BODY_HOME = 'out'
 
 
@@ -36,11 +35,11 @@ class Placement(DTO, frozen=True, kw_only=True, gc=False):
 
 
 def locate(path: Path) -> Placement:
-    file = make_absolute(path)
-    if not is_placed(file):
-        raise MisplacedFileError(path=file)
+    found = find_placement(path, STATE_DIRECTORY)
+    if found is None or not is_placed(found.path):
+        raise MisplacedFileError(path=make_absolute(path))
 
-    return Placement(file=file, state=file.parents[STATE_DEPTH], root=file.parents[ROOT_DEPTH])
+    return Placement(file=found.path, state=found.state, root=found.root)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

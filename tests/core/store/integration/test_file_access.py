@@ -16,6 +16,12 @@ class TestFileAccess:
         tmp_path.joinpath('tickets').write_text('', encoding='utf-8')
         return tmp_path.joinpath('tickets', 'plan.md')
 
+    @pytest.fixture
+    def marked(self, tmp_path: Path) -> Path:
+        path = tmp_path.joinpath('plan.md')
+        path.write_text('---\n', encoding='utf-8-sig')
+        return path
+
     def assert_names_the_path(self, error: FileAccessError, path: Path) -> None:
         assert error.path == path
         assert str(error) == f'{path} cannot be {error.access}: {error.reason}'
@@ -43,9 +49,5 @@ class TestFileAccess:
         self.assert_names_the_path(raised.value, tmp_path)
         assert raised.value.access == 'read'
 
-
-def test_a_byte_order_mark_is_not_part_of_the_text(tmp_path: Path) -> None:
-    path = tmp_path.joinpath('plan.md')
-    path.write_text('---\n', encoding='utf-8-sig')
-
-    assert read_document(path) == '---\n'
+    def test_a_byte_order_mark_is_not_part_of_the_text(self, marked: Path) -> None:
+        assert read_document(marked) == '---\n'

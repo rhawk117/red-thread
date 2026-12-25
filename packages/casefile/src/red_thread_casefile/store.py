@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 UNNUMBERED = 0
+THREAD_FILES = f'*{THREAD_SUFFIX}'
 
 
 @runtime_checkable
@@ -66,9 +67,16 @@ class DirectoryCaseRepository:
             raise UndecodableFileError(path=path) from error
         return LedgerSource(name=name, thread=thread, text=text)
 
+    def list_threads(self) -> list[Path]:
+        if not self.thread_home.exists():
+            return []
+
+        with guard_access(self.thread_home, 'read'):
+            found = [path for path in self.thread_home.iterdir() if path.match(THREAD_FILES)]
+        return sorted(found, key=order_thread_file)
+
     def list_files(self) -> tuple[Path, ...]:
-        threads = sorted(self.thread_home.glob(f'*{THREAD_SUFFIX}'), key=order_thread_file)
-        return (self.case_file, *threads)
+        return (self.case_file, *self.list_threads())
 
     def read(self) -> tuple[LedgerSource, ...]:
         if not self.exists():
