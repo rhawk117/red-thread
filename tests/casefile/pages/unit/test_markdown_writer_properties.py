@@ -10,6 +10,7 @@ from red_thread_core.documents import PointList
 from tests.casefile.documents.reading import join_line
 from tests.casefile.writers.reading import list_item_lines, render_markdown
 from tests.casefile.writers.strategies import documents
+from tests.core.writers.reading import read_markdown
 
 if TYPE_CHECKING:
     from red_thread_casefile.documents import CitationNode
@@ -64,7 +65,7 @@ class TestMarkdownWriterProperties:
         items = list_document_items(document)
         assert len(item_lines) == len(items)
         assert all(
-            line.startswith(f'- {join_line(get_claim(item))}')
+            read_markdown(line).startswith(f'- {join_line(get_claim(item))}')
             for line, item in zip(item_lines, items, strict=True)
         )
         assert rendered.endswith('\n')
@@ -90,4 +91,6 @@ class TestMarkdownWriterProperties:
         pairs = pair_lines_with_items(document)
 
         point_pairs = [(line, item) for line, item in pairs if not isinstance(item, FindingNode)]
-        assert [line for line, _ in point_pairs] == [write_point(point) for _, point in point_pairs]
+        assert [read_markdown(line) for line, _ in point_pairs] == [
+            write_point(point) for _, point in point_pairs
+        ]

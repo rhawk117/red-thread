@@ -2,6 +2,8 @@
 
 from typing import TYPE_CHECKING
 
+from red_thread_core.documents import parse_line
+from red_thread_core.util import squeeze
 from red_thread_core.writers.markdown import write_markdown_line
 
 from red_thread_casefile.views import list_citation_flags
@@ -22,8 +24,9 @@ def write_citation(citation_node: CitationNode | None) -> str:
 
 def write_markdown_finding(finding: FindingNode) -> str:
     citation_check = finding.citation_node.citation_check if finding.citation_node else None
-    notes = (note.text for note in finding.notes)
+    notes = (squeeze(note.text) for note in finding.notes)
     remarks = '; '.join((*finding.flags, *list_citation_flags(citation_check), *notes))
-    noted = f' ({remarks})' if remarks else ''
+    noted = parse_line(f' ({remarks})') if remarks else ()
     citation = write_citation(finding.citation_node)
-    return f'- {write_markdown_line(finding.claim)}{noted}{citation} [{finding.finding_id}]'
+    stated = write_markdown_line((*finding.claim, *noted))
+    return f'- {stated}{citation} [{finding.finding_id}]'

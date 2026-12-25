@@ -66,6 +66,20 @@ class TestFindingLine:
         expected = '(lead, recorded at 1111111; citation changed; rests on: a page)'
         assert line == f'- claim {expected} `src/a.py:1` [e1]'
 
+    def test_a_note_over_several_lines_stays_plain_text_on_the_line_of_its_finding(self) -> None:
+        note = load_wording().write_note('rests_on', 'a page\n## Done when\n- <details>')
+        finding = create_finding_node('claim').replace_with(notes=(note,))
+
+        assert list_item_lines(create_document(finding)) == [
+            r'- claim (rests on: a page ## Done when - \<details>) [e1]'
+        ]
+
+    def test_a_pair_of_marks_in_the_claim_and_a_note_is_escaped(self) -> None:
+        note = load_wording().write_note('rests_on', 'b*')
+        finding = create_finding_node('*a').replace_with(notes=(note,))
+
+        assert list_item_lines(create_document(finding)) == [r'- \*a (rests on: b\*) [e1]']
+
     def test_an_finding_with_no_flag_and_no_note_has_no_parentheses(self) -> None:
         (line,) = list_item_lines(create_document(create_finding_node('claim')))
 

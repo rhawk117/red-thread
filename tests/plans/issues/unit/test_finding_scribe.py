@@ -13,6 +13,7 @@ from red_thread_plans.packaged import load_issue_wording
 from tests.casefile.findings.strategies import words
 from tests.casefile.ledger.builders import create_valid_finding
 from tests.casefile.ledger.memory import HEAD
+from tests.core.writers.reading import read_markdown
 from tests.plans.issues.cases import finding_kind_cases
 
 if TYPE_CHECKING:
@@ -70,7 +71,7 @@ class TestFindingScribe:
 
         (line,) = scribe.write_cited((f'It holds ({CITED}).',))
 
-        assert line.count(' '.join(phrases)) == len(('rests on', 'refuted by'))
+        assert read_markdown(line).count(' '.join(phrases)) == len(('rests on', 'refuted by'))
         assert '\n' not in line
 
     def test_a_finding_a_later_one_replaced_keeps_its_line(self) -> None:
