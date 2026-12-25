@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
+    from red_thread_plans.domain import Frontmatter
     from red_thread_plans.epics.domain import Claim, EpicTicket, TicketFault
 
 FIELDS = 'id, title, status, revision, created, head, base, cases and issue'
@@ -95,7 +96,8 @@ class NestedBranchError(PlanError):
         above, below = holders
         super().__init__(
             f'{above} uses the branch {outer} and {below} uses {inner}. Git cannot hold both,'
-            f' because {outer} would have to be a branch and a directory of branches. Rename one.'
+            f' because {outer} would have to be a branch and a directory of branches. Rename one,'
+            ' or write status: done in the plan of the one whose work has landed.'
         )
 
 
@@ -199,21 +201,28 @@ class UnlinkedPlanError(PlanError):
         )
 
 
+def get_unclaimed_fix(plan: str, record: Frontmatter) -> str:
+    release = 'write epic: null in the frontmatter of its plan.md'
+    if record.is_done:
+        return f'Its work is done, so keep a ticket block with plan: {plan}, or {release}.'
+
+    claim = f'Write plan: {plan} in the block of its ticket'
+    if record.issue is None:
+        return f'{claim}, or {release}.'
+
+    return (
+        f'{claim}, or give the plan a block of its own that says dropped and why: publish then'
+        f' closes {record.issue} and takes the links to it away.'
+    )
+
+
 class UnclaimedPlanError(PlanError):
-    def __init__(self, *, plan: str, epic: str, issue: str | None = None) -> None:
+    def __init__(self, *, plan: str, record: Frontmatter) -> None:
         self.plan = plan
-        self.epic = epic
-        self.issue = issue
-        retired = 'give the plan a block of its own that says dropped and why: publish then closes'
-        unwanted = (
-            'epic: null in the frontmatter of its plan.md'
-            if issue is None
-            else f'{retired} {issue} and takes the links to it away'
-        )
-        super().__init__(
-            f'plan {plan} names this epic, and no ticket names the plan. Write plan: {plan} in the'
-            f' block of its ticket, or {unwanted}.'
-        )
+        self.issue = record.issue
+        self.status = record.status
+        fix = get_unclaimed_fix(plan, record)
+        super().__init__(f'plan {plan} names this epic, and no ticket names the plan. {fix}')
 
 
 class TicketPlanError(PlanError):

@@ -40,10 +40,10 @@ class EpicClosePolicy:
 
         tracked = self.tracked.get(ticket.slug)
         if tracked is None or not tracked.is_closed:
-            return tracked is None and plan.status == 'done'
+            return tracked is None and plan.is_done
 
         landing_problem = self.landing.get_landing_problem(plan.work_branch)
-        return plan.status == 'done' or landing_problem is None
+        return plan.is_done or landing_problem is None
 
     def report_ticket(self, ticket: EpicTicket) -> Report:
         label = ticket.label
@@ -52,7 +52,7 @@ class EpicClosePolicy:
         if plan is None:
             return Report(waiting=(f'{label} {NO_PLAN}',))
 
-        if tracked is None and plan.status == 'done':
+        if tracked is None and plan.is_done:
             return Report()
 
         if tracked is None:
@@ -64,7 +64,7 @@ class EpicClosePolicy:
             branch=plan.work_branch,
             tracked=tracked,
             landing=self.landing,
-            is_done=plan.status == 'done',
+            is_done=plan.is_done,
         ).report
 
     def report_epic(self) -> Report:
@@ -79,7 +79,7 @@ class EpicClosePolicy:
         step = write_epic_close(label, self.own.url, is_landed=bool(live))
         return Report(
             steps=() if self.own.is_closed else (step,),
-            notes=() if frontmatter.status == 'done' else (finished,),
+            notes=() if frontmatter.is_done else (finished,),
         )
 
     def report_tickets(self) -> tuple[Report, ...]:

@@ -33,6 +33,10 @@ class EpicFrontmatter(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True
     def label(self) -> str:
         return f'epic {self.id}'
 
+    @property
+    def is_done(self) -> bool:
+        return self.status == 'done'
+
 
 class TicketFields(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, gc=False):
     delivers: Filled

@@ -47,16 +47,15 @@ class SharingPolicy:
         tickets = {name: plan.issue for name, plan in holders.items()}
         return {name: issue for name, issue in (own | tickets).items() if issue is not None}
 
-    @property
-    def branches(self) -> dict[str, str]:
-        holders = self.list_holders(self.document.live)
+    def list_branches(self, holders: Mapping[str, Frontmatter]) -> dict[str, str]:
         tickets = {name: plan.work_branch for name, plan in holders.items()}
         return {'the base of the epic': self.document.frontmatter.base, **tickets}
 
     def get_sharing_issues(self) -> Problems:
-        branches = self.branches
+        live = self.list_holders(self.document.live)
+        undone = {name: plan for name, plan in live.items() if not plan.is_done}
         return (
             *list_shared('issue', self.issues),
-            *list_shared('branch', branches),
-            *list_nested(branches),
+            *list_shared('branch', self.list_branches(live)),
+            *list_nested(self.list_branches(undone)),
         )

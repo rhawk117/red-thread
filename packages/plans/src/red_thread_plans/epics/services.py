@@ -50,7 +50,7 @@ class SoundEpic(DTO, frozen=True, kw_only=True, gc=False):
 
     @property
     def undone_issues(self) -> frozenset[str]:
-        undone = (plan.issue for plan in self.plans.values() if plan.status != 'done')
+        undone = (plan.issue for plan in self.plans.values() if not plan.is_done)
         return frozenset(filter(None, undone))
 
     @property
@@ -139,7 +139,7 @@ class EpicPlanner:
 
         return plan
 
-    def find_unclaimed(self, document: EpicDocument) -> dict[str, str | None]:
+    def find_unclaimed(self, document: EpicDocument) -> dict[str, Frontmatter]:
         if not document.is_fully_read:
             return {}
 
@@ -148,9 +148,7 @@ class EpicPlanner:
         read = ((plan_id, read_frontmatter(self.tickets.find(plan_id))) for plan_id in loose)
         epic_id = document.frontmatter.id
         return {
-            plan_id: plan.issue
-            for plan_id, plan in read
-            if plan is not None and plan.epic == epic_id
+            plan_id: plan for plan_id, plan in read if plan is not None and plan.epic == epic_id
         }
 
     def load(self, *, allows_retired: bool = False) -> SoundEpic:

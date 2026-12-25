@@ -217,6 +217,10 @@ class TestPlace:
 
 
 class TestWaiting:
+    @pytest.fixture
+    def redrafted(self) -> WorktreeStack:
+        return create_stack({**ACCEPTED, 'cap': 'draft'}, ISSUES)
+
     @stack_wait_cases()
     def test_a_ticket_waits_for_its_plan_and_for_each_plan_below(self, case: WaitCase) -> None:
         reason = create_stack(case.statuses).get_waiting_reason(case.ticket)
@@ -234,10 +238,10 @@ class TestWaiting:
 
         assert stack.get_waiting_line(case.ticket) == stack.get_waiting_reason(case.ticket)
 
-    def test_a_published_ticket_that_waits_again_is_told_its_issue_is_out_of_date(self) -> None:
-        stack = create_stack({**ACCEPTED, 'cap': 'draft'}, ISSUES)
-
-        line = stack.get_waiting_line(TOP) or ''
+    def test_a_published_ticket_that_waits_again_is_told_its_issue_is_out_of_date(
+        self, redrafted: WorktreeStack
+    ) -> None:
+        line = redrafted.get_waiting_line(TOP) or ''
 
         assert 'stacked on cap, which has a draft plan' in line
         assert f'{ISSUES["log"]}, {OUT_OF_DATE}' in line

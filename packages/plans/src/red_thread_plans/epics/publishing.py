@@ -29,7 +29,7 @@ class EpicPublisher:
 
     def check(self) -> SoundEpic:
         epic = self.planner.check()
-        if epic.document.frontmatter.status == 'done':
+        if epic.document.frontmatter.is_done:
             return epic
 
         if problems := self.open_pages(epic).get_page_issues():
@@ -75,7 +75,7 @@ class EpicPublisher:
     def publish(self) -> Report:
         epic = self.load()
         frontmatter = epic.document.frontmatter
-        if frontmatter.status == 'done':
+        if frontmatter.is_done:
             return Report(notes=(f'{frontmatter.label} is done: there is nothing to publish',))
 
         own = self.desk.draft(self.open_pages(epic).compose_epic())
@@ -93,14 +93,16 @@ class EpicPublisher:
         }
 
     def create_landing(self, epic: SoundEpic) -> LandingPolicy:
-        created = {plan.work_branch: plan.created for plan in epic.plans.values()}
-        return self.desk.read_landing(created, epic.document.frontmatter.base)
+        document = epic.document
+        live_last = (epic.plans.get(ticket.slug) for ticket in (*document.dropped, *document.live))
+        created = {plan.work_branch: plan.created for plan in live_last if plan is not None}
+        return self.desk.read_landing(created, document.frontmatter.base)
 
     def close(self) -> Report:
         epic = self.load(allows_retired=True)
         frontmatter = epic.document.frontmatter
         label, issue = frontmatter.label, frontmatter.issue
-        if issue is None and frontmatter.status == 'done':
+        if issue is None and frontmatter.is_done:
             return Report(notes=(f'{label} is done and has no issue: there is nothing to close',))
 
         if issue is None:

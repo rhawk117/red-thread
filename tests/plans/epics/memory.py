@@ -54,6 +54,7 @@ EPIC_PATH = STATE.joinpath('epics', EPIC_ID, EPIC_FILE)
 DOCS = 'write-docs'
 UNWRITTEN_ISSUE = 'issue: null'
 FINISHED = ('status: accepted', 'status: done')
+RUNS_TO_SETTLE = 4
 DECISION_TEXT = 'cap each job at five attempts'
 KNOWN_TEXT = 'the sleep blocks the queue'
 
@@ -246,6 +247,11 @@ class MemoryEpic:
         report = self.publisher.close()
         self.owner.run(report)
         return report
+
+
+def settle(epic: MemoryEpic) -> None:
+    reports = [epic.publish() for _ in range(RUNS_TO_SETTLE)]
+    assert reports[-1].steps == ()
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

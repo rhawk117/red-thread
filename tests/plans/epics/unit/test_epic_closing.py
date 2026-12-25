@@ -90,12 +90,24 @@ class TestWorkCarriedByOtherBranches:
     def adrift_epic(self, published_epic: MemoryEpic) -> MemoryEpic:
         return self.carry(published_epic, *(f'step-{number}' for number in range(99)))
 
+    @pytest.fixture
+    def spread_epic(self, published_epic: MemoryEpic) -> MemoryEpic:
+        releases = tuple(f'release-{number}' for number in range(2 * CARRIER_DEPTH))
+        carried = self.carry(published_epic, 'develop', releases[-1])
+        carried.tracker.pulls['develop'] = tuple(map(create_pull, releases))
+        return carried
+
     def test_a_ticket_that_reached_the_base_through_other_branches_is_closed(
         self, carried_epic: MemoryEpic
     ) -> None:
         assert list_closed(carried_epic.publisher.close()) == [DOCS_ISSUE]
 
-    def test_github_is_asked_about_a_bounded_number_of_branches(
+    def test_a_ticket_carried_by_one_of_many_branches_is_closed(
+        self, spread_epic: MemoryEpic
+    ) -> None:
+        assert list_closed(spread_epic.publisher.close()) == [DOCS_ISSUE]
+
+    def test_branches_that_merged_one_into_the_next_are_followed_only_so_far(
         self, adrift_epic: MemoryEpic
     ) -> None:
         report = adrift_epic.publisher.close()

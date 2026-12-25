@@ -18,6 +18,7 @@ from tests.plans.epics.memory import (
     create_tickets,
     name_plan,
     open_epic,
+    settle,
 )
 from tests.plans.issues.builders import create_tracked, name_issue
 
@@ -93,9 +94,13 @@ class TestPathsOfLandedWork:
     def landed(self) -> MemoryEpic:
         return self.open_with('done')
 
+    @pytest.fixture
+    def unlanded(self, status: Status) -> MemoryEpic:
+        return self.open_with(status)
+
     @unlanded_status_cases()
-    def test_a_ticket_still_to_land_holds_its_paths(self, status: Status) -> None:
-        problems = self.open_with(status).find_problems()
+    def test_a_ticket_still_to_land_holds_its_paths(self, unlanded: MemoryEpic) -> None:
+        problems = unlanded.find_problems()
 
         assert [type(problem) for problem in problems] == [WorktreeCollisionError]
 
@@ -106,14 +111,11 @@ class TestPathsOfLandedWork:
 
 
 class TestLandingInAnyOrder:
-    runs_to_settle = 4
-
     @pytest.fixture
     def published(self) -> MemoryEpic:
         tickets = {slug: create_fields(plan=slug) for slug in STACKED}
         epic = open_epic(EpicState(tickets=tickets, plans=tuple(map(create_ticket_plan, STACKED))))
-        reports = [epic.publish() for _ in range(self.runs_to_settle)]
-        assert reports[-1].steps == ()
+        settle(epic)
         return epic
 
     def land(self, epic: MemoryEpic, slug: str) -> Report:

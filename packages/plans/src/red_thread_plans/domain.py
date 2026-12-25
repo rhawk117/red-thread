@@ -62,6 +62,10 @@ class Frontmatter(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, gc
     def work_branch(self) -> str:
         return self.branch or self.id
 
+    @property
+    def is_done(self) -> bool:
+        return self.status == 'done'
+
 
 def find_cited_finding_ids(line: Line) -> tuple[str, ...]:
     return tuple(match.group() for match in FINDING_ID.finditer(line.text))

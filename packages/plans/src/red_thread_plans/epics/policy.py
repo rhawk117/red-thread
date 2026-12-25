@@ -29,8 +29,8 @@ from red_thread_plans.policy import CitationPolicy, SectionPolicy
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from red_thread_plans.domain import Frontmatter, Outline, Status
-    from red_thread_plans.epics.domain import EpicDocument, EpicTicket
+    from red_thread_plans.domain import Frontmatter, Outline
+    from red_thread_plans.epics.domain import EpicDocument, EpicFrontmatter, EpicTicket
     from red_thread_plans.errors import PlanError
     from red_thread_plans.policy import Grounds, Problems
 
@@ -94,19 +94,20 @@ class EpicPolicy:
     outline: Outline
     missing: Mapping[str, str] = field(default_factory=dict)
     plans: Mapping[str, Frontmatter] = field(default_factory=dict)
-    unclaimed: Mapping[str, str | None] = field(default_factory=dict)
+    unclaimed: Mapping[str, Frontmatter] = field(default_factory=dict)
     allows_retired: bool = False
 
     @property
     def finished(self) -> frozenset[str]:
-        return frozenset(slug for slug, plan in self.plans.items() if plan.status == 'done')
+        return frozenset(slug for slug, plan in self.plans.items() if plan.is_done)
 
-    def create_citations(self, status: Status | None) -> CitationPolicy:
+    def create_citations(self, record: Frontmatter | EpicFrontmatter | None) -> CitationPolicy:
+        is_done = record is not None and record.is_done
         return CitationPolicy(
             grounds=self.grounds,
             cases=self.document.frontmatter.cases,
             missing=self.missing,
-            allows_retired=self.allows_retired or status == 'done',
+            allows_retired=self.allows_retired or is_done,
         )
 
     def get_frontmatter_issues(self) -> Problems:
@@ -128,12 +129,11 @@ class EpicPolicy:
         tickets = self.document.tickets
         slugs = find_repeats(ticket.slug for ticket in tickets)
         plans = find_repeats(ticket.plan for ticket in tickets if ticket.plan is not None)
-        epic = self.document.frontmatter.id
         unclaimed = self.unclaimed.items()
         return (
             *(DuplicateNameError(field='slug', name=slug) for slug in slugs),
             *(DuplicateNameError(field='plan', name=plan) for plan in plans),
-            *(UnclaimedPlanError(plan=plan, epic=epic, issue=issue) for plan, issue in unclaimed),
+            *(UnclaimedPlanError(plan=plan_id, record=plan) for plan_id, plan in unclaimed),
         )
 
     def get_ticket_issues(self, ticket: EpicTicket) -> Problems:
@@ -142,12 +142,11 @@ class EpicPolicy:
         return TicketPolicy(ticket=ticket, epic=epic, plan=plan).get_ticket_issues()
 
     def get_grounds_issues(self, ticket: EpicTicket) -> Problems:
-        plan = self.plans.get(ticket.slug)
-        citations = self.create_citations(None if plan is None else plan.status)
+        citations = self.create_citations(self.plans.get(ticket.slug))
         return (*get_why_issues(citations, ticket), *citations.get_line_issues(ticket.delivers))
 
     def get_prose_issues(self) -> Problems:
-        citations = self.create_citations(self.document.frontmatter.status)
+        citations = self.create_citations(self.document.frontmatter)
         return tuple(chain.from_iterable(map(citations.get_line_issues, self.document.prose)))
 
     def list_shape_issues(self) -> Problems:

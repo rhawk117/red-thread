@@ -34,7 +34,7 @@ from tests.plans.epics.builders import (
 from tests.plans.epics.memory import EPIC_PATH, MemoryEpic, create_ticket_plan, name_plan
 
 if TYPE_CHECKING:
-    from red_thread_plans.epics.domain import EpicFrontmatter
+    from red_thread_plans.epics.domain import EpicFrontmatter, EpicTicket
 
 OPENING = EpicOpening(id=EPIC_ID, title=TITLE, base=BASE, case_ids=(CASE_ID,))
 GROUNDS = '(C1.e1, C1.e2)'
@@ -113,6 +113,10 @@ class TestOpen:
 
 class TestLoad:
     @pytest.fixture
+    def unplanned_ticket(self) -> EpicTicket:
+        return place_ticket('unplanned', create_fields())
+
+    @pytest.fixture
     def headless_epic(self, accepted_epic: MemoryEpic) -> MemoryEpic:
         accepted_epic.edit(EPIC_PATH, ('---\n', ''))
         return accepted_epic
@@ -152,10 +156,10 @@ class TestLoad:
         assert 'status' in refused.value.reason
 
     def test_the_plan_of_a_ticket_that_has_none_cannot_be_loaded(
-        self, accepted_epic: MemoryEpic
+        self, accepted_epic: MemoryEpic, unplanned_ticket: EpicTicket
     ) -> None:
         with pytest.raises(UnknownTicketPlanError):
-            accepted_epic.planner.load_plan(place_ticket('unplanned', create_fields()))
+            accepted_epic.planner.load_plan(unplanned_ticket)
 
 
 class TestCheck:

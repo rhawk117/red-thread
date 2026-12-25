@@ -12,13 +12,12 @@ from tests.plans.epics.memory import (
     create_ticket_plan,
     create_tickets,
     open_epic,
+    settle,
 )
 from tests.plans.issues.builders import MERGED_AT, create_pull
 
 if TYPE_CHECKING:
     from tests.plans.epics.memory import MemoryEpic
-
-RUNS_TO_SETTLE = 4
 
 
 @pytest.fixture
@@ -36,8 +35,7 @@ def draft_epic(accepted_epic: MemoryEpic) -> MemoryEpic:
 
 @pytest.fixture
 def published_epic(accepted_epic: MemoryEpic) -> MemoryEpic:
-    reports = [accepted_epic.publish() for _ in range(RUNS_TO_SETTLE)]
-    assert reports[-1].steps == ()
+    settle(accepted_epic)
     return accepted_epic
 
 

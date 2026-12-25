@@ -1,6 +1,7 @@
 """Dropped tickets: publish and close both end their issues, and the epic waits until they did."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
@@ -9,13 +10,28 @@ from red_thread_plans.issues.errors import SecretInIssueError
 
 from tests.casefile.redaction.cases import LEAKED
 from tests.params import as_params
-from tests.plans.epics.builders import EPIC_ID, STACK_ORDER, TITLE, create_fields, write_ticket
-from tests.plans.epics.memory import DOCS, EPIC_PATH, create_ticket_plan, name_plan
-from tests.plans.issues.builders import name_issue
+from tests.plans.epics.builders import (
+    BASE,
+    EPIC_ID,
+    STACK_ORDER,
+    TITLE,
+    create_fields,
+    write_ticket,
+)
+from tests.plans.epics.memory import (
+    DOCS,
+    EPIC_PATH,
+    FINISHED,
+    create_ticket_plan,
+    name_plan,
+    settle,
+)
+from tests.plans.issues.builders import MERGED_AT, create_pull, name_issue
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from red_thread_plans.domain import Frontmatter
     from red_thread_plans.issues.domain import Report
 
     from tests.plans.epics.memory import MemoryEpic
@@ -23,6 +39,7 @@ if TYPE_CHECKING:
 BOTTOM, CAPPED, *_ = STACK_ORDER
 REPLANNED = 'cap-again'
 EPIC_ISSUE = name_issue(1)
+CAPPED_ISSUE = name_issue(3)
 DOCS_ISSUE = name_issue(5)
 UNPLANNED = ('--reason', 'not planned')
 
@@ -59,6 +76,52 @@ def epic_leak_place_cases() -> pytest.MarkDecorator:
         ),
     )
     return pytest.mark.parametrize('place', as_params(places))
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class LeftPlan:
+    name: str
+    edits: tuple[tuple[str, str], ...] = ()
+    advised: str
+    unsaid: str
+    marks: tuple[pytest.MarkDecorator, ...] = ()
+
+
+def left_plan_cases() -> pytest.MarkDecorator:
+    plans = (
+        LeftPlan(name='published', advised='dropped', unsaid='epic: null'),
+        LeftPlan(
+            name='published-and-done', edits=(FINISHED,), advised='epic: null', unsaid='dropped'
+        ),
+        LeftPlan(
+            name='never-published',
+            edits=((f'issue: {CAPPED_ISSUE}', 'issue: null'),),
+            advised='epic: null',
+            unsaid='dropped',
+        ),
+    )
+    return pytest.mark.parametrize('left', as_params(plans))
+
+
+def kept_block_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize(
+        'above',
+        [
+            pytest.param(CAPPED, id='above-the-ticket-planned-again'),
+            pytest.param(DOCS, id='below-the-ticket-planned-again'),
+        ],
+    )
+
+
+def plan_again(epic: MemoryEpic, plan: Frontmatter) -> None:
+    epic.write_plan(plan)
+    epic.edit(EPIC_PATH, (f'plan: {CAPPED}\n', f'plan: {plan.id}\n'))
+
+
+def keep_as_dropped(epic: MemoryEpic, above: str) -> None:
+    kept = write_ticket('old-cap', create_fields(plan=CAPPED, dropped='it is planned again'))
+    heading = f'### {above}\n'
+    epic.edit(EPIC_PATH, (heading, f'{kept}\n{heading}'))
 
 
 def list_closings(report: Report) -> list[tuple[str, tuple[str, ...]]]:
@@ -105,41 +168,65 @@ class TestEveryTicketDropped:
 
 
 class TestTicketPlannedAgain:
-    old_issue = name_issue(3)
-    runs_to_settle = 3
-
     @pytest.fixture
     def replanned_epic(self, published_epic: MemoryEpic) -> MemoryEpic:
-        published_epic.write_plan(create_ticket_plan(REPLANNED))
-        published_epic.edit(EPIC_PATH, (f'plan: {CAPPED}\n', f'plan: {REPLANNED}\n'))
+        plan_again(published_epic, create_ticket_plan(REPLANNED))
         return published_epic
 
     @pytest.fixture
-    def retired_epic(self, replanned_epic: MemoryEpic) -> MemoryEpic:
-        kept = write_ticket('old-cap', create_fields(plan=CAPPED, dropped='it is planned again'))
-        heading = f'### {DOCS}\n'
-        replanned_epic.edit(EPIC_PATH, (heading, f'{kept}\n{heading}'))
+    def leaving_epic(self, replanned_epic: MemoryEpic, left: LeftPlan) -> MemoryEpic:
+        replanned_epic.edit(name_plan(CAPPED), *left.edits)
         return replanned_epic
 
-    def test_the_plan_left_behind_is_to_be_dropped_because_it_has_an_issue(
-        self, replanned_epic: MemoryEpic
+    @pytest.fixture
+    def retired_epic(self, replanned_epic: MemoryEpic) -> MemoryEpic:
+        keep_as_dropped(replanned_epic, DOCS)
+        return replanned_epic
+
+    @left_plan_cases()
+    def test_only_a_plan_with_an_issue_and_work_to_do_is_to_be_dropped(
+        self, leaving_epic: MemoryEpic, left: LeftPlan
     ) -> None:
-        (problem,) = replanned_epic.find_problems()
+        (problem,) = leaving_epic.find_problems()
 
         assert isinstance(problem, UnclaimedPlanError)
-        assert (problem.plan, problem.issue) == (CAPPED, self.old_issue)
-        assert 'dropped' in str(problem)
-        assert 'epic: null' not in str(problem)
+        assert problem.plan == CAPPED
+        assert left.advised in str(problem)
+        assert left.unsaid not in str(problem)
 
     def test_the_issue_of_a_plan_kept_as_dropped_is_closed_and_blocks_no_one(
         self, retired_epic: MemoryEpic
     ) -> None:
-        reports = [retired_epic.publish() for _ in range(self.runs_to_settle)]
-        issues = retired_epic.tracker.issues
+        settle(retired_epic)
 
-        assert reports[-1].steps == ()
-        assert issues.pop(self.old_issue).is_closed
-        assert all(self.old_issue not in issue.blocked_by.urls for issue in issues.values())
+        issues = retired_epic.tracker.issues
+        assert issues.pop(CAPPED_ISSUE).is_closed
+        assert all(CAPPED_ISSUE not in issue.blocked_by.urls for issue in issues.values())
+
+
+class TestBranchUsedAgain:
+    branch = 'retry-cap'
+    planned_on = MERGED_AT.date() + timedelta(days=1)
+
+    @pytest.fixture
+    def reused_epic(self, published_epic: MemoryEpic, above: str) -> MemoryEpic:
+        again = create_ticket_plan(REPLANNED)
+        published_epic.edit(name_plan(CAPPED), ('branch: null', f'branch: {self.branch}'))
+        published_epic.tracker.pulls[self.branch] = (create_pull(BASE),)
+        plan_again(published_epic, again.replace_with(branch=self.branch, created=self.planned_on))
+        keep_as_dropped(published_epic, above)
+        settle(published_epic)
+        return published_epic
+
+    @kept_block_cases()
+    def test_the_merged_work_of_the_old_plan_does_not_close_the_new_ticket(
+        self, reused_epic: MemoryEpic
+    ) -> None:
+        report = reused_epic.publisher.close()
+
+        (line,) = (line for line in report.waiting if line.startswith(f'ticket {CAPPED}:'))
+        assert report.steps == ()
+        assert 'before the plan was written' in line
 
 
 class TestLeaks:

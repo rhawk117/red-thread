@@ -24,7 +24,7 @@ class WorktreeStack:
 
     def is_done(self, ticket: EpicTicket) -> bool:
         plan = self.plans.get(ticket.slug)
-        return plan is not None and plan.status == 'done'
+        return plan is not None and plan.is_done
 
     def list_lower(self, ticket: EpicTicket) -> tuple[EpicTicket, ...]:
         return self.tickets[: self.tickets.index(ticket)]

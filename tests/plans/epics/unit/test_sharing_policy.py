@@ -58,6 +58,10 @@ def plan_log(*, issue: str | None = None, branch: str | None = None) -> Frontmat
     return create_ticket_plan(LOG, issue=issue).replace_with(branch=branch)
 
 
+def finish(plan: Frontmatter) -> Frontmatter:
+    return plan.replace_with(status='done')
+
+
 def pair_plans(
     cap: Frontmatter, log: Frontmatter, *, issue: str | None = None, dropped: str | None = None
 ) -> EpicState:
@@ -107,6 +111,13 @@ def shared_branch_cases() -> pytest.MarkDecorator:
             field='branch',
             value=BASE,
             holders=(BASE_HOLDER, CAP_HOLDER),
+        ),
+        SharedValue(
+            name='a-ticket-and-a-done-one',
+            state=pair_plans(finish(plan_cap(branch=WORK)), plan_log(branch=WORK)),
+            field='branch',
+            value=WORK,
+            holders=(CAP_HOLDER, LOG_HOLDER),
         ),
         SharedValue(
             name='a-named-branch-and-the-id-of-another-plan',
@@ -161,6 +172,14 @@ def separate_value_cases() -> pytest.MarkDecorator:
             state=pair_plans(
                 plan_cap(branch=WORK), plan_log(branch=f'{WORK}/log'), dropped='not needed'
             ),
+        ),
+        SeparateValues(
+            name='a-ticket-below-the-branch-of-a-done-one',
+            state=pair_plans(finish(plan_cap(branch=WORK)), plan_log(branch=f'{WORK}/log')),
+        ),
+        SeparateValues(
+            name='a-ticket-above-the-branch-of-a-done-one',
+            state=pair_plans(finish(plan_cap(branch=f'{WORK}/cap')), plan_log(branch=WORK)),
         ),
         SeparateValues(name='no-issue-yet', state=pair_plans(plan_cap(), plan_log())),
         SeparateValues(
