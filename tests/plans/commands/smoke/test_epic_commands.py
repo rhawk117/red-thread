@@ -3,23 +3,26 @@
 from typing import TYPE_CHECKING
 
 import pytest
+from red_thread_plans.domain import PLAN_FILE
 
 from tests.casefile.launcher.launcher import list_tree, snapshot
-from tests.plans.commands.records import BOTTOM, TOP, edit_record, open_stacked_epic
+from tests.plans.commands.records import BOTTOM, TOP, edit_record
 from tests.plans.epics.builders import BASE, TITLE
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from tests.plans.commands.cli import EpicHarness, PlanHarness
+    from tests.plans.commands.cli import EpicHarness
     from tests.plans.commands.records import StackedEpic
 
 UNKNOWN_CASE = '20261126-no-such-case'
 
 
-@pytest.fixture
-def stacked(epics: EpicHarness, planner: PlanHarness, grounded: Path) -> StackedEpic:
-    return open_stacked_epic(epics, planner, grounded)
+def plan_name_escape_cases() -> pytest.MarkDecorator:
+    names = {'parent': '..', 'directory-itself': '.', 'empty': "''"}
+    return pytest.mark.parametrize(
+        'written', [pytest.param(written, id=name) for name, written in names.items()]
+    )
 
 
 class TestInit:
@@ -158,3 +161,23 @@ class TestCheckFaults:
 
         assert (result.code, result.out) == (1, '')
         assert f'no file at {stacked.bottom.with_name("epic.md")}' in result.err
+
+
+class TestPlanNames:
+    @pytest.fixture
+    def escaping(self, stacked: StackedEpic, written: str) -> StackedEpic:
+        tickets = stacked.bottom.parent.parent
+        for directory in (tickets, tickets.parent):
+            directory.joinpath(PLAN_FILE).write_bytes(stacked.bottom.read_bytes())
+        edit_record(stacked.epic, (f'plan: {stacked.bottom.parent.name}\n', f'plan: {written}\n'))
+        edit_record(stacked.bottom, (f'epic: {stacked.epic.parent.name}', 'epic: null'))
+        return stacked
+
+    @plan_name_escape_cases()
+    def test_a_plan_outside_the_tickets_directory_is_not_read(
+        self, epics: EpicHarness, escaping: StackedEpic
+    ) -> None:
+        result = epics.check(escaping.epic)
+
+        assert (result.code, result.out) == (1, '')
+        assert 'which is not under .red-thread/tickets/' in result.err

@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING
 
 import pytest
+from red_thread_plans.epics.errors import WorktreeCollisionError
 from red_thread_plans.epics.stacks import NO_PLAN
 from red_thread_plans.errors import RetiredFindingError
 from red_thread_plans.packaged import load_issue_wording
@@ -11,24 +12,39 @@ from tests.plans.epics.builders import create_fields
 from tests.plans.epics.memory import (
     DOCS,
     EPIC_PATH,
+    FINISHED,
     EpicState,
     create_ticket_plan,
     create_tickets,
+    name_plan,
     open_epic,
 )
 from tests.plans.issues.builders import create_tracked, name_issue
 
 if TYPE_CHECKING:
     from red_thread_plans.domain import Status
+    from red_thread_plans.issues.domain import Report
 
     from tests.plans.epics.memory import MemoryEpic
 
+STACKED = ('count', 'cap', 'log')
 RETIRED = 'C1.e4'
 WHY = f'The owner set the cap when the sleep was found. ({RETIRED})'
 
 
 def unlanded_status_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('status', ['draft', 'accepted'])
+
+
+def landing_order_cases() -> pytest.MarkDecorator:
+    orders = {
+        'from-the-bottom': STACKED,
+        'from-the-top': STACKED[::-1],
+        'the-middle-first': ('cap', 'count', 'log'),
+    }
+    return pytest.mark.parametrize(
+        'order', [pytest.param(order, id=name) for name, order in orders.items()]
+    )
 
 
 class TestRetiredGrounds:
@@ -61,6 +77,57 @@ class TestRetiredGrounds:
 
         (body,) = (issue.body for issue in landed.tracker.issues.values())
         assert f'- {load_issue_wording().retired} [{RETIRED}]' in body
+
+
+class TestPathsOfLandedWork:
+    def open_with(self, status: Status) -> MemoryEpic:
+        tickets = {
+            DOCS: create_fields(worktree='docs', owns=('docs/',), plan=DOCS),
+            'guide': create_fields(worktree='guide', owns=('docs/guide.md',)),
+        }
+        return open_epic(
+            EpicState(tickets=tickets, plans=(create_ticket_plan(DOCS, status=status),))
+        )
+
+    @pytest.fixture
+    def landed(self) -> MemoryEpic:
+        return self.open_with('done')
+
+    @unlanded_status_cases()
+    def test_a_ticket_still_to_land_holds_its_paths(self, status: Status) -> None:
+        problems = self.open_with(status).find_problems()
+
+        assert [type(problem) for problem in problems] == [WorktreeCollisionError]
+
+    def test_a_ticket_that_landed_leaves_its_paths_to_another_worktree(
+        self, landed: MemoryEpic
+    ) -> None:
+        assert landed.find_problems() == ()
+
+
+class TestLandingInAnyOrder:
+    runs_to_settle = 4
+
+    @pytest.fixture
+    def published(self) -> MemoryEpic:
+        tickets = {slug: create_fields(plan=slug) for slug in STACKED}
+        epic = open_epic(EpicState(tickets=tickets, plans=tuple(map(create_ticket_plan, STACKED))))
+        reports = [epic.publish() for _ in range(self.runs_to_settle)]
+        assert reports[-1].steps == ()
+        return epic
+
+    def land(self, epic: MemoryEpic, slug: str) -> Report:
+        epic.edit(name_plan(slug), FINISHED)
+        return epic.publish()
+
+    @landing_order_cases()
+    def test_no_link_to_work_that_landed_is_taken_away(
+        self, published: MemoryEpic, order: tuple[str, ...]
+    ) -> None:
+        reports = [self.land(published, slug) for slug in order]
+
+        steps = [step for report in reports for step in report.steps]
+        assert not [step for step in steps if '--remove-blocked-by' in step.command]
 
 
 class TestCloseBeforeEveryPlan:

@@ -46,7 +46,7 @@ class EpicClosePolicy:
         return plan.status == 'done' or landing_problem is None
 
     def report_ticket(self, ticket: EpicTicket) -> Report:
-        label = f'ticket {ticket.slug}'
+        label = ticket.label
         plan = self.epic.plans.get(ticket.slug)
         tracked = self.tracked.get(ticket.slug)
         if plan is None:
@@ -69,7 +69,7 @@ class EpicClosePolicy:
 
     def report_epic(self) -> Report:
         frontmatter = self.epic.document.frontmatter
-        label = f'epic {frontmatter.id}'
+        label = frontmatter.label
         live = self.epic.document.live
         if self.has_open_drops or not all(map(self.is_settled, live)):
             return Report(waiting=(f'{label} closes once the issue of every ticket is closed',))

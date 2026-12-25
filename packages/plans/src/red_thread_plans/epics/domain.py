@@ -12,7 +12,6 @@ from red_thread_core.lines import Line
 from red_thread_plans.domain import Section, Status, find_section
 
 EPIC_FILE = 'epic.md'
-INTENT = 'Intent'
 NON_GOALS = 'Non-goals'
 TICKETS = 'Tickets'
 TICKET_HEADING = '### '
@@ -29,6 +28,10 @@ class EpicFrontmatter(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True
     base: Filled
     cases: dict[str, str] = msgspec.field(default_factory=dict)
     issue: str | None = None
+
+    @property
+    def label(self) -> str:
+        return f'epic {self.id}'
 
 
 class TicketFields(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, gc=False):
@@ -51,6 +54,10 @@ class EpicTicket(DTO, frozen=True, kw_only=True, gc=False):
     after: tuple[str, ...] = ()
     plan: str | None = None
     dropped: str | None = None
+
+    @property
+    def label(self) -> str:
+        return f'ticket {self.slug}'
 
 
 class TicketFault(DTO, frozen=True, kw_only=True, gc=False):

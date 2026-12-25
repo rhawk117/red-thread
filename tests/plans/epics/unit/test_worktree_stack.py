@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from red_thread_plans.epics.stacks import WorktreeStack
+from red_thread_plans.epics.stacks import OUT_OF_DATE, WorktreeStack
 
 from tests.params import as_params
 from tests.plans.epics.builders import BASE, create_epic_frontmatter, create_fields, place_ticket
@@ -21,8 +21,9 @@ if TYPE_CHECKING:
 
 BOTTOM = place_ticket('count', create_fields())
 MIDDLE = place_ticket('cap', create_fields(after=('count',)))
-TOP = place_ticket('log', create_fields(after=('count',)))
-TICKETS = (BOTTOM, MIDDLE, TOP)
+TOP = place_ticket('log', create_fields())
+LAST = place_ticket('show', create_fields(after=('count',)))
+TICKETS = (BOTTOM, MIDDLE, TOP, LAST)
 SLUGS = tuple(ticket.slug for ticket in TICKETS)
 ISSUES = {slug: name_issue(number) for number, slug in enumerate(SLUGS, 1)}
 ACCEPTED: dict[str, Status] = dict.fromkeys(SLUGS, 'accepted')
@@ -45,8 +46,8 @@ def create_stack(
     return WorktreeStack(epic=create_epic_frontmatter(), tickets=TICKETS, plans=plans)
 
 
-def finish(done: Collection[str]) -> WorktreeStack:
-    return create_stack({slug: 'done' if slug in done else 'accepted' for slug in SLUGS})
+def finish(done: Collection[str], issues: Mapping[str, str] | None = None) -> WorktreeStack:
+    return create_stack({slug: 'done' if slug in done else 'accepted' for slug in SLUGS}, issues)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -73,6 +74,7 @@ class BlockerCase:
     name: str
     ticket: EpicTicket
     blockers: tuple[str, ...]
+    done: tuple[str, ...] = ()
     issues: Mapping[str, str] = field(default_factory=ISSUES.copy)
     marks: tuple[pytest.MarkDecorator, ...] = ()
 
@@ -161,12 +163,25 @@ def stack_blocker_cases() -> pytest.MarkDecorator:
     cases = (
         BlockerCase(name='bottom', ticket=BOTTOM, blockers=()),
         BlockerCase(name='one-below', ticket=MIDDLE, blockers=('count',)),
-        BlockerCase(name='the-one-below-and-the-one-named', ticket=TOP, blockers=('count', 'cap')),
+        BlockerCase(name='only-the-nearest-of-two-below', ticket=TOP, blockers=('cap',)),
+        BlockerCase(name='the-one-below-and-the-one-named', ticket=LAST, blockers=('count', 'log')),
         BlockerCase(
             name='one-without-an-issue-yet',
-            ticket=TOP,
+            ticket=LAST,
             issues={'count': ISSUES['count']},
             blockers=('count',),
+        ),
+        BlockerCase(
+            name='the-one-below-is-done-and-the-next-is-not',
+            ticket=TOP,
+            done=('cap',),
+            blockers=('count', 'cap'),
+        ),
+        BlockerCase(
+            name='only-a-lower-one-is-done', ticket=TOP, done=('count',), blockers=('cap',)
+        ),
+        BlockerCase(
+            name='every-lower-one-is-done', ticket=TOP, done=('count', 'cap'), blockers=('cap',)
         ),
     )
     return pytest.mark.parametrize('case', as_params(cases))
@@ -193,7 +208,12 @@ class TestPlace:
     def test_a_ticket_keeps_its_position_while_others_are_done(self, done: set[str]) -> None:
         places = map(finish(done).place, TICKETS)
 
-        assert [(place.position, place.size) for place in places] == [(1, 3), (2, 3), (3, 3)]
+        assert [(place.position, place.size) for place in places] == [
+            (1, 4),
+            (2, 4),
+            (3, 4),
+            (4, 4),
+        ]
 
 
 class TestWaiting:
@@ -206,14 +226,38 @@ class TestWaiting:
 
     @stack_ready_cases()
     def test_a_ticket_on_accepted_or_done_plans_is_ready(self, case: WaitCase) -> None:
-        assert create_stack(case.statuses).get_waiting_reason(case.ticket) is None
+        assert create_stack(case.statuses, ISSUES).get_waiting_line(case.ticket) is None
+
+    @stack_wait_cases()
+    def test_a_ticket_with_no_issue_is_told_only_what_it_waits_for(self, case: WaitCase) -> None:
+        stack = create_stack(case.statuses)
+
+        assert stack.get_waiting_line(case.ticket) == stack.get_waiting_reason(case.ticket)
+
+    def test_a_published_ticket_that_waits_again_is_told_its_issue_is_out_of_date(self) -> None:
+        stack = create_stack({**ACCEPTED, 'cap': 'draft'}, ISSUES)
+
+        line = stack.get_waiting_line(TOP) or ''
+
+        assert 'stacked on cap, which has a draft plan' in line
+        assert f'{ISSUES["log"]}, {OUT_OF_DATE}' in line
 
 
 class TestBlockers:
     @stack_blocker_cases()
     def test_the_issues_below_and_named_block_a_ticket(self, case: BlockerCase) -> None:
-        stack = create_stack(ACCEPTED, case.issues)
+        stack = finish(case.done, case.issues)
 
         blockers = stack.list_blockers(case.ticket)
 
         assert sorted(blockers) == sorted(ISSUES[slug] for slug in case.blockers)
+
+    @given(done=st.sets(st.sampled_from(SLUGS)), ticket=st.sampled_from(TICKETS))
+    def test_the_ticket_an_issue_names_as_its_base_blocks_it(
+        self, done: set[str], ticket: EpicTicket
+    ) -> None:
+        stack = finish(done, ISSUES)
+        base = stack.place(ticket).base
+        blockers = set(stack.list_blockers(ticket))
+
+        assert blockers >= {ISSUES[slug] for slug in SLUGS if name_branch(slug) == base}

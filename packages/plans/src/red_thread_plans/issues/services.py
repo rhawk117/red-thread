@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from red_thread_plans.services import Checked, Planner
 
 PLAN_BODY = 'issue.md'
+CARRIER_DEPTH = 10
 
 
 class IssuePage(DTO, frozen=True, kw_only=True, gc=False):
@@ -72,7 +73,7 @@ def name_plan_work(plan: SoundPlan) -> TicketWork:
 def gather_pulls(tracker: IssueTracker, branches: Iterable[str], target: str) -> dict[str, Pulls]:
     pulls: dict[str, Pulls] = {}
     unread = frozenset(branches)
-    while unread:
+    for _ in range(CARRIER_DEPTH):
         pulls.update((branch, tracker.list_pulls(branch)) for branch in sorted(unread))
         merged = sort_merged(chain.from_iterable(pulls.values()))
         unread = frozenset(pull.base_ref_name for pull in merged) - pulls.keys() - {target}

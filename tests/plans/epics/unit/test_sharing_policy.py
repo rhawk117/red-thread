@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
-from red_thread_plans.epics.errors import DuplicateNameError, SharedValueError
+from red_thread_plans.epics.errors import DuplicateNameError, NestedBranchError, SharedValueError
 
 from tests.params import as_params
 from tests.plans.epics.builders import BASE, create_fields
@@ -18,6 +18,7 @@ CAP = 'cap-attempts'
 LOG = 'log-attempts'
 CAP_HOLDER = f'ticket {CAP}'
 LOG_HOLDER = f'ticket {LOG}'
+BASE_HOLDER = 'the base of the epic'
 WORK = 'work'
 FIRST, SECOND, THIRD = map(name_issue, (1, 2, 3))
 
@@ -28,6 +29,16 @@ class SharedValue:
     state: EpicState
     field: str
     value: str
+    holders: tuple[str, str]
+    marks: tuple[pytest.MarkDecorator, ...] = ()
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class NestedBranch:
+    name: str
+    state: EpicState
+    outer: str
+    inner: str
     holders: tuple[str, str]
     marks: tuple[pytest.MarkDecorator, ...] = ()
 
@@ -95,7 +106,7 @@ def shared_branch_cases() -> pytest.MarkDecorator:
             state=pair_plans(plan_cap(branch=BASE), plan_log()),
             field='branch',
             value=BASE,
-            holders=('the base of the epic', CAP_HOLDER),
+            holders=(BASE_HOLDER, CAP_HOLDER),
         ),
         SharedValue(
             name='a-named-branch-and-the-id-of-another-plan',
@@ -108,8 +119,49 @@ def shared_branch_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('shared', as_params(cases))
 
 
+def nested_branch_cases() -> pytest.MarkDecorator:
+    cases = (
+        NestedBranch(
+            name='a-ticket-below-another',
+            state=pair_plans(plan_cap(branch=f'{WORK}/cap'), plan_log(branch=WORK)),
+            outer=WORK,
+            inner=f'{WORK}/cap',
+            holders=(LOG_HOLDER, CAP_HOLDER),
+        ),
+        NestedBranch(
+            name='a-ticket-below-the-base',
+            state=pair_plans(plan_cap(branch=f'{BASE}/cap/x'), plan_log()),
+            outer=BASE,
+            inner=f'{BASE}/cap/x',
+            holders=(BASE_HOLDER, CAP_HOLDER),
+        ),
+        NestedBranch(
+            name='the-base-below-a-ticket',
+            state=EpicState(
+                tickets={CAP: create_fields(plan=CAP)},
+                plans=(plan_cap(branch='release'),),
+                edits=((f'base: {BASE}', 'base: release/1.0'),),
+            ),
+            outer='release',
+            inner='release/1.0',
+            holders=(CAP_HOLDER, BASE_HOLDER),
+        ),
+    )
+    return pytest.mark.parametrize('nested', as_params(cases))
+
+
 def separate_value_cases() -> pytest.MarkDecorator:
     cases = (
+        SeparateValues(
+            name='branches-that-only-begin-alike',
+            state=pair_plans(plan_cap(branch=WORK), plan_log(branch=f'{WORK}-log/x')),
+        ),
+        SeparateValues(
+            name='a-dropped-ticket-below-the-branch-of-a-live-one',
+            state=pair_plans(
+                plan_cap(branch=WORK), plan_log(branch=f'{WORK}/log'), dropped='not needed'
+            ),
+        ),
         SeparateValues(name='no-issue-yet', state=pair_plans(plan_cap(), plan_log())),
         SeparateValues(
             name='an-issue-and-a-branch-each',
@@ -144,6 +196,14 @@ class TestSharedValues:
     @shared_branch_cases()
     def test_a_branch_with_two_holders_is_refused(self, shared: SharedValue) -> None:
         self.assert_named_alone_with_both_holders(shared)
+
+    @nested_branch_cases()
+    def test_a_branch_that_is_a_directory_of_another_is_refused(self, nested: NestedBranch) -> None:
+        (problem,) = open_epic(nested.state).find_problems()
+
+        assert isinstance(problem, NestedBranchError), problem
+        assert (problem.outer, problem.inner) == (nested.outer, nested.inner)
+        assert problem.holders == nested.holders
 
     def test_two_tickets_on_one_plan_are_told_so_once(self) -> None:
         (problem,) = open_epic(self.doubled).find_problems()

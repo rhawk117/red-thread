@@ -101,26 +101,26 @@ def plant_collision(tickets: Tickets, index: int) -> Tickets:
     return (*tickets, create_ticket(INTRUDER, ROGUE_WORKTREE, tickets[index].owns[-1]))
 
 
-def find_issues(tickets: Tickets) -> Problems:
-    return GraphPolicy(tickets=tickets).get_graph_issues()
-
-
-@graph_fault_cases()
-def test_each_fault_is_named_and_an_overlap_in_one_worktree_is_none(fault: GraphFault) -> None:
-    assert tuple(map(type, find_issues(fault.tickets))) == fault.issue_types
-
-
-class TestSoundTickets:
+class TestGraphPolicy:
     picks = st.integers(min_value=0, max_value=20)
 
+    def find_issues(self, tickets: Tickets, finished: frozenset[str] = frozenset()) -> Problems:
+        return GraphPolicy(tickets=tickets, finished=finished).get_graph_issues()
+
     def find_only(self, tickets: Tickets) -> PlanError:
-        issues = find_issues(tickets)
+        issues = self.find_issues(tickets)
         assert len(issues) == 1, issues
         return issues[0]
 
+    @graph_fault_cases()
+    def test_each_fault_is_named_and_an_overlap_in_one_worktree_is_none(
+        self, fault: GraphFault
+    ) -> None:
+        assert tuple(map(type, self.find_issues(fault.tickets))) == fault.issue_types
+
     @given(tickets=sound_tickets)
     def test_a_sound_set_of_tickets_has_no_issue(self, tickets: Tickets) -> None:
-        assert find_issues(tickets) == ()
+        assert self.find_issues(tickets) == ()
 
     @given(tickets=sound_tickets)
     def test_a_planted_cycle_is_named_with_its_tickets_in_order(self, tickets: Tickets) -> None:
@@ -142,3 +142,13 @@ class TestSoundTickets:
         assert (issue.second.worktree, issue.second.ticket) == (ROGUE_WORKTREE, INTRUDER)
         assert matches_owned(issue.example, issue.first.owned)
         assert matches_owned(issue.example, issue.second.owned)
+
+    @given(tickets=sound_tickets, pick=picks)
+    def test_a_path_is_free_for_another_worktree_once_its_tickets_are_finished(
+        self, tickets: Tickets, pick: int
+    ) -> None:
+        finished = frozenset(ticket.slug for ticket in tickets)
+
+        planted = plant_collision(tickets, pick % len(tickets))
+
+        assert self.find_issues(planted, finished) == ()

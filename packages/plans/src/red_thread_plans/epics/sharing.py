@@ -1,9 +1,10 @@
-"""What no two tickets of an epic may share: an issue, or a branch and the base it is cut from."""
+"""What keeps tickets apart on GitHub and in git: each has an issue and a branch of its own."""
 
 from dataclasses import dataclass, field
+from itertools import permutations
 from typing import TYPE_CHECKING
 
-from red_thread_plans.epics.errors import SharedValueError
+from red_thread_plans.epics.errors import NestedBranchError, SharedValueError
 from red_thread_plans.epics.util import group_holders
 
 if TYPE_CHECKING:
@@ -11,6 +12,7 @@ if TYPE_CHECKING:
 
     from red_thread_plans.domain import Frontmatter
     from red_thread_plans.epics.domain import EpicDocument, EpicTicket
+    from red_thread_plans.policy import Problems
 
 
 def list_shared(field_name: str, held: Mapping[str, str]) -> tuple[SharedValueError, ...]:
@@ -21,14 +23,22 @@ def list_shared(field_name: str, held: Mapping[str, str]) -> tuple[SharedValueEr
     )
 
 
+def list_nested(branches: Mapping[str, str]) -> tuple[NestedBranchError, ...]:
+    return tuple(
+        NestedBranchError(outer=outer, inner=inner, holders=(above, below))
+        for (above, outer), (below, inner) in permutations(branches.items(), 2)
+        if inner.startswith(f'{outer}/')
+    )
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class SharingPolicy:
     document: EpicDocument
     plans: Mapping[str, Frontmatter] = field(default_factory=dict)
 
     def list_holders(self, tickets: tuple[EpicTicket, ...]) -> dict[str, Frontmatter]:
-        by_plan = {ticket.plan: ticket.slug for ticket in tickets if ticket.slug in self.plans}
-        return {f'ticket {slug}': self.plans[slug] for slug in by_plan.values()}
+        by_plan = {ticket.plan: ticket for ticket in tickets if ticket.slug in self.plans}
+        return {ticket.label: self.plans[ticket.slug] for ticket in by_plan.values()}
 
     @property
     def issues(self) -> dict[str, str]:
@@ -43,5 +53,10 @@ class SharingPolicy:
         tickets = {name: plan.work_branch for name, plan in holders.items()}
         return {'the base of the epic': self.document.frontmatter.base, **tickets}
 
-    def get_sharing_issues(self) -> tuple[SharedValueError, ...]:
-        return (*list_shared('issue', self.issues), *list_shared('branch', self.branches))
+    def get_sharing_issues(self) -> Problems:
+        branches = self.branches
+        return (
+            *list_shared('issue', self.issues),
+            *list_shared('branch', branches),
+            *list_nested(branches),
+        )

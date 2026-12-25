@@ -87,6 +87,18 @@ class SharedValueError(PlanError):
         )
 
 
+class NestedBranchError(PlanError):
+    def __init__(self, *, outer: str, inner: str, holders: tuple[str, str]) -> None:
+        self.outer = outer
+        self.inner = inner
+        self.holders = holders
+        above, below = holders
+        super().__init__(
+            f'{above} uses the branch {outer} and {below} uses {inner}. Git cannot hold both,'
+            f' because {outer} would have to be a branch and a directory of branches. Rename one.'
+        )
+
+
 class MissingOwnsError(PlanError):
     def __init__(self, *, ticket: EpicTicket) -> None:
         self.ticket = ticket.slug
@@ -188,12 +200,19 @@ class UnlinkedPlanError(PlanError):
 
 
 class UnclaimedPlanError(PlanError):
-    def __init__(self, *, plan: str, epic: str) -> None:
+    def __init__(self, *, plan: str, epic: str, issue: str | None = None) -> None:
         self.plan = plan
         self.epic = epic
+        self.issue = issue
+        retired = 'give the plan a block of its own that says dropped and why: publish then closes'
+        unwanted = (
+            'epic: null in the frontmatter of its plan.md'
+            if issue is None
+            else f'{retired} {issue} and takes the links to it away'
+        )
         super().__init__(
             f'plan {plan} names this epic, and no ticket names the plan. Write plan: {plan} in the'
-            f' block of its ticket, or epic: null in the frontmatter of its plan.md.'
+            f' block of its ticket, or {unwanted}.'
         )
 
 

@@ -17,14 +17,6 @@ EPIC_BODY = 'epic.md'
 TICKET_BODIES = 'tickets'
 
 
-def name_epic(epic: SoundEpic) -> str:
-    return f'epic {epic.document.frontmatter.id}'
-
-
-def name_ticket(ticket: EpicTicket) -> str:
-    return f'ticket {ticket.slug}'
-
-
 @dataclass(slots=True, kw_only=True, frozen=True)
 class EpicPages:
     epic: SoundEpic
@@ -35,7 +27,7 @@ class EpicPages:
         frontmatter = self.epic.document.frontmatter
         scribe = self.desk.create_scribe(self.epic.records, frontmatter.head)
         return IssuePage(
-            label=name_epic(self.epic),
+            label=frontmatter.label,
             file_name=EPIC_BODY,
             title=frontmatter.title,
             text=EpicWriter(epic=self.epic, scribe=scribe, wording=self.desk.wording).render(),
@@ -43,15 +35,11 @@ class EpicPages:
             url=frontmatter.issue,
         )
 
-    def open_work(self, stack: WorktreeStack, ticket: EpicTicket) -> TicketWork | None:
-        plan = self.planner.load_plan(ticket)
-        if plan is None:
-            return None
-
+    def open_work(self, stack: WorktreeStack, ticket: EpicTicket) -> TicketWork:
         return TicketWork(
-            label=name_ticket(ticket),
+            label=ticket.label,
             file_name=f'{TICKET_BODIES}/{ticket.slug}.md',
-            plan=plan,
+            plan=self.planner.load_plan(ticket),
             place=stack.place(ticket),
             parent=stack.epic.issue,
             blocked_by=stack.list_blockers(ticket),
@@ -63,11 +51,11 @@ class EpicPages:
             for stack, ticket in self.epic.placed
             if not stack.is_done(ticket) and stack.get_waiting_reason(ticket) is None
         )
-        return tuple(self.desk.compose_ticket(work) for work in opened if work is not None)
+        return tuple(map(self.desk.compose_ticket, opened))
 
     def get_page_issues(self) -> Problems:
         reasons = (
-            self.desk.get_drop_problem(name_ticket(ticket), ticket.dropped)
+            self.desk.get_drop_problem(ticket.label, ticket.dropped)
             for ticket in self.epic.document.dropped
             if ticket.dropped is not None
         )

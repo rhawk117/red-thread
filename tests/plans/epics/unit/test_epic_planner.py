@@ -4,7 +4,12 @@ from typing import TYPE_CHECKING
 
 import pytest
 from red_thread_plans.epics.domain import EpicOpening
-from red_thread_plans.epics.errors import EpicRejectedError, EpicShapeError, TicketPlanError
+from red_thread_plans.epics.errors import (
+    EpicRejectedError,
+    EpicShapeError,
+    TicketPlanError,
+    UnknownTicketPlanError,
+)
 from red_thread_plans.epics.schemas import read_epic
 from red_thread_plans.errors import (
     EmptySectionError,
@@ -18,7 +23,14 @@ from tests.casefile.ledger.builders import CASE_ID
 from tests.casefile.ledger.memory import SHORT_HEAD
 from tests.codec import YAML
 from tests.core.timekeeping.clock import DAY
-from tests.plans.epics.builders import BASE, EPIC_ID, TITLE, create_epic_frontmatter
+from tests.plans.epics.builders import (
+    BASE,
+    EPIC_ID,
+    TITLE,
+    create_epic_frontmatter,
+    create_fields,
+    place_ticket,
+)
 from tests.plans.epics.memory import EPIC_PATH, MemoryEpic, create_ticket_plan, name_plan
 
 if TYPE_CHECKING:
@@ -138,6 +150,12 @@ class TestLoad:
         assert refused.value.ticket == 'cap-attempts'
         assert refused.value.path == name_plan('cap-attempts')
         assert 'status' in refused.value.reason
+
+    def test_the_plan_of_a_ticket_that_has_none_cannot_be_loaded(
+        self, accepted_epic: MemoryEpic
+    ) -> None:
+        with pytest.raises(UnknownTicketPlanError):
+            accepted_epic.planner.load_plan(place_ticket('unplanned', create_fields()))
 
 
 class TestCheck:

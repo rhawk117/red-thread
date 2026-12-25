@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from itertools import chain
 from typing import TYPE_CHECKING
 
-from red_thread_plans.epics.domain import INTENT, NON_GOALS
+from red_thread_plans.epics.domain import NON_GOALS
 from red_thread_plans.issues.schemas import (
+    INTENT,
     Block,
     join_blocks,
     join_paragraphs,

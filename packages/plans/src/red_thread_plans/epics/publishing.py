@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from red_thread_plans.epics.closing import EpicClosePolicy
 from red_thread_plans.epics.errors import EpicRejectedError
-from red_thread_plans.epics.pages import EpicPages, name_epic, name_ticket
+from red_thread_plans.epics.pages import EpicPages
 from red_thread_plans.issues.domain import Report
 from red_thread_plans.issues.errors import UnacceptedPlanError, UnpublishedError
 from red_thread_plans.issues.services import merge_reports
@@ -39,8 +39,9 @@ class EpicPublisher:
 
     def load(self, *, allows_retired: bool = False) -> SoundEpic:
         epic = self.planner.load(allows_retired=allows_retired)
-        if epic.document.frontmatter.status == 'draft':
-            raise UnacceptedPlanError(label=name_epic(epic))
+        frontmatter = epic.document.frontmatter
+        if frontmatter.status == 'draft':
+            raise UnacceptedPlanError(label=frontmatter.label)
 
         return epic
 
@@ -48,20 +49,16 @@ class EpicPublisher:
         if stack.is_done(ticket):
             return Report()
 
-        reason = stack.get_waiting_reason(ticket)
-        if reason is not None:
-            return Report(waiting=(reason,))
+        line = stack.get_waiting_line(ticket)
+        if line is not None:
+            return Report(waiting=(line,))
 
-        work = self.open_pages(epic).open_work(stack, ticket)
-        if work is None:
-            return Report()
-
-        draft = self.desk.draft_ticket(work)
+        draft = self.desk.draft_ticket(self.open_pages(epic).open_work(stack, ticket))
         if draft.parent is None:
             body = f'its body is at {draft.body_file}'
             return Report(waiting=(f"{draft.label} goes under the epic's issue: {body}",))
 
-        return self.desk.compare(draft, epic.issues)
+        return self.desk.compare(draft, epic.undone_issues)
 
     def drop_ticket(self, epic: SoundEpic, ticket: EpicTicket) -> Report:
         plan = epic.plans.get(ticket.slug)
@@ -73,12 +70,13 @@ class EpicPublisher:
         if tracked.is_closed:
             return Report()
 
-        return Report(steps=(self.desk.drop(name_ticket(ticket), tracked, ticket.dropped),))
+        return Report(steps=(self.desk.drop(ticket.label, tracked, ticket.dropped),))
 
     def publish(self) -> Report:
         epic = self.load()
-        if epic.document.frontmatter.status == 'done':
-            return Report(notes=(f'{name_epic(epic)} is done: there is nothing to publish',))
+        frontmatter = epic.document.frontmatter
+        if frontmatter.status == 'done':
+            return Report(notes=(f'{frontmatter.label} is done: there is nothing to publish',))
 
         own = self.desk.draft(self.open_pages(epic).compose_epic())
         return merge_reports((
@@ -100,9 +98,9 @@ class EpicPublisher:
 
     def close(self) -> Report:
         epic = self.load(allows_retired=True)
-        label = name_epic(epic)
-        issue = epic.document.frontmatter.issue
-        if issue is None and epic.document.frontmatter.status == 'done':
+        frontmatter = epic.document.frontmatter
+        label, issue = frontmatter.label, frontmatter.issue
+        if issue is None and frontmatter.status == 'done':
             return Report(notes=(f'{label} is done and has no issue: there is nothing to close',))
 
         if issue is None:

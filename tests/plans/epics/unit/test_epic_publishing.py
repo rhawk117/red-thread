@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from red_thread_plans.epics.errors import TicketPlanError
+from red_thread_plans.epics.stacks import OUT_OF_DATE
 from red_thread_plans.issues.errors import UnacceptedPlanError
 
 from tests.plans.epics.builders import EPIC_ID, STACK_ORDER, TITLE
@@ -151,6 +152,11 @@ class TestPublishAfterAChange:
         return published_epic
 
     @pytest.fixture
+    def reopened_epic(self, published_epic: MemoryEpic) -> MemoryEpic:
+        published_epic.edit(name_plan('count-attempts'), ('status: accepted', 'status: draft'))
+        return published_epic
+
+    @pytest.fixture
     def unlinked_epic(self, published_epic: MemoryEpic) -> MemoryEpic:
         linked = 'after:\n- count-attempts\nplan: log-attempts'
         published_epic.edit(EPIC_PATH, (linked, 'after: []\nplan: log-attempts'))
@@ -167,6 +173,18 @@ class TestPublishAfterAChange:
 
         assert 'base: main' in find_ticket(advanced_epic, 'cap-attempts').body
         assert 'base: cap-attempts' in find_ticket(advanced_epic, 'log-attempts').body
+
+    def test_a_published_ticket_that_waits_again_is_named_with_its_issue(
+        self, reopened_epic: MemoryEpic
+    ) -> None:
+        report = reopened_epic.publisher.publish()
+
+        waiting = dict(zip(STACK_ORDER, report.waiting, strict=False))
+        assert len(waiting) == 3
+        assert all(
+            f'{find_ticket(reopened_epic, slug).url}, {OUT_OF_DATE}' in line
+            for slug, line in waiting.items()
+        )
 
     def test_a_dropped_ticket_is_closed_with_its_reason(self, dropped_epic: MemoryEpic) -> None:
         closing = dropped_epic.publisher.publish().steps[-1]

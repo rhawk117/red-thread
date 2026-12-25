@@ -99,6 +99,36 @@ def drop_retired(problems: Iterable[PlanError]) -> Problems:
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
+class CitationPolicy:
+    grounds: Grounds
+    cases: Mapping[str, str]
+    missing: Mapping[str, str]
+    allows_retired: bool = False
+
+    def list_problems(self, found: Iterable[PlanError | None]) -> Problems:
+        problems = tuple(filter(None, found))
+        return drop_retired(problems) if self.allows_retired else problems
+
+    def find_checkable_ids(self, line: Line) -> tuple[str, ...]:
+        cited = find_cited_finding_ids(line) if self.cases else ()
+        return tuple(
+            finding_id for finding_id in cited if find_alias(finding_id) not in self.missing
+        )
+
+    def get_line_issues(self, line: Line) -> Problems:
+        return self.list_problems(
+            self.grounds.get_finding_id_problem(line.number, finding_id)
+            for finding_id in self.find_checkable_ids(line)
+        )
+
+    def get_resting_issues(self, line: Line) -> Problems:
+        return self.list_problems(
+            self.grounds.get_resting_problem(line.number, finding_id)
+            for finding_id in self.find_checkable_ids(line)
+        )
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
 class SectionPolicy:
     sections: tuple[Section, ...]
     outline: Outline
@@ -173,6 +203,16 @@ class PlanPolicy:
     missing: Mapping[str, str] = field(default_factory=dict)
     allows_retired: bool = False
 
+    @property
+    def citations(self) -> CitationPolicy:
+        frontmatter = self.document.frontmatter
+        return CitationPolicy(
+            grounds=self.grounds,
+            cases=frontmatter.cases,
+            missing=self.missing,
+            allows_retired=self.allows_retired or frontmatter.status == 'done',
+        )
+
     def get_frontmatter_issues(self) -> Problems:
         frontmatter = self.document.frontmatter
         unknown = (
@@ -199,37 +239,18 @@ class PlanPolicy:
         policy = SectionPolicy(sections=self.document.sections, outline=self.outline)
         return (*policy.get_section_issues(), *filter(None, (self.get_criteria_problem(),)))
 
-    def is_checkable(self, finding_id: str) -> bool:
-        cases = self.document.frontmatter.cases
-        return bool(cases) and find_alias(finding_id) not in self.missing
-
-    def get_line_issues(self, line: Line) -> Problems:
-        finding_ids = filter(self.is_checkable, find_cited_finding_ids(line))
-        found = (
-            self.grounds.get_finding_id_problem(line.number, finding_id)
-            for finding_id in finding_ids
-        )
-        return tuple(filter(None, found))
-
     def get_criterion_issues(self, criterion: Criterion) -> Problems:
         if not criterion.finding_ids:
             return (GroundlessCriterionError(line=criterion.number),)
 
-        found = (
-            self.grounds.get_resting_problem(line.number, finding_id)
-            for line in criterion.lines
-            for finding_id in filter(self.is_checkable, find_cited_finding_ids(line))
-        )
-        return tuple(filter(None, found))
+        return tuple(chain.from_iterable(map(self.citations.get_resting_issues, criterion.lines)))
 
     def get_finding_id_issues(self) -> Problems:
         criteria = self.document.criteria
         read = {line.number for criterion in criteria for line in criterion.lines}
         others = (line for line in self.document.lines if line.number not in read)
-        checked = (*map(self.get_line_issues, others), *map(self.get_criterion_issues, criteria))
-        problems = tuple(chain.from_iterable(checked))
-        is_done = self.document.frontmatter.status == 'done'
-        return drop_retired(problems) if is_done or self.allows_retired else problems
+        cited = map(self.citations.get_line_issues, others)
+        return tuple(chain.from_iterable((*cited, *map(self.get_criterion_issues, criteria))))
 
     def get_risk_issues(self) -> Problems:
         task_numbers = self.document.task_numbers

@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 NO_PLAN = 'has no plan yet: take it through game-plan'
 DRAFT_PLAN = 'has a draft plan: take it to its gate'
+OUT_OF_DATE = 'is not up to date: nobody should build from it'
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -44,12 +45,20 @@ class WorktreeStack:
     def get_waiting_reason(self, ticket: EpicTicket) -> str | None:
         unready = self.get_unready_reason(ticket)
         if unready is not None:
-            return f'ticket {ticket.slug} {unready}'
+            return f'{ticket.label} {unready}'
 
         lower = ((other.slug, self.get_unready_reason(other)) for other in self.list_lower(ticket))
         blocked = (f'{slug}, which {reason}' for slug, reason in lower if reason is not None)
         first = next(blocked, None)
-        return None if first is None else f'ticket {ticket.slug} is stacked on {first}'
+        return None if first is None else f'{ticket.label} is stacked on {first}'
+
+    def get_waiting_line(self, ticket: EpicTicket) -> str | None:
+        reason = self.get_waiting_reason(ticket)
+        plan = self.plans.get(ticket.slug)
+        if reason is None or plan is None or plan.issue is None:
+            return reason
+
+        return f'{reason}. Until then the issue of {ticket.label}, {plan.issue}, {OUT_OF_DATE}'
 
     def place(self, ticket: EpicTicket) -> TicketPlace:
         undone = self.list_undone_lower(ticket)
@@ -65,7 +74,7 @@ class WorktreeStack:
         )
 
     def list_blockers(self, ticket: EpicTicket) -> tuple[str, ...]:
-        beneath = (lower.slug for lower in self.list_lower(ticket)[-1:])
-        named = sorted({*ticket.after, *beneath})
-        issues = (self.plans[slug].issue for slug in named if slug in self.plans)
+        beneath = (*self.list_lower(ticket)[-1:], *self.list_undone_lower(ticket)[-1:])
+        named = sorted({*ticket.after, *(lower.slug for lower in beneath)})
+        issues = (self.plans[slug].issue for slug in named)
         return tuple(issue for issue in issues if issue is not None)

@@ -90,16 +90,16 @@ plan: 20261127-stop-at-the-cap
 ```
 ````
 
-A worktree is one git worktree and one stack of pull requests, in the order `after` gives. `plan` is `null` until the ticket has a plan, and that plan names the epic in return. A ticket that is no longer wanted keeps its block and gets `dropped` with the reason.
+A worktree is one git worktree and one stack of pull requests, in the order `after` gives. The issue of a ticket is blocked by the ticket directly below it, by the nearest one below that has not landed, which is the one it is cut from, and by those `after` names. `plan` is `null` until the ticket has a plan, and that plan names the epic in return. A ticket that is no longer wanted keeps its block and gets `dropped` with the reason.
 
 | Command | What it does |
 | --- | --- |
 | `init --title T --base B --case ID [--case ID ...] [--slug S] [--root R]` | writes `epic.md` with its frontmatter and its section headings, and prints its path |
 | `check --epic PATH` | reads the epic with its cases and its tickets' plans, an accepted plan as strictly as its own `check`, names every fault with its fix, and prints the order of each worktree's stack. The epic's body and each ticket's body that could go out now are judged as `publish` would. It writes nothing |
-| `publish --epic PATH` | writes the bodies to `out/epic.md` and `out/tickets/<slug>.md`, and prints the `gh` commands for the epic's issue, its sub-issues, the links between them and the issues of dropped tickets |
+| `publish --epic PATH` | writes the bodies to `out/epic.md` and `out/tickets/<slug>.md`, and prints the `gh` commands for the epic's issue, its sub-issues, the links between them and the issues of dropped tickets. A published ticket that has to wait again is named with its issue, which is not up to date until the ticket is ready |
 | `close --epic PATH` | prints the `gh` commands that close each ticket whose pull request landed on `base`, then the epic once all have, and the issues of dropped tickets that are still open |
 
-`check` refuses, besides what it refuses in a plan: a ticket block it cannot read, a slug or an owned path in the wrong form, a `why` with no `decision` or `known` behind it, a dependency on a ticket that is not there or is in another worktree, a cycle, two worktrees whose tickets could change the same path, two tickets that share an issue or a branch, a ticket not yet landed that rests on a retired finding, a ticket whose plan is missing or does not name the epic, and a plan that names the epic and that no ticket names.
+`check` refuses, besides what it refuses in a plan: a ticket block it cannot read, a slug or an owned path in the wrong form, a `why` with no `decision` or `known` behind it, a dependency on a ticket that is not there or is in another worktree, a cycle, two worktrees whose tickets still to land could change the same path, two tickets that share an issue or a branch, two branches of which one is a directory of the other (git cannot hold both `retry` and `retry/cap`), a ticket not yet landed that rests on a retired finding, a ticket whose plan is missing or does not name the epic, and a plan that names the epic and that no ticket names. When such a plan already has an issue, give it a block of its own with `dropped` and the reason, and `publish` closes the issue.
 
 An owned path without a wildcard covers itself and everything below it. `*`, `**` and `?` are the wildcards: a `[ ]` class and several paths in `{ }` are refused, so give each path its own entry.
 

@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 class GraphPolicy:
     tickets: tuple[EpicTicket, ...]
     unread: frozenset[str] = frozenset()
+    finished: frozenset[str] = frozenset()
 
     @property
     def by_slug(self) -> dict[str, EpicTicket]:
@@ -58,7 +59,8 @@ class GraphPolicy:
         return None if cycle is None else DependencyCycleError(cycle=cycle)
 
     def list_claims(self, worktree: str) -> tuple[Claim, ...]:
-        placed = (ticket for ticket in self.tickets if ticket.worktree == worktree)
+        building = (ticket for ticket in self.tickets if ticket.slug not in self.finished)
+        placed = (ticket for ticket in building if ticket.worktree == worktree)
         return tuple(
             Claim(worktree=worktree, ticket=ticket.slug, owned=owned)
             for ticket in placed

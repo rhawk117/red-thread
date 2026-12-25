@@ -1,26 +1,23 @@
 """Closing an epic: each ticket whose pull request landed, then the epic, then nothing more."""
 
+from itertools import pairwise
 from typing import TYPE_CHECKING
 
 import pytest
 from red_thread_plans.epics.errors import EpicRejectedError
 from red_thread_plans.issues.errors import UnacceptedPlanError, UnpublishedError
+from red_thread_plans.issues.services import CARRIER_DEPTH
 
 from tests.plans.epics.builders import BASE, EPIC_ID, STACK_ORDER, WHY
 from tests.plans.epics.memory import DOCS, EPIC_PATH, FINISHED, create_ticket_plan, name_plan
+from tests.plans.epics.reports import list_closed
 from tests.plans.issues.builders import create_pull, name_issue, name_pull
 
 if TYPE_CHECKING:
-    from red_thread_plans.issues.domain import Report
-
     from tests.plans.epics.memory import MemoryEpic
 
 EPIC_ISSUE = name_issue(1)
 DOCS_ISSUE = name_issue(5)
-
-
-def list_closed(report: Report) -> list[str]:
-    return [step.command[3] for step in report.steps]
 
 
 class TestCloseTickets:
@@ -76,6 +73,36 @@ class TestCloseTickets:
             regrounded_epic.publisher.publish()
 
         assert regrounded_epic.publisher.close().steps
+
+
+class TestWorkCarriedByOtherBranches:
+    def carry(self, epic: MemoryEpic, *carriers: str) -> MemoryEpic:
+        for branch, base in pairwise((DOCS, *carriers, BASE)):
+            epic.tracker.pulls[branch] = (create_pull(base),)
+        epic.tracker.asked.clear()
+        return epic
+
+    @pytest.fixture
+    def carried_epic(self, published_epic: MemoryEpic) -> MemoryEpic:
+        return self.carry(published_epic, 'docs-next', 'develop')
+
+    @pytest.fixture
+    def adrift_epic(self, published_epic: MemoryEpic) -> MemoryEpic:
+        return self.carry(published_epic, *(f'step-{number}' for number in range(99)))
+
+    def test_a_ticket_that_reached_the_base_through_other_branches_is_closed(
+        self, carried_epic: MemoryEpic
+    ) -> None:
+        assert list_closed(carried_epic.publisher.close()) == [DOCS_ISSUE]
+
+    def test_github_is_asked_about_a_bounded_number_of_branches(
+        self, adrift_epic: MemoryEpic
+    ) -> None:
+        report = adrift_epic.publisher.close()
+
+        followed = [asked for asked in adrift_epic.tracker.asked if asked.startswith('step-')]
+        assert len(followed) == CARRIER_DEPTH - 1
+        assert not report.steps
 
 
 class TestCloseEpic:

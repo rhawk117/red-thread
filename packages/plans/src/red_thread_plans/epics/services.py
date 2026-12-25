@@ -9,7 +9,12 @@ from red_thread_core.dto import DTO
 
 from red_thread_plans.domain import Frontmatter
 from red_thread_plans.epics.domain import EpicDocument, EpicFrontmatter
-from red_thread_plans.epics.errors import EpicRejectedError, EpicShapeError, TicketPlanError
+from red_thread_plans.epics.errors import (
+    EpicRejectedError,
+    EpicShapeError,
+    TicketPlanError,
+    UnknownTicketPlanError,
+)
 from red_thread_plans.epics.policy import EpicPolicy
 from red_thread_plans.epics.schemas import read_epic, write_epic
 from red_thread_plans.epics.stacks import WorktreeStack
@@ -44,8 +49,9 @@ class SoundEpic(DTO, frozen=True, kw_only=True, gc=False):
     plans: dict[str, Frontmatter]
 
     @property
-    def issues(self) -> frozenset[str]:
-        return frozenset(plan.issue for plan in self.plans.values() if plan.issue is not None)
+    def undone_issues(self) -> frozenset[str]:
+        undone = (plan.issue for plan in self.plans.values() if plan.status != 'done')
+        return frozenset(filter(None, undone))
 
     @property
     def stacks(self) -> tuple[WorktreeStack, ...]:
@@ -60,9 +66,9 @@ class SoundEpic(DTO, frozen=True, kw_only=True, gc=False):
         return tuple((stack, ticket) for stack in self.stacks for ticket in stack.tickets)
 
 
-def read_epic_id(planner: Planner | None) -> str | None:
+def read_frontmatter(planner: Planner | None) -> Frontmatter | None:
     try:
-        return None if planner is None else planner.read().frontmatter.epic
+        return None if planner is None else planner.read().frontmatter
     except PlanError:
         return None
 
@@ -116,33 +122,36 @@ class EpicPlanner:
             path = planner.plan.path
             raise TicketPlanError(ticket=ticket.slug, path=path, reason=str(error)) from error
 
-    def try_plan(self, ticket: EpicTicket) -> SoundPlan | TicketPlanError | None:
+    def try_plan(self, ticket: EpicTicket) -> SoundPlan | TicketPlanError | UnknownTicketPlanError:
         planner = self.find_planner(ticket)
         if planner is None:
-            return None
+            return UnknownTicketPlanError(ticket=ticket)
 
         try:
             return planner.load()
         except PlanError as error:
             return TicketPlanError(ticket=ticket.slug, path=planner.plan.path, reason=str(error))
 
-    def load_plan(self, ticket: EpicTicket) -> SoundPlan | None:
+    def load_plan(self, ticket: EpicTicket) -> SoundPlan:
         plan = self.try_plan(ticket)
-        if isinstance(plan, TicketPlanError):
+        if isinstance(plan, PlanError):
             raise plan
 
         return plan
 
-    def list_unclaimed(self, document: EpicDocument) -> tuple[str, ...]:
+    def find_unclaimed(self, document: EpicDocument) -> dict[str, str | None]:
         if not document.is_fully_read:
-            return ()
+            return {}
 
         claimed = {ticket.plan for ticket in document.tickets}
         loose = (plan_id for plan_id in self.tickets.list_plan_ids() if plan_id not in claimed)
+        read = ((plan_id, read_frontmatter(self.tickets.find(plan_id))) for plan_id in loose)
         epic_id = document.frontmatter.id
-        return tuple(
-            plan_id for plan_id in loose if read_epic_id(self.tickets.find(plan_id)) == epic_id
-        )
+        return {
+            plan_id: plan.issue
+            for plan_id, plan in read
+            if plan is not None and plan.epic == epic_id
+        }
 
     def load(self, *, allows_retired: bool = False) -> SoundEpic:
         document = read_epic(self.codec, self.epic.read())
@@ -160,7 +169,7 @@ class EpicPlanner:
             outline=self.outline,
             missing=missing,
             plans=plans,
-            unclaimed=self.list_unclaimed(document),
+            unclaimed=self.find_unclaimed(document),
             allows_retired=allows_retired,
         )
         if problems := policy.get_epic_issues():
@@ -176,7 +185,7 @@ class EpicPlanner:
             if ticket.slug in epic.plans and epic.plans[ticket.slug].status == 'accepted'
         )
         tried = map(self.try_plan, accepted)
-        if problems := tuple(plan for plan in tried if isinstance(plan, TicketPlanError)):
+        if problems := tuple(plan for plan in tried if isinstance(plan, PlanError)):
             raise EpicRejectedError(problems=problems)
 
         return epic

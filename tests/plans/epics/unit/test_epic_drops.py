@@ -4,12 +4,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
+from red_thread_plans.epics.errors import UnclaimedPlanError
 from red_thread_plans.issues.errors import SecretInIssueError
 
 from tests.casefile.redaction.cases import LEAKED
 from tests.params import as_params
-from tests.plans.epics.builders import EPIC_ID, STACK_ORDER, TITLE
-from tests.plans.epics.memory import DOCS, EPIC_PATH, name_plan
+from tests.plans.epics.builders import EPIC_ID, STACK_ORDER, TITLE, create_fields, write_ticket
+from tests.plans.epics.memory import DOCS, EPIC_PATH, create_ticket_plan, name_plan
 from tests.plans.issues.builders import name_issue
 
 if TYPE_CHECKING:
@@ -19,7 +20,8 @@ if TYPE_CHECKING:
 
     from tests.plans.epics.memory import MemoryEpic
 
-BOTTOM = STACK_ORDER[0]
+BOTTOM, CAPPED, *_ = STACK_ORDER
+REPLANNED = 'cap-again'
 EPIC_ISSUE = name_issue(1)
 DOCS_ISSUE = name_issue(5)
 UNPLANNED = ('--reason', 'not planned')
@@ -100,6 +102,44 @@ class TestEveryTicketDropped:
             (name_issue(number), UNPLANNED) for number in range(2, 6)
         ]
         assert list_closings(closed) == [(EPIC_ISSUE, UNPLANNED)]
+
+
+class TestTicketPlannedAgain:
+    old_issue = name_issue(3)
+    runs_to_settle = 3
+
+    @pytest.fixture
+    def replanned_epic(self, published_epic: MemoryEpic) -> MemoryEpic:
+        published_epic.write_plan(create_ticket_plan(REPLANNED))
+        published_epic.edit(EPIC_PATH, (f'plan: {CAPPED}\n', f'plan: {REPLANNED}\n'))
+        return published_epic
+
+    @pytest.fixture
+    def retired_epic(self, replanned_epic: MemoryEpic) -> MemoryEpic:
+        kept = write_ticket('old-cap', create_fields(plan=CAPPED, dropped='it is planned again'))
+        heading = f'### {DOCS}\n'
+        replanned_epic.edit(EPIC_PATH, (heading, f'{kept}\n{heading}'))
+        return replanned_epic
+
+    def test_the_plan_left_behind_is_to_be_dropped_because_it_has_an_issue(
+        self, replanned_epic: MemoryEpic
+    ) -> None:
+        (problem,) = replanned_epic.find_problems()
+
+        assert isinstance(problem, UnclaimedPlanError)
+        assert (problem.plan, problem.issue) == (CAPPED, self.old_issue)
+        assert 'dropped' in str(problem)
+        assert 'epic: null' not in str(problem)
+
+    def test_the_issue_of_a_plan_kept_as_dropped_is_closed_and_blocks_no_one(
+        self, retired_epic: MemoryEpic
+    ) -> None:
+        reports = [retired_epic.publish() for _ in range(self.runs_to_settle)]
+        issues = retired_epic.tracker.issues
+
+        assert reports[-1].steps == ()
+        assert issues.pop(self.old_issue).is_closed
+        assert all(self.old_issue not in issue.blocked_by.urls for issue in issues.values())
 
 
 class TestLeaks:
