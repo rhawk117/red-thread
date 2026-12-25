@@ -1,4 +1,4 @@
-"""The case file behind red-thread: an append-only investigation ledger and its board."""
+"""The case file behind red-thread: created, checked, rendered and exported here."""
 
 from red_thread_casefile.cli import main
 

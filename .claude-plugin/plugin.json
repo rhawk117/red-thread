@@ -1,7 +1,7 @@
 {
   "name": "red-thread",
   "version": "0.1.0",
-  "description": "A Claude Code plugin for triaging work and conducting research before doing work.",
+  "description": "Investigates before you build: cited research with a human gate, debugging to a confirmed cause, and plans of tickets and epics that become GitHub issues.",
   "author": {
     "name": "rhawk117",
     "email": "noplaceLike127dot0dot0dot1@proton.me",
@@ -16,6 +16,9 @@
     "triage",
     "investigation",
     "subagents",
-    "documentation"
+    "documentation",
+    "debugging",
+    "planning",
+    "github-issues"
   ]
 }
