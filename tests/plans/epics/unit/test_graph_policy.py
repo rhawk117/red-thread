@@ -12,7 +12,7 @@ from red_thread_plans.epics.errors import (
     UnknownDependencyError,
     WorktreeCollisionError,
 )
-from red_thread_plans.epics.graph import GraphPolicy
+from red_thread_plans.epics.policy import GraphPolicy
 
 from tests.params import as_params
 from tests.plans.epics.builders import create_fields, place_ticket

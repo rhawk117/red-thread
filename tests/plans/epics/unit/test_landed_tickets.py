@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from red_thread_plans.epics.errors import WorktreeCollisionError
-from red_thread_plans.epics.stacks import NO_PLAN
+from red_thread_plans.epics.policy import NO_PLAN
 from red_thread_plans.errors import RetiredFindingError
 from red_thread_plans.packaged import load_issue_wording
 

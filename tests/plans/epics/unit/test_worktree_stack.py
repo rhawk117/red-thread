@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from red_thread_plans.epics.stacks import OUT_OF_DATE, WorktreeStack
+from red_thread_plans.epics.policy import OUT_OF_DATE, WorktreeStack
 
 from tests.params import as_params
 from tests.plans.epics.builders import BASE, create_epic_frontmatter, create_fields, place_ticket

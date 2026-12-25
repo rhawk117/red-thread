@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from red_thread_casefile.domain import STATE_DIRECTORY
 
 from red_thread_plans.domain import PLAN_FILE, TICKET_HOME
-from red_thread_plans.epics.stacks import NO_PLAN
+from red_thread_plans.epics.policy import NO_PLAN
 from red_thread_plans.issues.commands import write_epic_close
 from red_thread_plans.issues.domain import Report
 from red_thread_plans.issues.landing import ClosePolicy

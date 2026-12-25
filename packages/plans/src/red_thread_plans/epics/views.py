@@ -3,8 +3,8 @@
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from red_thread_plans.epics.policy import WorktreeStack
     from red_thread_plans.epics.services import SoundEpic
-    from red_thread_plans.epics.stacks import WorktreeStack
 
 
 def write_order(stack: WorktreeStack) -> str:

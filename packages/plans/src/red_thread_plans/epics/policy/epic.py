@@ -19,8 +19,8 @@ from red_thread_plans.epics.errors import (
     UnknownTicketPlanError,
     UnlinkedPlanError,
 )
-from red_thread_plans.epics.graph import GraphPolicy
-from red_thread_plans.epics.sharing import SharingPolicy
+from red_thread_plans.epics.policy.graph import GraphPolicy
+from red_thread_plans.epics.policy.sharing import SharingPolicy
 from red_thread_plans.epics.util import describe_owned_fault, find_repeats
 from red_thread_plans.errors import NoCasesError, UnknownCaseError
 from red_thread_plans.fields import get_branch_problem, get_issue_problem, get_title_problem

@@ -43,7 +43,7 @@ from red_thread_plans.fields import (
     get_title_problem,
 )
 from red_thread_plans.finding_ids import get_promise_id_issues, get_shorthand_issues
-from red_thread_plans.risks import RiskPolicy
+from red_thread_plans.policy.risks import RiskPolicy
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping

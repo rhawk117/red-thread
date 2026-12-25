@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from red_thread_plans.epics.errors import TicketPlanError
-from red_thread_plans.epics.stacks import OUT_OF_DATE
+from red_thread_plans.epics.policy import OUT_OF_DATE
 from red_thread_plans.issues.errors import UnacceptedPlanError
 
 from tests.plans.epics.builders import EPIC_ID, STACK_ORDER, TITLE

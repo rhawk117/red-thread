@@ -15,9 +15,8 @@ from red_thread_plans.epics.errors import (
     TicketPlanError,
     UnknownTicketPlanError,
 )
-from red_thread_plans.epics.policy import EpicPolicy
+from red_thread_plans.epics.policy import EpicPolicy, WorktreeStack
 from red_thread_plans.epics.schemas import read_epic, write_epic
-from red_thread_plans.epics.stacks import WorktreeStack
 from red_thread_plans.epics.util import cut_stacks
 from red_thread_plans.errors import PlanError
 from red_thread_plans.fields import get_branch_problem, get_title_problem

@@ -16,8 +16,8 @@ from red_thread_plans.issues.schemas import (
 
 if TYPE_CHECKING:
     from red_thread_plans.epics.domain import EpicTicket
+    from red_thread_plans.epics.policy import WorktreeStack
     from red_thread_plans.epics.services import SoundEpic
-    from red_thread_plans.epics.stacks import WorktreeStack
     from red_thread_plans.issues.domain import IssueWording
     from red_thread_plans.issues.schemas import FindingScribe
 

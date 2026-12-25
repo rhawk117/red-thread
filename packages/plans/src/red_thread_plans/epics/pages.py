@@ -8,8 +8,8 @@ from red_thread_plans.issues.services import IssuePage, TicketWork
 
 if TYPE_CHECKING:
     from red_thread_plans.epics.domain import EpicTicket
+    from red_thread_plans.epics.policy import WorktreeStack
     from red_thread_plans.epics.services import EpicPlanner, SoundEpic
-    from red_thread_plans.epics.stacks import WorktreeStack
     from red_thread_plans.issues.services import IssueDesk
     from red_thread_plans.policy import Problems
 
