@@ -1,7 +1,7 @@
 ---
 name: debug
 argument-hint: '[failing test, error or symptom]'
-allowed-tools: Bash(\${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
 description: >-
   Debugs a failure to a confirmed cause, a fix the owner approves, and a decision on preventing it.
   Reproduces the failure, sends scouts for cited evidence, tests rival hypotheses by experiment in
@@ -77,13 +77,13 @@ Before the first dispatch of a case, load the `red-thread:meet-the-team` skill w
 The case is a directory of Markdown files that you and the leads write by hand, and one script that creates it and checks it. In this file, SCRIPT means:
 
 ```text
-\${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile
+${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile
 ```
 
 NAVIGATE is the absolute path of the navigate script, derived the same way:
 
 ```text
-\${CLAUDE_PLUGIN_ROOT}/bin/redthread-navigate
+${CLAUDE_PLUGIN_ROOT}/bin/redthread-navigate
 ```
 
 Run SCRIPT from the repository root, and pass both absolute paths in every brief that has the field.
