@@ -18,7 +18,7 @@ Read this once after framing. Pick the one shape that fits the failure and use i
 
 ## It fails in CI and passes here
 
-- Reproduce: get the failing log through `code-sense` (`gh run view --log-failed`), then try to fail locally with what CI does differently: its command, its environment variables, its random seed, a clean clone.
+- Reproduce: get the id of the failing run first, from the address the owner gave or with `gh run list --branch BRANCH --status failure --limit 1 --json databaseId`. Run that yourself: `gh run view` needs the id, and `code-sense` runs only the one command its brief names. Then get the failing log through `code-sense`, with `gh run view ID --log-failed` as that command, and try to fail locally with what CI does differently: its command, its environment variables, its random seed, a clean clone.
 - First questions: `code-sense` for the workflow file and the exact command CI runs; versions of the runtime and tools in CI against local ones; what CI caches; whether the test order differs.
 - Usual rivals: a version difference; state that exists locally and not in a clean clone (an ignored file, an installed package, a cache); order dependence; a timing limit CI hits and a fast machine does not.
 - Trap: pushing commits to see what CI does. Each push is a slow experiment that tests several things at once. If nothing fails locally, the owner can choose a bar where the cause stays a hypothesis with a CI run as its test, and that run is the owner's to start.

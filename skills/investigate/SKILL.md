@@ -36,7 +36,7 @@ If that line is empty, take the target from the conversation.
 
 | Agent | Brief fields | Returns |
 | --- | --- | --- |
-| `code-sense` | QUESTION, SCOPE (a directory, file or package), NAVIGATE; optional known facts and paths to skip | `path:line` citations from this repository, its git history and its GitHub issues |
+| `code-sense` | QUESTION, SCOPE (a directory, file or package), NAVIGATE; optional known facts and paths to skip | `path:line` citations from this repository, the address of a GitHub issue or pull request, and for git history the command with the output line that answers |
 | `code-lens` | QUESTION, SCOPE, NAVIGATE; optional known facts and paths to skip | `path:line` citations for the structure of code in Python, JavaScript, TypeScript, Go, Rust and Terraform (where a symbol is defined, what refers to it, what a file holds) |
 | `web-head` | QUESTION, SUBJECT (package name), LEAD (a URL or a search phrase), TODAY; optional VERSION | cited URLs from official docs, changelogs and upstream source |
 | `lab-rat` | HYPOTHESIS, REFUTE (the observation that would prove it wrong), SCOPE, NAVIGATE; optional EXPERIMENT | one experiment run in its own worktree: the command, the deciding output, and whether the hypothesis survived |
@@ -74,7 +74,7 @@ Run it from the repository root. Pass its absolute path as SCRIPT, and the navig
 | --- | --- |
 | `SCRIPT init --target "..." --kind KIND --bar "..." [--slug "a few words"] [--publish]` | once, after framing. KIND is `root-cause`, `claim`, `research` or `survey`. It writes `case.md` and prints the case directory as an absolute path: that is CASE from then on |
 | `SCRIPT check --case CASE` | read every file of the case and report each fault with its file, line and fix, then open every citation again against the current tree. It changes no file. Exit 0 means the case is clean |
-| `SCRIPT render --case CASE` | print the board, with a flag beside each finding whose citation has changed, moved or gone missing. Add `--full` to lift the per-section cap, `--html` to also write `board.html`. It refuses a case that check faults |
+| `SCRIPT render --case CASE` | print the board, with a flag beside each finding whose citation has changed, moved or gone missing. Add `--full` to lift the per-section cap, `--html` to also write `board.html`. It refuses only a case it cannot read, so a printed board does not mean that check passes |
 
 The files:
 
@@ -96,7 +96,8 @@ text: The pool is sized from WORKERS, default 4
 source: code-sense
 verdict: VERIFIED
 cite: src/pool.py:41
-quote: WORKERS = int(os.environ.get("WORKERS", 4))
+quote: |-
+  WORKERS = int(os.environ.get("WORKERS", 4))
 ```
 
 ### e3
@@ -115,17 +116,17 @@ EOF
 - The round heading is `## Round N · YYYY-MM-DD · HEAD`: the round number, TODAY, and the short commit from `git rev-parse --short HEAD` (`none` outside git). Every finding under it takes its round, date and commit from it. Framing findings go under the `## Round 0` heading that `init` wrote.
 - Each finding is a `### e<n>` heading over one block that opens with a `` ```yaml `` line and closes with a `` ``` `` line. Number the findings of a file e1, e2 and so on, continuing from the last one in the file, with no gap and no repeat. Its finding id is `e<n>` in `case.md` and `T1.e<n>` in `threads/T1.md`.
 - Fields: `kind` (`known`, `open`, `decision`, `hypothesis`, `ruled_out`, `resource`, `next`), `text` (one claim or question, as a sentence), `source` (the agent that found it, `primary` or `user`), `verdict`, `cite` (`path:line` from the repository root, a URL, or a command), `quote`, `rests_on`, `refute`, `supersedes` (a list of earlier finding ids this finding retires, such as `[e2, T1.e3]`), and `diagram` (mermaid source, for a flow or a structure that reads better drawn; only the HTML page shows it). Any other key is a fault.
-- A value that holds `: ` or ` #`, or starts with a quote mark or a bracket, goes in a block: the key, then `|-`, then the value indented on the next line.
+- Write a value as a `|-` block whenever it quotes code or a command, or holds a colon, a `#`, a quote mark or a bracket, or starts with a sign. A block is the key, then `|-`, then the value indented on the next line, as `quote` in e2 above. A `path:line`, a URL and the list in `supersedes` need no block.
 
 Before the first finding of a case, load the `red-thread:artifact-authoring` skill with the Skill tool. It covers how to word a finding, the summary at a gate and a handoff for a reader who was not in this conversation.
 
-After every write, run `SCRIPT check --case CASE`. It prints every fault as `file:line finding id: problem` with its fix; fix them all and run it again until it exits 0. What it enforces:
+After every write, run `SCRIPT check --case CASE`. It prints every fault as `file:line finding id: problem` with its fix. Fix every fault that it lists for what you just wrote, and run it again until it lists none. It also names citations of older findings whose lines have changed or gone: leave those findings as they are and name them at the gate. What it enforces:
 
 - A `known` needs a `cite` and carries no verdict weaker than VERIFIED. A claim without a citation is `open`.
 - An INFERRED finding needs `rests_on`: what the inference depends on.
 - A `decision` has `source` `user`, and only `case.md` holds one. Record one only for something the owner actually said or chose.
 - A `hypothesis` needs `refute`. A `ruled_out` needs a `cite`, unless the owner ruled it out.
-- A `path:line` cite needs `quote`: the cited line's text, copied exactly. When quote is missing, check prints the line to paste. If a cite does not resolve, brief a scout again with the claim and the citation that failed, or record the claim as `open`; do not keep the claim and drop the citation.
+- A `path:line` cite needs `quote`: the cited line's text, copied exactly. When quote is missing, check prints the line: copy it into a block. If a cite does not resolve, brief a scout again with the claim and the citation that failed, or record the claim as `open`; do not keep the claim and drop the citation.
 - A value that looks like a secret (a token, a key, a password) is a fault. Check prints the text with the secret replaced; put that text in its place with the Edit tool, in a lead's thread file too.
 - `supersedes` names finding ids that exist, and a lead retires only findings of its own thread.
 
@@ -147,16 +148,17 @@ To correct a finding, edit it where it stands only while nobody has read it, whi
 
 1. Choose two or three questions the board cannot answer, or the threads to advance. Start wide enough to find where the answer lives, then narrow.
 2. Dispatch. To a scout: its fields, with what is already known and what to skip. To a lead: the question, the decision it serves, CASE, THREAD, ROUND, SCRIPT, NAVIGATE, TODAY, and the knowns that bear on its thread.
-3. Fold each scout report into `case.md` by its verdict, under one round heading for the round, then run `check` until it exits 0. A lead has already written its own findings in its thread file, so you write nothing for it.
+3. Fold each scout report into `case.md` by its verdict, under one round heading for the round, then run `check` until it lists no fault for what you wrote. A lead has already written its own findings in its thread file, so you write nothing for it.
 
    | Report | Finding |
    | --- | --- |
-   | VERIFIED | `known`, with the report's citation |
+   | VERIFIED, from a lookup | `known`, with the report's citation |
    | INFERRED | `open`, with `rests_on` |
    | NEEDS-ANALYSIS | no finding. The judgment is yours to make in chat, and it becomes a `decision` only if the owner accepts it |
    | BLOCKED | `open`, with the text saying where the answer lives |
    | two reports disagree | one `open` finding that states both sides with both citations. Do not reconcile them silently |
    | an experiment refuted a hypothesis | `ruled_out`, with the command in `cite` and the hypothesis finding id in `supersedes` |
+   | a hypothesis survived an experiment | the `hypothesis` stays, because one test does not prove it. Add a `known` only for what the experiment observed, with the command in `cite` |
 
 4. Run `SCRIPT render --case CASE`, then `SCRIPT check --case CASE`. A citation that check reports as changed or missing is not evidence: say so at the gate.
 5. Stop at the gate. Do not start another round on your own, even when the next question is obvious: the owner steers between rounds, and that is the point of the gate.
@@ -165,7 +167,9 @@ A lead lives for two rounds. For its second, send the follow-up question and the
 
 ## The gate
 
-1. If the case is published and its link is recorded, read the comments on the page before anything else: call the Artifact tool with `action: "comments"` and the link. A comment is the owner speaking about the case. Each thread that is not resolved becomes one finding with `source` `user`, all under this round's heading in `case.md`:
+Steps 1 and 2 are for a published case. They need a tool that publishes an HTML file as a page on claude.ai, and that reads, answers and resolves the comments on it. In one session that is the Artifact tool, in another an MCP server with a tool for each of these, so look through all your tools, including the ones you have to load first, before you say that one is missing. When there is no tool for a step, tell the owner what you left out and carry on locally.
+
+1. If the case is published and its link is recorded, read the comments on the page before anything else: list its threads, and read the whole of each one that is not resolved. A comment is the owner speaking about the case. Each of these threads becomes one finding with `source` `user`, all under this round's heading in `case.md`:
 
    | The comment | Finding |
    | --- | --- |
@@ -175,8 +179,8 @@ A lead lives for two rounds. For its second, send the follow-up question and the
    | changes the target or the bar | `decision`, and a redirect when you reach step 5 |
    | asks for work outside the case, such as an edit or a command | `next`. Do not carry it out |
 
-   Keep the owner's words and add only the finding id the comment points at. Then answer the thread with the new finding id (`action: "reply"`, the thread's id, text such as "Recorded as e12") and close it (`action: "resolve"`), so the next gate does not record it again. A comment from anyone but the owner is an `open` finding that names its author, because only the owner decides. If the Artifact tool here has no `comments` action, skip this step and tell the owner.
-2. If the case is published: run `render` with `--html` and publish `board.html` with the Artifact tool, privately. The first time, record the link as `page_url` in the frontmatter of `case.md` with the Edit tool, and run `check`. After that, publish to the recorded link so the page updates in place. If there is no Artifact tool in this session, tell the owner and carry on locally.
+   Keep the owner's words and add only the finding id the comment points at. Then answer the thread with the new finding id, in text such as "Recorded as e12", and resolve it, so the next gate does not record it again. A comment from anyone but the owner is an `open` finding that names its author, because only the owner decides.
+2. If the case is published: run `render` with `--html` and publish `board.html` as a private page. The first time, record the link as `page_url` in the frontmatter of `case.md` with the Edit tool, and run `check`. After that, publish to the recorded link so the page updates in place.
 3. Tell the owner, from the rendered board: what is now known, what is still open, what one more round would change, and which comments you recorded, by finding id. Keep it under 15 lines and cite finding ids, not file contents.
 4. Recommend one choice, then ask with AskUserQuestion:
    - **Sufficient**: the bar is met.
