@@ -10,11 +10,13 @@ from red_thread_plans.errors.files import (
     MissingPlanError,
     PlanExistsError,
     UnknownCaseError,
+    UnknownCasePathError,
     UnreadableCaseError,
     UnreadableTextError,
 )
 from red_thread_plans.errors.findings import (
     GroundlessCriterionError,
+    MisspelledFindingIdError,
     NoCriteriaError,
     RetiredFindingError,
     ShorthandError,
@@ -34,6 +36,7 @@ from red_thread_plans.errors.frontmatter import (
     NoCasesError,
     PlanShapeError,
     UnsetLightsError,
+    UntitledError,
 )
 from red_thread_plans.errors.risks import (
     IncompleteRiskError,
@@ -68,6 +71,7 @@ __all__ = [
     'MisplacedFileError',
     'MissingPlanError',
     'MissingSectionError',
+    'MisspelledFindingIdError',
     'NoCasesError',
     'NoCriteriaError',
     'PlanError',
@@ -81,6 +85,7 @@ __all__ = [
     'StrayRiskError',
     'StrayTextError',
     'UnknownCaseError',
+    'UnknownCasePathError',
     'UnknownFindingError',
     'UnknownHandlingError',
     'UnknownRiskTaskError',
@@ -89,5 +94,6 @@ __all__ = [
     'UnreadableCaseError',
     'UnreadableTextError',
     'UnsetLightsError',
+    'UntitledError',
     'WrongFindingKindError',
 ]

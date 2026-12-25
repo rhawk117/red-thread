@@ -36,6 +36,22 @@ class TitleSize:
     marks: tuple[pytest.MarkDecorator, ...] = ()
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
+class BranchRule:
+    name: str
+    branch: str
+    rule: str
+    marks: tuple[pytest.MarkDecorator, ...] = ()
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class BranchField:
+    name: str
+    field: str
+    takes_null: bool
+    marks: tuple[pytest.MarkDecorator, ...] = ()
+
+
 def title_size_cases(limit: int) -> pytest.MarkDecorator:
     at_limit = TitleSize(name='at-limit', size=limit, is_taken=True)
     one_over = TitleSize(name='one-over-limit', size=limit + 1, is_taken=False)
@@ -90,11 +106,27 @@ def taken_branch_cases() -> pytest.MarkDecorator:
     )
 
 
-def branch_field_cases() -> pytest.MarkDecorator:
-    return pytest.mark.parametrize(
-        ('field', 'takes_null'),
-        [pytest.param('branch', True, id='plan'), pytest.param('base', False, id='epic')],
+def branch_rule_cases() -> pytest.MarkDecorator:
+    in_front, at_the_end = 'no "-" or "/" in front', 'no "/" or "." at the end'
+    alone = 'HEAD or @ alone is not a name'
+    rules = (
+        BranchRule(name='leading-dash', branch='-cap', rule=in_front),
+        BranchRule(name='leading-slash', branch='/cap', rule=in_front),
+        BranchRule(name='trailing-slash', branch='fix/', rule=at_the_end),
+        BranchRule(name='trailing-dot', branch='cap.', rule=at_the_end),
+        BranchRule(name='two-slashes', branch='fix//cap', rule='no ".." or "//"'),
+        BranchRule(name='hidden-part', branch='fix/.wip', rule='starts with "."'),
+        BranchRule(name='lock-file', branch='wip.lock', rule='ends with ".lock"'),
+        BranchRule(name='head', branch='HEAD', rule=alone),
+        BranchRule(name='at-sign-alone', branch='@', rule=alone),
     )
+    return pytest.mark.parametrize('broken', as_params(rules))
+
+
+def branch_field_cases() -> pytest.MarkDecorator:
+    plan = BranchField(name='plan', field='branch', takes_null=True)
+    epic = BranchField(name='epic', field='base', takes_null=False)
+    return pytest.mark.parametrize('held', as_params((plan, epic)))
 
 
 def refused_home_cases() -> pytest.MarkDecorator:
@@ -144,7 +176,7 @@ class TestRecordId:
         problem = get_id_problem(f'{home}{added}', home)
 
         assert isinstance(problem, MismatchedIdError)
-        assert f'Write id: {home}.' in str(problem)
+        assert f'write id: {home}.' in str(problem)
         assert len(str(problem).splitlines()) == 1
 
     @refused_home_cases()
@@ -220,14 +252,18 @@ class TestBranch:
 
         assert isinstance(problem, InvalidBranchError)
 
-    @branch_field_cases()
-    def test_only_a_plan_is_told_that_its_branch_may_be_null(
-        self, field: str, takes_null: bool
+    @branch_rule_cases()
+    def test_the_rule_a_name_breaks_is_among_those_the_refusal_lists(
+        self, broken: BranchRule
     ) -> None:
-        problem = get_branch_problem(field, 'cap retries')
+        assert broken.rule in str(get_branch_problem('branch', broken.branch))
 
-        assert str(problem).startswith(f"{field} 'cap retries' ")
-        assert ('null' in str(problem)) is takes_null
+    @branch_field_cases()
+    def test_only_a_plan_is_told_that_its_branch_may_be_null(self, held: BranchField) -> None:
+        problem = get_branch_problem(held.field, 'cap retries')
+
+        assert str(problem).startswith(f"{held.field} 'cap retries' ")
+        assert ('null' in str(problem)) is held.takes_null
 
 
 class TestIssue:

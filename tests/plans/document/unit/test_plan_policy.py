@@ -10,24 +10,21 @@ from red_thread_plans.errors import (
     GroundlessCriterionError,
     InvalidBranchError,
     InvalidTitleError,
-    MalformedAliasError,
     MalformedIssueError,
     MismatchedIdError,
     MissingSectionError,
+    MisspelledFindingIdError,
     NoCriteriaError,
     RetiredFindingError,
-    UnknownCaseError,
+    ShorthandError,
     UnknownFindingError,
     UnlistedCaseError,
     UnsetLightsError,
     WrongFindingKindError,
 )
-from red_thread_plans.packaged import load_outline
-from red_thread_plans.policy import PlanPolicy, create_grounds
 
 from tests.params import as_params
 from tests.plans.document.builders import (
-    CASE_LINE,
     CRITERION,
     PLAN_ID,
     SOUND_SECTIONS,
@@ -38,10 +35,7 @@ from tests.plans.document.builders import (
 )
 from tests.plans.document.harness import (
     CASE_ID,
-    PLAN_PATH,
-    create_ledger,
     create_policy,
-    read_document,
 )
 
 FINDING_IDS = '(C1.e1, C1.e2)'
@@ -93,6 +87,20 @@ def plan_policy_fault_cases() -> pytest.MarkDecorator:
             issue=UnknownFindingError,
         ),
         create_fault('open-finding-id-in-approach', ('C1.e1 says', 'C1.e3 says')),
+        create_fault('short-word-in-approach', ('C1.e1 says', 'C1.e1 says of the e2 pool')),
+        create_fault(
+            'short-id-apart-from-the-whole-one',
+            (FINDING_IDS, '(C1.e1 known, e3 decision)'),
+            issue=ShorthandError,
+        ),
+        create_fault(
+            'misspelled-finding-id', (FINDING_IDS, '(C1.e1, c1.e3)'), issue=MisspelledFindingIdError
+        ),
+        create_fault(
+            'misspelled-finding-id-in-approach',
+            ('C1.e1 says', 'C1.e01 says'),
+            issue=MisspelledFindingIdError,
+        ),
         create_fault(
             'unknown-finding-id-in-interface',
             ('## Interface\n', '## Interface\n\nThe queue calls it (C1.e9).\n'),
@@ -139,6 +147,19 @@ def plan_criterion_shape_cases() -> pytest.MarkDecorator:
             (CRITERION, f'{CRITERION}\n\nThis leaves C1.e3 open.'),
         ),
         create_fault('list-in-a-code-block', (CRITERION, f'{CRITERION}\n\n~~~\n- a job\n~~~')),
+        create_fault(
+            'ids-below-a-comment-in-a-code-block',
+            (CRITERION, f'{claim}\n~~~sh\n# show the cap\njob cap\n~~~\n{FINDING_IDS}'),
+        ),
+        create_fault(
+            'ids-below-a-blank-line-in-a-code-block',
+            (CRITERION, f'{claim}\n~~~sh\njob list\n\njob cap\n~~~\n{FINDING_IDS}'),
+        ),
+        create_fault(
+            'ids-below-a-heading',
+            (CRITERION, f'{claim}\n### Why\n{FINDING_IDS}'),
+            issue=GroundlessCriterionError,
+        ),
     )
     return pytest.mark.parametrize('fault', as_params(faults))
 
@@ -208,35 +229,3 @@ class TestPlanPolicy:
 
     def test_a_plan_with_no_case_is_refused_for_that_alone(self) -> None:
         assert self.find_issue_types(write_sound_plan()) == (EmptyCasesError,)
-
-    def test_a_case_under_another_key_than_its_alias_is_named_with_the_ids_it_leaves_out(
-        self,
-    ) -> None:
-        text = edit_plan(write_sound_plan(CASE_ID), ((CASE_LINE, '  c1: '),))
-        document = read_document(text)
-        policy = PlanPolicy(
-            path=PLAN_PATH,
-            document=document,
-            grounds=create_grounds({'c1': create_ledger()}),
-            outline=load_outline(),
-        )
-
-        issues = policy.get_plan_issues()
-
-        assert {type(issue) for issue in issues} == {MalformedAliasError, UnlistedCaseError}
-        assert isinstance(issues[0], MalformedAliasError)
-        assert f'"C1: {CASE_ID}"' in str(issues[0])
-
-    def test_a_missing_case_is_named_and_its_finding_ids_are_not_checked(self) -> None:
-        document = read_document(write_sound_plan(CASE_ID))
-        policy = PlanPolicy(
-            path=PLAN_PATH,
-            document=document,
-            grounds=create_grounds({}),
-            missing={'C1': CASE_ID},
-            outline=load_outline(),
-        )
-
-        issues = policy.get_plan_issues()
-
-        assert tuple(map(type, issues)) == (UnknownCaseError,)

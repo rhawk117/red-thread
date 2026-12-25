@@ -15,7 +15,8 @@ class StrayRiskError(PlanError):
             f'line {line}: this line under "## Risks" is neither a risk nor one of its parts. Write'
             ' a risk as "- R1: " and what could go wrong, with one "  - signal: ", one'
             ' "  - tasks: " and one "  - handling: " nested below it, and fold anything else into'
-            ' those lines. With no risk, leave the section empty or write None.'
+            ' those lines. With no risk, leave the section empty, or write only None, or "None: "'
+            ' and the reason.'
         )
 
 

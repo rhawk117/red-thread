@@ -17,12 +17,14 @@ BRANCH = re.compile(rf'(?!-|(?:HEAD|@)\Z|.*\.\.){BRANCH_PART}(?:/{BRANCH_PART})*
 TITLE_LIMIT = 256
 
 
-def get_id_problem(record_id: str, home: str) -> InvalidHomeError | MismatchedIdError | None:
+def get_id_problem(
+    record_id: str, home: str, *, names_branch: bool = False
+) -> InvalidHomeError | MismatchedIdError | None:
     if not RECORD_ID.fullmatch(home):
         return InvalidHomeError(home=home)
 
     if record_id != home:
-        return MismatchedIdError(record_id=record_id, home=home)
+        return MismatchedIdError(record_id=record_id, home=home, names_branch=names_branch)
 
     return None
 

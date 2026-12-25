@@ -10,6 +10,7 @@ from red_thread_core.cli import EXIT_OK, run_app
 from red_thread_core.cli import create_app as create_shared_app
 
 from red_thread_plans.domain import PLAN_FILE, TICKET_HOME, Opening
+from red_thread_plans.errors import UntitledError
 from red_thread_plans.factory import Plans, locate
 from red_thread_plans.issues.views import write_report
 
@@ -19,12 +20,28 @@ if TYPE_CHECKING:
     from cyclopts import App
 
 PROGRAM = 'redthread-plan'
+INIT_OPTIONS = ('--title', '--case', '--root', '--slug')
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class TitleGuard:
+    options: tuple[str, ...] = INIT_OPTIONS
+
+    def refuse_option(self, title: str) -> None:
+        if title.partition('=')[0] in self.options:
+            raise UntitledError(taken=title)
+
 
 type PlanOption = Annotated[
     Path, Parameter(help='the plan.md that init printed, or the directory that holds it')
 ]
 type TitleOption = Annotated[
-    str, Parameter(help='what the ticket delivers, as one line', allow_leading_hyphen=True)
+    str,
+    Parameter(
+        help='what the ticket delivers, as one line',
+        allow_leading_hyphen=True,
+        validator=TitleGuard().refuse_option,
+    ),
 ]
 type CaseOption = Annotated[
     tuple[str, ...], Parameter(help='a case under .red-thread/ the plan rests on; repeat it')

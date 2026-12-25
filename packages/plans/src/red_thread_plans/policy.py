@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass, field
 from itertools import chain
-from pathlib import PurePath
 from typing import TYPE_CHECKING
 
 from red_thread_plans.domain import (
@@ -11,9 +10,9 @@ from red_thread_plans.domain import (
     CHANGES,
     RESTING_KINDS,
     SETTLED,
+    MissingCase,
     find_cited_finding_ids,
     find_section,
-    find_shorthand,
     find_state,
 )
 from red_thread_plans.errors import (
@@ -27,10 +26,10 @@ from red_thread_plans.errors import (
     PlanError,
     RepeatedSectionError,
     RetiredFindingError,
-    ShorthandError,
     StrayRiskError,
     StrayTextError,
     UnknownCaseError,
+    UnknownCasePathError,
     UnknownFindingError,
     UnknownSectionError,
     UnlistedCaseError,
@@ -43,6 +42,7 @@ from red_thread_plans.fields import (
     get_issue_problem,
     get_title_problem,
 )
+from red_thread_plans.finding_ids import get_promise_id_issues, get_shorthand_issues
 from red_thread_plans.risks import RiskPolicy
 
 if TYPE_CHECKING:
@@ -124,12 +124,6 @@ def allow_history(problems: Iterable[PlanError], sections: Iterable[Section]) ->
     )
 
 
-def get_shorthand_issues(lines: tuple[Line, ...]) -> Problems:
-    return tuple(
-        ShorthandError(line=found.number, written=found.text) for found in find_shorthand(lines)
-    )
-
-
 def get_alias_issues(cases: Mapping[str, str]) -> Problems:
     return tuple(
         MalformedAliasError(alias=alias, case_id=case_id)
@@ -139,13 +133,15 @@ def get_alias_issues(cases: Mapping[str, str]) -> Problems:
 
 
 def explain_missing_case(
-    alias: str | None, case_id: str, state: Path | None = None
-) -> CasePathError | UnknownCaseError:
-    name = PurePath(case_id).name
-    if name not in {'', case_id}:
-        return CasePathError(alias=alias, case_id=case_id, name=name)
+    case: MissingCase, state: Path | None = None
+) -> CasePathError | UnknownCasePathError | UnknownCaseError:
+    if case.found is not None:
+        return CasePathError(alias=case.alias, case_id=case.case_id, name=case.found)
 
-    return UnknownCaseError(alias=alias, case_id=case_id, state=state)
+    if case.is_path:
+        return UnknownCasePathError(alias=case.alias, case_id=case.case_id, state=state)
+
+    return UnknownCaseError(alias=case.alias, case_id=case.case_id, state=state)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -221,6 +217,12 @@ def get_lights_problem(frontmatter: Frontmatter) -> UnsetLightsError | None:
     return None
 
 
+def is_branch_named_by_id(frontmatter: Frontmatter) -> bool:
+    if frontmatter.branch is not None or frontmatter.status not in SETTLED:
+        return False
+    return get_branch_problem('branch', frontmatter.id) is None
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class PlanPolicy:
     path: Path
@@ -228,6 +230,7 @@ class PlanPolicy:
     grounds: Grounds
     outline: Outline
     missing: Mapping[str, str] = field(default_factory=dict)
+    traced: Mapping[str, str] = field(default_factory=dict)
     allows_retired: bool = False
 
     @property
@@ -242,17 +245,18 @@ class PlanPolicy:
 
     def get_frontmatter_issues(self) -> Problems:
         frontmatter = self.document.frontmatter
-        branch = frontmatter.branch
+        branch, home = frontmatter.branch, self.path.parent.name
         state = find_state(self.path)
         unknown = (
-            explain_missing_case(alias, case_id, state) for alias, case_id in self.missing.items()
+            MissingCase(alias=alias, case_id=case_id, found=self.traced.get(alias))
+            for alias, case_id in self.missing.items()
         )
         found = (
-            get_id_problem(frontmatter.id, self.path.parent.name),
+            get_id_problem(frontmatter.id, home, names_branch=is_branch_named_by_id(frontmatter)),
             get_title_problem(frontmatter.title),
             None if frontmatter.cases else EmptyCasesError(),
             *get_alias_issues(frontmatter.cases),
-            *unknown,
+            *(explain_missing_case(case, state) for case in unknown),
             get_lights_problem(frontmatter),
             None if branch is None else get_branch_problem('branch', branch),
             get_issue_problem(frontmatter.issue),
@@ -281,11 +285,12 @@ class PlanPolicy:
     def get_finding_id_issues(self) -> Problems:
         criteria = self.document.criteria
         read = {line.number for criterion in criteria for line in criterion.lines}
-        others = (line for line in self.document.lines if line.number not in read)
+        others = tuple(line for line in self.document.lines if line.number not in read)
+        promised = (get_promise_id_issues(criterion.lines) for criterion in criteria)
         cited = map(self.citations.get_line_issues, others)
         checked = (*cited, *map(self.get_criterion_issues, criteria))
         kept = allow_history(chain.from_iterable(checked), self.document.sections)
-        return (*get_shorthand_issues(self.document.lines), *kept)
+        return (*get_shorthand_issues(others), *chain.from_iterable(promised), *kept)
 
     def get_risk_issues(self) -> Problems:
         task_numbers = self.document.task_numbers

@@ -9,7 +9,6 @@ import msgspec
 from red_thread_casefile.domain import Filled
 from red_thread_core.dto import DTO
 from red_thread_core.lines import Line, cut_at, find_fenced
-from red_thread_core.util import squeeze
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -33,14 +32,6 @@ SETTLED: tuple[Status, ...] = ('accepted', 'done')
 ALIAS = re.compile(r'C[1-9]\d*')
 WHOLE_ID = r'C[1-9]\d*\.(?:T[1-9]\d*\.)?e[1-9]\d*'
 FINDING_ID = re.compile(rf'\b{WHOLE_ID}\b')
-OPENING = r'(?<![\w.])'
-SHORT_ID = rf'{OPENING}(?:T\d+\.)?e\d+(?!\w|\.\w|-(?![CTe]\d))'
-JOINT = r'(?:[\s,;/&+`\u2013\u2014-]|\b(?:and|or|to|through)\b)+'
-SHORTHAND = re.compile(
-    rf'{OPENING}{WHOLE_ID}\b{JOINT}{SHORT_ID}'
-    rf'|{SHORT_ID}{JOINT}{OPENING}{WHOLE_ID}\b'
-    rf'|{OPENING}{WHOLE_ID}[\u2013-](?:{WHOLE_ID}|\d+)\b'
-)
 ACCEPTANCE = 'Acceptance'
 TASKS = 'Tasks'
 RISKS = 'Risks'
@@ -86,14 +77,6 @@ def find_cited_finding_ids(line: Line) -> tuple[str, ...]:
     return tuple(match.group() for match in FINDING_ID.finditer(line.text))
 
 
-def find_shorthand(lines: tuple[Line, ...]) -> tuple[Line, ...]:
-    text = '\n'.join(line.text for line in lines)
-    return tuple(
-        lines[text.count('\n', 0, match.start())].replace_with(text=squeeze(match.group()))
-        for match in SHORTHAND.finditer(text)
-    )
-
-
 class Section(DTO, frozen=True, kw_only=True, gc=False):
     title: str
     number: int
@@ -116,21 +99,31 @@ class Criterion(DTO, frozen=True, kw_only=True, gc=False):
         return tuple(chain.from_iterable(map(find_cited_finding_ids, self.lines)))
 
 
+def list_open_pairs(
+    lines: tuple[Line, ...], fenced: frozenset[int]
+) -> tuple[tuple[Line, Line], ...]:
+    return tuple(
+        (before, after)
+        for before, after in pairwise(lines)
+        if not fenced.issuperset((before.number, after.number))
+    )
+
+
 def ends_item(before: Line, after: Line) -> bool:
     is_nested = not after.text[:1].strip()
     return not is_nested and (before.is_blank or SUBHEADING.fullmatch(after.text) is not None)
 
 
-def list_item_lines(cut: Cut) -> tuple[Line, ...]:
+def list_item_lines(cut: Cut, fenced: frozenset[int]) -> tuple[Line, ...]:
     lines = (cut.head, *cut.body)
-    loose = (after.number for before, after in pairwise(lines) if ends_item(before, after))
-    end = next(loose, None)
+    pairs = list_open_pairs(lines, fenced)
+    end = next((after.number for before, after in pairs if ends_item(before, after)), None)
     return lines if end is None else tuple(line for line in lines if line.number < end)
 
 
 def read_criteria(lines: tuple[Line, ...]) -> tuple[Criterion, ...]:
     fenced = find_fenced(lines)
-    items = map(list_item_lines, cut_at(lines, ITEM, fenced).parts)
+    items = (list_item_lines(cut, fenced) for cut in cut_at(lines, ITEM, fenced).parts)
     return tuple(
         Criterion(lines=tuple(line for line in item if line.number not in fenced)) for item in items
     )
@@ -212,3 +205,13 @@ class Opening(DTO, frozen=True, kw_only=True, gc=False):
     id: str
     title: str
     case_ids: tuple[str, ...]
+
+
+class MissingCase(DTO, frozen=True, kw_only=True, gc=False):
+    case_id: str
+    alias: str | None = None
+    found: str | None = None
+
+    @property
+    def is_path(self) -> bool:
+        return '/' in self.case_id

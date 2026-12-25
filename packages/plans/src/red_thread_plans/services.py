@@ -2,14 +2,14 @@
 
 from dataclasses import dataclass
 from itertools import chain
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
 from red_thread_casefile.domain import CaseRecord, shorten_head
 from red_thread_casefile.services.casefile import EXCLUDED
 from red_thread_core.dto import DTO
 
-from red_thread_plans.domain import Frontmatter, PlanDocument, find_state
+from red_thread_plans.domain import Frontmatter, MissingCase, PlanDocument, find_state
 from red_thread_plans.errors import NoCasesError, PlanRejectedError, PlanShapeError
 from red_thread_plans.fields import get_title_problem
 from red_thread_plans.policy import PlanPolicy, create_grounds, explain_missing_case
@@ -24,7 +24,11 @@ if TYPE_CHECKING:
     from red_thread_core.timekeeping import Clock
 
     from red_thread_plans.domain import Opening, Outline
-    from red_thread_plans.errors import CasePathError, UnknownCaseError
+    from red_thread_plans.errors import (
+        CasePathError,
+        UnknownCaseError,
+        UnknownCasePathError,
+    )
     from red_thread_plans.store import CaseShelf, PlanRepository
 
 
@@ -57,15 +61,26 @@ def get_ledgers(records: Mapping[str, CaseRecord]) -> dict[str, CaseLedger]:
     return {alias: record.ledger for alias, record in records.items()}
 
 
+def trace_case(shelf: CaseShelf, case_id: str) -> str | None:
+    parts = reversed(PurePath(case_id).parts)
+    return next((part for part in parts if shelf.find(part) is not None), None)
+
+
+def trace_cases(shelf: CaseShelf, cases: Mapping[str, str]) -> dict[str, str]:
+    traced = ((alias, trace_case(shelf, case_id)) for alias, case_id in cases.items())
+    return {alias: found for alias, found in traced if found is not None}
+
+
 def get_case_problem(
     shelf: CaseShelf, case_ids: Sequence[str], state: Path | None = None
-) -> NoCasesError | CasePathError | UnknownCaseError | None:
+) -> NoCasesError | CasePathError | UnknownCasePathError | UnknownCaseError | None:
     if not case_ids:
         return NoCasesError()
 
     missing = next((case_id for case_id in case_ids if shelf.find(case_id) is None), None)
     if missing is not None:
-        return explain_missing_case(None, missing, state)
+        case = MissingCase(case_id=missing, found=trace_case(shelf, missing))
+        return explain_missing_case(case, state)
 
     return None
 
@@ -118,6 +133,7 @@ class Planner:
             grounds=create_grounds(get_ledgers(records)),
             outline=self.outline,
             missing=missing,
+            traced=trace_cases(self.shelf, missing),
             allows_retired=allows_retired,
         )
         if problems := policy.get_plan_issues():

@@ -1,4 +1,4 @@
-"""The criteria and finding ids a plan is refused for: missing, short, unknown, retired or unfit."""
+"""The criteria and finding ids a plan is refused for: none, short, misspelled, unknown or unfit."""
 
 from typing import TYPE_CHECKING
 
@@ -32,7 +32,19 @@ class ShorthandError(PlanError):
         self.written = written
         super().__init__(
             f'line {line}: {written} is shorthand, so check does not read every id it stands for.'
-            ' Write each id in full and one by one, such as (C1.e1, C1.e2, C1.T1.e3).'
+            ' Write each id in full and one by one, such as (C1.e1, C1.e2, C1.T1.e3), and use'
+            ' another word for what is not a finding.'
+        )
+
+
+class MisspelledFindingIdError(PlanError):
+    def __init__(self, *, line: int, written: str, finding_id: str) -> None:
+        self.line = line
+        self.written = written
+        self.finding_id = finding_id
+        super().__init__(
+            f'line {line}: {written} is not how a finding id is spelled, so check does not read it.'
+            f' Write {finding_id}.'
         )
 
 

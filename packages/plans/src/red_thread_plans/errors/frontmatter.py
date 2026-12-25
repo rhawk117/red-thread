@@ -17,12 +17,18 @@ class PlanShapeError(PlanError):
 
 
 class MismatchedIdError(PlanError):
-    def __init__(self, *, record_id: str, home: str) -> None:
+    def __init__(self, *, record_id: str, home: str, names_branch: bool = False) -> None:
         self.record_id = record_id
         self.home = home
+        self.names_branch = names_branch
+        renamed = (
+            ' If the directory was renamed, give it its old name back, or write branch:'
+            f' {record_id!r} as well, because the work is on the branch named after the old id.'
+        )
+        advice = renamed if names_branch else ''
         super().__init__(
-            f'id {record_id!r} is not the name of the directory this file is in. Write id: {home}.'
-            ' To start another, run init instead of copying a file.'
+            f'id {record_id!r} is not the name of the directory this file is in. If this file is a'
+            f' copy, delete it and run init instead. If it is not, write id: {home}.{advice}'
         )
 
 
@@ -60,6 +66,15 @@ class MalformedAliasError(PlanError):
         )
 
 
+class UntitledError(PlanError):
+    def __init__(self, *, taken: str) -> None:
+        self.taken = taken
+        super().__init__(
+            f'--title has no text, so {taken!r} was read as the title. Write one line that says'
+            ' what the work delivers right after --title, in quotes.'
+        )
+
+
 class InvalidTitleError(PlanError):
     def __init__(self, *, title: str, reason: str) -> None:
         self.title = title
@@ -77,8 +92,9 @@ class InvalidBranchError(PlanError):
         unset = ' Or write null for a branch named after the id.' if field == 'branch' else ''
         super().__init__(
             f'{field} {branch!r} is not a branch name both git and a shell take as it stands. Write'
-            ' one from letters, digits and . _ / + @ # = -, with no dash in front, no ".." or "//",'
-            f' and no part that starts with "." or ends with ".lock".{unset}'
+            ' one from letters, digits and . _ / + @ # = -, with no "-" or "/" in front, no "/" or'
+            ' "." at the end, no ".." or "//", and no part that starts with "." or ends with'
+            f' ".lock". HEAD or @ alone is not a name either.{unset}'
         )
 
 

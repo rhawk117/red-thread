@@ -1,6 +1,7 @@
 """The lines under Risks: which are read, and which are reported instead of being lost."""
 
 import string
+from dataclasses import dataclass
 
 import pytest
 from hypothesis import example, given
@@ -13,19 +14,65 @@ from red_thread_plans.errors import (
     UnknownHandlingError,
 )
 
-from tests.params import as_labelled_params
+from tests.params import as_labelled_params, as_params
 from tests.plans.document.builders import find_line_number
 from tests.plans.document.harness import create_policy, read_document
 from tests.plans.document.risks import (
+    HANDLING,
     HEAD_LINE,
     SIGNAL,
     SOUND_RISK,
+    TASKS,
     write_handling,
     write_risky_plan,
     write_tasks,
 )
 
 BULLETS = ('*', '+', '1.', '1)')
+LOST_RISK = 'R2: The count is lost on a restart. Handling: you intervene.'
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class LooseText:
+    name: str
+    above: str
+    line: str
+    marks: tuple[pytest.MarkDecorator, ...] = ()
+
+
+def loose_text_cases() -> pytest.MarkDecorator:
+    tasks_last = f'{HEAD_LINE}\n{SIGNAL}\n{HANDLING}\n{TASKS}'
+    texts = (
+        LooseText(name='indented-risk', above=f'{SOUND_RISK}\n', line=f'  {LOST_RISK}'),
+        LooseText(name='indented-heading', above=f'{SOUND_RISK}\n', line=f'  ### {LOST_RISK}'),
+        LooseText(name='below-the-tasks', above=f'{tasks_last}\n', line=f'  {LOST_RISK}'),
+        LooseText(name='risk-below-a-part', above=write_handling('accept'), line=LOST_RISK),
+        LooseText(
+            name='bold-risk-below-a-part',
+            above=write_handling('accept'),
+            line='**R2: The count is lost on a restart.** Handling: you intervene.',
+        ),
+        LooseText(
+            name='bold-name-below-a-part', above=tasks_last, line='**R2** The count is lost.'
+        ),
+        LooseText(name='risk-below-none', above='None.', line=LOST_RISK),
+        LooseText(name='text-below-none', above='None', line='The count is lost on a restart.'),
+        LooseText(name='risk-below-a-reason', above='None: the review found none.', line=LOST_RISK),
+    )
+    return pytest.mark.parametrize('loose', as_params(texts))
+
+
+def held_text_cases() -> pytest.MarkDecorator:
+    log = '    ~~~\n    # lost\n\n    job 4\n    ~~~'
+    return pytest.mark.parametrize(
+        'body',
+        as_labelled_params({
+            'none-over-two-lines': 'None: the review read the queue\nand found no risk in it.',
+            'blank-lines-between-the-parts': SOUND_RISK.replace('\n', '\n\n'),
+            'code-block-in-a-signal': SOUND_RISK.replace(SIGNAL, f'  - signal: the log\n{log}'),
+            'line-that-starts-with-another-risk': write_handling('mitigate, as for\n    R2 and R3'),
+        }),
+    )
 
 
 def other_bullet_cases() -> pytest.MarkDecorator:
@@ -61,6 +108,30 @@ class TestStrayLines:
         body = SOUND_RISK.replace(SIGNAL, '\n'.join(('  - signal: one of', *nested)))
 
         self.assert_only_stray(write_risky_plan(body), nested[0])
+
+    @loose_text_cases()
+    def test_text_no_risk_holds_is_reported_and_read_into_none(self, loose: LooseText) -> None:
+        text = write_risky_plan(f'{loose.above}\n{loose.line}')
+
+        self.assert_only_stray(text, loose.line)
+        assert read_document(text).risks == read_document(write_risky_plan(loose.above)).risks
+
+    @pytest.mark.regression
+    @given(
+        indent=st.integers(min_value=0, max_value=8),
+        words=st.text(string.ascii_letters, min_size=1),
+    )
+    @example(indent=2, words=LOST_RISK)
+    def test_a_paragraph_below_a_risk_is_reported_at_any_indent(
+        self, indent: int, words: str
+    ) -> None:
+        paragraph = f'{" " * indent}{words}'
+
+        self.assert_only_stray(write_risky_plan(f'{SOUND_RISK}\n\n{paragraph}'), paragraph)
+
+    @held_text_cases()
+    def test_text_that_wraps_a_risk_or_none_is_not_reported(self, body: str) -> None:
+        assert create_policy(write_risky_plan(body)).get_risk_issues() == ()
 
     @risk_part_cases()
     def test_a_part_written_twice_is_reported_and_the_first_is_kept(self, part: str) -> None:

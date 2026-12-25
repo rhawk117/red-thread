@@ -1,7 +1,6 @@
 """Plan text both ways: the frontmatter as YAML between fences, and the body cut into sections."""
 
 import re
-from itertools import pairwise
 from typing import TYPE_CHECKING
 
 from red_thread_core.dto import DTO
@@ -22,13 +21,12 @@ from red_thread_plans.domain import (
     ITEM,
     LISTED,
     RISKS,
-    SUBHEADING,
     Frontmatter,
     PlanDocument,
     Risk,
     Section,
     find_section,
-    list_item_lines,
+    list_open_pairs,
 )
 from red_thread_plans.errors import PlanShapeError
 from red_thread_plans.hints import explain_fault
@@ -49,7 +47,14 @@ FENCE_REASONS = FenceReasons(
 )
 RISK_HEAD = re.compile(r'- (?P<name>R[1-9]\d*): (?P<subject>.+)')
 RISK_FIELD = re.compile(r'- (?P<part>signal|tasks|handling): (?P<text>.+)')
+NESTED_ITEM = re.compile(rf'(?=\s){LISTED.pattern}')
 NO_RISK = re.compile(r'none(?:[.:,].*)?', re.IGNORECASE)
+WHOLE_NO_RISK = re.compile(r'none[.:,]?\s*', re.IGNORECASE)
+RISK_OPENING = re.compile(
+    r'\s*(?:#{1,6}\s'
+    r'|(?:[*_`>]+\s*)?R\d+(?:[*_`]*\s*(?:[:\u2013\u2014]|-\s)|\*\*|__|\.\s)).*',
+    re.IGNORECASE,
+)
 
 
 def create_section(cut: Cut) -> Section:
@@ -81,17 +86,24 @@ class RiskBlock(DTO, frozen=True, kw_only=True, gc=False):
     stray: Line | None = None
 
 
+def is_marked(line: Line) -> bool:
+    return any(mark.fullmatch(line.text) for mark in (LISTED, RISK_OPENING))
+
+
 def opens_block(before: Line, after: Line) -> bool:
     if after.is_blank:
         return False
 
-    is_marked = LISTED.fullmatch(after.text) or SUBHEADING.fullmatch(after.text)
-    return before.is_blank or is_marked is not None
+    is_apart = before.is_blank or WHOLE_NO_RISK.fullmatch(before.text) is not None
+    return is_apart or is_marked(after)
 
 
-def find_loose(lines: Iterable[Line]) -> Line | None:
-    opened = (after for before, after in pairwise((BLANK, *lines)) if opens_block(before, after))
-    return next((line for line in opened if not NO_RISK.fullmatch(line.text)), None)
+def find_loose(
+    lines: tuple[Line, ...], fenced: frozenset[int], allowed: re.Pattern[str]
+) -> Line | None:
+    pairs = list_open_pairs(lines, fenced)
+    opened = (after for before, after in pairs if opens_block(before, after))
+    return next((line for line in opened if not allowed.fullmatch(line.text)), None)
 
 
 def find_unread(lines: Iterable[Line], read: frozenset[int]) -> Line | None:
@@ -106,9 +118,11 @@ def read_risk_field(cut: Cut) -> RiskField | None:
     return RiskField(part=field['part'], text=field['text'], line=cut.head.number)
 
 
-def read_risk(cut: Cut) -> RiskBlock:
-    _, *body = list_item_lines(cut)
-    parts = cut_at(tuple(line.replace_with(text=line.mark) for line in body), ITEM)
+def read_risk(cut: Cut, fenced: frozenset[int]) -> RiskBlock:
+    loose = find_loose((cut.head, *cut.body), fenced, NESTED_ITEM)
+    held = (line for line in cut.body if loose is None or line.number < loose.number)
+    body = tuple(line.replace_with(text=line.mark) for line in held)
+    parts = cut_at(body, ITEM)
     head = RISK_HEAD.fullmatch(fold_lines((cut.head, *parts.preamble)))
     if head is None:
         return RiskBlock(stray=cut.head)
@@ -122,14 +136,16 @@ def read_risk(cut: Cut) -> RiskBlock:
         parts={part: field.text for part, field in first.items()},
     )
     read = frozenset(field.line for field in first.values())
-    stray = find_unread(body, read) or next(iter(cut.body[len(body) :]), None)
+    stray = find_unread(body, read) or loose
     return RiskBlock(risk=risk, stray=None if risk.missing else stray)
 
 
 def read_risks(sections: Sequence[Section]) -> tuple[RiskBlock, ...]:
     section = find_section(sections, RISKS)
-    cuts = cut_at(() if section is None else section.lines, ITEM)
-    return (RiskBlock(stray=find_loose(cuts.preamble)), *map(read_risk, cuts.parts))
+    lines = () if section is None else section.lines
+    cuts, fenced = cut_at(lines, ITEM), find_fenced(lines)
+    above = find_loose((BLANK, *cuts.preamble), fenced, NO_RISK)
+    return (RiskBlock(stray=above), *(read_risk(cut, fenced) for cut in cuts.parts))
 
 
 def decode_frontmatter(codec: Codec, text: str) -> Frontmatter | PlanShapeError:

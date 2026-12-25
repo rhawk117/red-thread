@@ -68,6 +68,18 @@ class CasePathError(PlanError):
         )
 
 
+class UnknownCasePathError(PlanError):
+    def __init__(self, *, alias: str | None, case_id: str, state: Path | None = None) -> None:
+        self.alias = alias
+        self.case_id = case_id
+        self.state = state
+        super().__init__(
+            f'case {name_case(alias, case_id)} is a path that leads to no case in'
+            f' {state or STATE}/. Write the id of a case that is there, which is the name of its'
+            ' directory.'
+        )
+
+
 class UnreadableCaseError(PlanError):
     def __init__(self, *, directory: Path, problems: Sequence[CaseFileError]) -> None:
         self.directory = directory
