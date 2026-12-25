@@ -21,7 +21,7 @@ The issue is the ticket for whoever builds it: a session in another worktree or 
 | Close | `${CLAUDE_PLUGIN_ROOT}/bin/redthread-plan close --plan 'PLAN'` | `${CLAUDE_PLUGIN_ROOT}/bin/redthread-epic close --epic 'EPIC'` |
 | Bodies | `out/issue.md` beside `plan.md` | `out/epic.md` and `out/tickets/<slug>.md` beside `epic.md` |
 
-Run every command from the root of the main checkout, which the first line of the report names: the printed `gh` commands give the bodies by a path from there, and `gh`, `gh repo view` included, talks to the repository of the directory it runs in.
+Run every command from the root of the main checkout, which the first line of the report names: the printed `gh` commands give the bodies by a path from there, and `gh`, `gh repo view` included, talks to the repository of the directory it runs in. Put single quotes round every value you fill in, and write an apostrophe inside one as `'\''`, so that the shell reads nothing in it.
 
 A plan whose `epic` is set is published through its epic. Both need `gh` 2.94 or later, logged in. When `gh` says it is not logged in, ask the owner to run `gh auth login` themselves, and stop until they have.
 
@@ -51,7 +51,7 @@ When a command fails, stop and show its output. Before you run a failed `gh issu
 The bodies come from the files under `.red-thread/`, so a change is made there, by the rules of the skill that loaded this one:
 
 - **In a case**, append a round with a finding that supersedes the old one, then name the new id in every plan and in the epic where the old one stood (`rg -l 'C1\.e4' .red-thread -g plan.md -g epic.md` finds them). A ticket whose work has landed keeps the old id, and so does a line under Changes. A finding is never rewritten.
-- **In a plan or an epic that was accepted**, edit it in place, add one to `revision` and a line under Changes, and run its check. Show the owner the change before you publish it. A change to what the ticket promises goes through that file's own gate first.
+- **In a plan or an epic that was accepted**, edit it in place by its own rules for revising, which copy the accepted text aside first and end with one more `revision` and a line under Changes, and run its check. Show the owner the change before you publish it. A change to what the ticket promises goes through that file's own gate first.
 
 ## Closing
 
