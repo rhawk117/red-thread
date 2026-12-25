@@ -35,40 +35,40 @@ ${CLAUDE_PLUGIN_ROOT}/bin/redthread-epic
 ${CLAUDE_PLUGIN_ROOT}/bin/redthread-navigate
 ```
 
-Run them from the root of the main checkout, because `.red-thread/` exists only there, and pass their absolute paths in a brief.
+Run them from the root of the main checkout, because `.red-thread/` exists only there, and pass their absolute paths in a brief. Write the path out in full at the start of each command, one command per call. A shell variable that holds the path, or another command chained to it such as `; echo "exit $?"`, is not covered by this skill's permissions and asks the owner. Put single quotes round every value you fill in, so that the shell reads nothing in it.
 
 | Command | Use |
 | --- | --- |
-| `SCRIPT check --case CASE` | read a case, name each fault with its fix, and open every citation again |
-| `SCRIPT render --case CASE --full` | print every live finding of a case |
-| `EPICS init --title "..." --base BRANCH --case ID --case ID` | write a new epic.md with its frontmatter and headings, the cases as C1, C2 in the order given. It prints `created` and the path: that is EPIC from then on |
-| `EPICS check --epic EPIC` | read the epic, its cases and its tickets' plans, name every fault with its fix, and print the order of each worktree's stack. An accepted plan is checked as strictly as on its own, and the bodies that could be published now are judged for their length and for anything that reads as a secret. It changes nothing |
+| `SCRIPT check --case 'CASE'` | read a case, name each fault with its fix, and open every citation again |
+| `SCRIPT render --case 'CASE' --full` | print every live finding of a case |
+| `EPICS init --title '...' --base 'BRANCH' --case 'ID' --case 'ID'` | write a new epic.md with its frontmatter and headings, the cases as C1, C2 in the order given. It prints `created` and the path: that is EPIC from then on |
+| `EPICS check --epic 'EPIC'` | read the epic, its cases and its tickets' plans, name every fault with its fix, and print the order of each worktree's stack. An accepted plan is checked as strictly as on its own, and the bodies that could be published now are judged for their length and for anything that reads as a secret. It changes nothing |
 
 `EPICS publish` and `EPICS close` belong to the `red-thread:publish-issues` skill.
 
 ## Steps
 
 1. **Find out where the work stands.** List the epics with `ls .red-thread/epics`. When the owner means one of them, run `EPICS check` on it, read it, and go where they want to be: planning the next ticket (step 7), publishing (step 8), closing (step 10), or a change ("Revising an epic"). Otherwise start a new one.
-2. **Pick and check the cases.** When the owner named cases, use those. Otherwise list them with `ls .red-thread` (`epics` and `tickets` are not cases), read the header of each with `SCRIPT render --case CASE`, and ask which ones the epic rests on, as a multi-select. With no case, stop and offer `/red-thread:investigate`. Run `SCRIPT check` on each and read it with `--full`. When a citation is changed or missing, ask whether to verify it again first or to rest no ticket on it.
-3. **Settle what the work is for.** Follow `red-thread:cross-examine` with the whole of the work as its target and the cases as its record. It settles the goal, what is left out, and what has to land first or can land alone. Leave how each ticket is built to that ticket's plan. Each answer is a `decision` in the case it bears on, and a ticket's `why` names it.
+2. **Pick and check the cases.** When the owner named cases, use those. Otherwise list them with `ls .red-thread` (`epics` and `tickets` are not cases), read the header of each with `SCRIPT render --case CASE`, and ask which ones the epic rests on, as a multi-select. With one case, say what it holds and offer **Use this case** and **Investigate first**. With no case, stop and offer `/red-thread:investigate`. Run `SCRIPT check` on each and read it with `--full`. When a citation is changed or missing, ask whether to verify it again first or to rest no ticket on it.
+3. **Settle what the work is for.** Follow `red-thread:cross-examine` with the whole of the work as its target and the cases as its record. It settles the goal, what is left out, and what has to land first or can land alone. Leave how each ticket is built to that ticket's plan. Each answer is a `decision` in the case it bears on, and a ticket's `why` names it. Write the epic only once the interview ends with the understanding shared: two answers that contradict each other are a question for another round, not for the gate.
 4. **Cut it.** Load `red-thread:break-it-down` and cut by its rules: first the tickets, then the paths each may change, then the worktrees and their order. When you do not know which files a ticket touches, send `code-lens` or `code-sense` to find out before you write `owns`. When the cut comes to one ticket, say so and offer `/red-thread:game-plan` instead: an epic of one adds an issue and nothing else.
-5. **Write the epic.** The base is the branch the work lands on: the one the owner names, or else the default branch, from `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`. When `gh` cannot answer, `git symbolic-ref --short refs/remotes/origin/HEAD` gives it after `origin/`; when neither does, ask. Run `EPICS init`, read [references/epic.md](references/epic.md), write each section, and run `EPICS check` and the consistency check in epic.md until both pass.
+5. **Write the epic.** The base is the branch the work lands on: the one the owner names, or else the default branch, from `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`. When `gh` cannot answer, `git symbolic-ref --short refs/remotes/origin/HEAD` gives it after `origin/`; when neither does, ask. The repository chooses that name, so when it holds a quote mark, a `$`, a backtick, a `;` or any other character the shell reads, put it in no command and tell the owner. Run `EPICS init`, read [references/epic.md](references/epic.md), write each section, and run `EPICS check` and the consistency check in epic.md until both pass.
 6. **Gate.** Show the cut as epic.md says under "Showing the epic" and ask with AskUserQuestion:
-   - **Accept**: set `status: accepted` and run `EPICS check` again.
+   - **Accept**: set `status: accepted` and run `EPICS check` again. The owner accepts only a text they have seen: when an answer given with it, or a fix for a fault, changes a ticket's text or the cut, show the change and ask again before `accepted` stands.
    - **Change the cut**: the owner types what to merge, split, move or drop. Split by "Splitting" in break-it-down, then come back to the gate.
    - **Redirect**: the owner types a different goal. Settle it as in step 3, then cut again.
    - **Abandon**, only while `issue` is `null` and no ticket has a plan: delete the epic's directory, which holds nothing else by then.
-   - **Keep the accepted cut**, on a revision, in the place of Abandon: undo your edit. An epic that is not wanted any more is given up as `red-thread:publish-issues` says under "Giving work up", which closes its issues, and its file stays.
+   - **Keep the accepted cut**, on a revision, in the place of Abandon: undo your edit, as "Revising an epic" says. An epic that is not wanted any more is given up as `red-thread:publish-issues` says under "Giving work up", which closes its issues, and its file stays.
 7. **Plan the tickets.** Ask which tickets to plan now. Recommend the lowest unplanned ticket of each worktree: a plan is written against the code as it is, and one for a ticket higher in the stack goes stale while the lower ones land. For each, invoke the `red-thread:game-plan` skill with the epic's id and the ticket's slug. It writes the plan's `epic` and the ticket's `plan`, and asks the owner to accept the plan. Do one ticket at a time, and run `EPICS check` after each. When a plan shows that the cut was wrong, revise the epic before you plan the next ticket.
 8. **Publish.** Once the tickets the owner chose are planned, load `red-thread:publish-issues` and follow it for EPIC, once for all of them: game-plan leaves publishing to this step when you invoked it. The epic's issue lists every ticket from the first run, and a ticket gets an issue of its own once it and the tickets below it have an accepted plan. Publish again whenever more tickets are planned.
 9. **Hand over.** A plain Claude Code session builds each ticket from its issue alone. For each published ticket give the owner its issue, the branch and the base its issue names, and the two commands that start it, with the values filled in:
 
    ```sh
-   git worktree add ../<worktree> -b <branch> <base>
-   cd ../<worktree> && claude "Build the ticket in <issue address>. Read it with gh issue view first."
+   git worktree add '../<worktree>' -b '<branch>' '<base>'
+   cd '../<worktree>' && claude 'Build the ticket in <issue address>. Read it with gh issue view first.'
    ```
 
-   The next ticket of the same worktree is built in the same directory, on its own branch cut from the base its issue names: `git switch -c <branch> <base>`. While the ticket below is open, that base is its branch. Once it has landed, it is the epic's base: run `git fetch` first and cut from `origin/<base>`, because the old branch still carries the commits that were merged. Say which tickets can start today: the lowest of each worktree. With `gh stack` installed, it opens and updates the pull requests of a stack.
+   The next ticket of the same worktree is built in the same directory, on its own branch cut from the base its issue names: `git switch -c '<branch>' '<base>'`. While the ticket below is open, that base is its branch. Once it has landed, it is the epic's base: run `git fetch` first and cut from `'origin/<base>'`, because the old branch still carries the commits that were merged. Say which tickets can start today: the lowest of each worktree. With `gh stack` installed, it opens and updates the pull requests of a stack.
 10. **Close.** When pull requests have merged, or the owner asks where the epic stands, follow "Closing" in `red-thread:publish-issues`, its last step included: the ticket above one that landed has a new base, and its issue has to say so before anybody starts on it. Then plan the next ticket of each worktree that moved on (step 7).
 11. **Report.** Give the path of EPIC, the address of its issue, and one line per ticket: planned, published, landed or waiting, and for what.
 
@@ -76,10 +76,11 @@ Run them from the root of the main checkout, because `.red-thread/` exists only 
 
 Settle the change through cross-examine, with the change as its target, and record the answer as a `decision`. Then edit EPIC in place:
 
+- Before the first edit of an accepted epic, copy it with `cp 'EPIC' 'EPIC.accepted'`, over the copy of an earlier revision: git does not track `.red-thread/`, so that copy is the only way back. To undo the edit, copy it back and run `EPICS check`. When check then names a finding that was retired for the change, record the owner's choice to keep the cut as a `decision` that supersedes the new one, and name that id in the old one's place, which is a revision with its own line under Changes.
 - When you checked the cases again for it, set `head` to the commit you checked them at (`git rev-parse --short HEAD`).
 - An accepted epic gets one more `revision` and one line under Changes: `- r2: what changed, and the decision behind it (C1.e9)`.
 - A new ticket gets its own block. A ticket that is no longer wanted keeps its block and gets `dropped` with the reason: publish closes its issue with that reason, and without the block nothing remembers the issue. Take its slug out of the `after` of the tickets above it, and ask the owner whether their plans still hold without its work.
-- When the new decision retires a finding, search EPIC and the plans of its open tickets for the old id: check refuses each place that still names it, except in a ticket whose work has landed.
+- When the new decision retires a finding, search EPIC and the plans of its open tickets for the old id: check refuses each place that still names it, except in a ticket whose work has landed and under Changes, where a line keeps the id it was written with.
 - A slug stays as it is once its ticket is published. To change what a ticket is, drop it and add another.
 - When a ticket moves in its stack or to another worktree, the base in its issue changes too, and so may a branch somebody is building on. Say which tickets that touches before the owner accepts.
 - A change to what one ticket promises belongs in its plan: use game-plan, or `/red-thread:course-correction` when its work went wrong.

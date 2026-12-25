@@ -17,8 +17,8 @@ The issue is the ticket for whoever builds it: a session in another worktree or 
 
 | | One plan | An epic |
 | --- | --- | --- |
-| Publish | `${CLAUDE_PLUGIN_ROOT}/bin/redthread-plan publish --plan PLAN` | `${CLAUDE_PLUGIN_ROOT}/bin/redthread-epic publish --epic EPIC` |
-| Close | `${CLAUDE_PLUGIN_ROOT}/bin/redthread-plan close --plan PLAN` | `${CLAUDE_PLUGIN_ROOT}/bin/redthread-epic close --epic EPIC` |
+| Publish | `${CLAUDE_PLUGIN_ROOT}/bin/redthread-plan publish --plan 'PLAN'` | `${CLAUDE_PLUGIN_ROOT}/bin/redthread-epic publish --epic 'EPIC'` |
+| Close | `${CLAUDE_PLUGIN_ROOT}/bin/redthread-plan close --plan 'PLAN'` | `${CLAUDE_PLUGIN_ROOT}/bin/redthread-epic close --epic 'EPIC'` |
 | Bodies | `out/issue.md` beside `plan.md` | `out/epic.md` and `out/tickets/<slug>.md` beside `epic.md` |
 
 Run every command from the root of the main checkout, which the first line of the report names: the printed `gh` commands give the bodies by a path from there, and `gh`, `gh repo view` included, talks to the repository of the directory it runs in.
@@ -32,7 +32,8 @@ A plan whose `epic` is set is published through its epic. Both need `gh` 2.94 or
    - `gh repo view --json nameWithOwner,visibility` says who will be able to read it. On a public repository that is everyone.
    - Read every body the commands send, and the bodies of the tickets that are waiting. Look for what should not be read there: a customer's name, an internal host, a path on the owner's machine, an unfixed security hole with the way to use it. The script refuses the secrets it recognises and none of these.
    - A bare `@name` in a body notifies that person. When it is not meant to, put it in backticks at its source.
-   - A note that someone edited the body on GitHub means the edit above it would replace their words. Compare the two with `gh issue view URL --json body --jq .body | tr -d '\r' | diff - BODY_FILE`. The lines marked `<` are what GitHub has now: some are the old text of this revision, and the ones no revision of the file ever said are somebody's words. Show the owner those, and let them say what to carry into the plan first. Without that note the body on GitHub is the one publish wrote, and the difference is the revision itself.
+   - A bare `#12` in a body links to issue or pull request 12 of the repository, and that one keeps an entry in its timeline that says it was mentioned. When the text means something else, such as "worker #3", put it in backticks at its source.
+   - A note that someone edited the body on GitHub means the edit above it would replace their words. Compare the two with `gh issue view 'URL' --json body --jq .body | tr -d '\r' | diff - 'BODY_FILE'`. The lines marked `<` are what GitHub has now: some are the old text of this revision, and the ones no revision of the file ever said are somebody's words. Show the owner those, and let them say what to carry into the plan first. Without that note the body on GitHub is the one publish wrote, and the difference is the revision itself.
    - A step that ends with "Until this edit, GitHub says ..." replaces a title or a parent, or takes a dependency away. The file may be ahead of GitHub, or somebody may have changed GitHub on purpose. Give the owner both values, and when GitHub's is the one they want, change the file first.
 3. **Show the owner, then ask once.** Name the repository and who can read it, each issue to create, edit or close with its title and the path of its body, what waits, and what you found in step 2. Show the body in full for one ticket; for an epic, show the epic's body and give the paths of the others. Then ask with AskUserQuestion:
    - **Publish**: names the repository, its visibility and the number of issues. For an epic it covers the epic's issue, one issue for each ticket with a plan, and the links between them, because those take more than one run.
@@ -49,7 +50,7 @@ When a command fails, stop and show its output. Before you run a failed `gh issu
 
 The bodies come from the files under `.red-thread/`, so a change is made there, by the rules of the skill that loaded this one:
 
-- **In a case**, append a round with a finding that supersedes the old one, then name the new id in every plan and in the epic where the old one stood (`rg -l 'C1\.e4' .red-thread/epics .red-thread/tickets` finds them). A ticket whose work has landed keeps the old id. A finding is never rewritten.
+- **In a case**, append a round with a finding that supersedes the old one, then name the new id in every plan and in the epic where the old one stood (`rg -l 'C1\.e4' .red-thread -g plan.md -g epic.md` finds them). A ticket whose work has landed keeps the old id, and so does a line under Changes. A finding is never rewritten.
 - **In a plan or an epic that was accepted**, edit it in place, add one to `revision` and a line under Changes, and run its check. Show the owner the change before you publish it. A change to what the ticket promises goes through that file's own gate first.
 
 ## Closing
@@ -67,11 +68,11 @@ A ticket is closed when its pull request has merged, not when the work looks fin
 3. **Run the commands, write `status: done` in each file the notes name, and run close again**, until it prints neither a command nor a note.
 4. **For an epic that goes on, run publish.** The ticket above one that landed is now cut from another base, and its issue still names the branch that merged. Name that edit in the question of step 2, so that one approval covers both.
 
-An issue that is closed while its file is not done comes with a note instead of a command, from publish and from close. Ask the owner which it is: work that goes on is reopened with `gh issue reopen URL`, and publish then brings it in step; work that is finished gets `status: done`; the rest is given up.
+An issue that is closed while its file is not done comes with a note instead of a command, from publish and from close. Ask the owner which it is: work that goes on is reopened with `gh issue reopen 'URL'`, and publish then brings it in step; work that is finished gets `status: done`; the rest is given up.
 
 ### Closing by hand
 
-When the owner confirms that work landed in a way close cannot see, run `gh issue close URL --reason completed --comment "Merged in PULL_REQUEST_URL"` after they approved it, write `status: done` in the file, and run close again.
+When the owner confirms that work landed in a way close cannot see, run `gh issue close 'URL' --reason completed --comment 'Merged in PULL_REQUEST_URL'` after they approved it, write `status: done` in the file, and run close again.
 
 ## Giving work up
 
@@ -79,7 +80,7 @@ Ask the owner first, and record why as a `decision`.
 
 - **A ticket of an epic**: a revision of the epic that gives the ticket a `dropped` reason. Publish closes its issue with that reason.
 - **A whole epic**: a revision that drops every ticket that has not landed. Publish closes their issues, and close then closes the epic's.
-- **A plan of its own**: `gh issue close URL --reason "not planned" --comment "WHY"`, then `status: done` in the plan with a line under Changes that says it was given up.
+- **A plan of its own**: `gh issue close 'URL' --reason 'not planned' --comment 'WHY'`, then `status: done` in the plan with a line under Changes that says it was given up.
 
 ## Rules
 

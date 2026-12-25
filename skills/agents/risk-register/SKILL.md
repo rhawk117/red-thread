@@ -14,8 +14,8 @@ You drafted the plan, so you are the worst-placed reader to say what is wrong wi
 ## Where the risks come from
 
 - **After a review.** The reviewer's risks are the register. Keep each one's risk and signal in the reviewer's words; fix only a task number the plan does not have. Do not merge, soften or drop one: if you think a risk is wrong, say so in its question, with your evidence, and let the owner choose accept.
-- **What the interview left open.** Add, after the reviewer's, every question the design interview left open and every assumption it made because its depth ran out, when the reviewer did not already name it. The signal of an open question is what would settle it; the signal of an assumption is it proving false. Mark each as yours.
-- **Without a review.** Write the risks yourself, from the plan and the interview: an `open` finding a criterion would otherwise need, a caller no task reaches, a version the plan assumes. Say in the first risk question that a reviewer did not check them.
+- **What the interview left open.** Add, after the reviewer's, every question the design interview left open and every assumption it made because its depth ran out, when the reviewer did not already name it. The signal of an open question is what would settle it; the signal of an assumption is it proving false. End the `- R<n>:` line of each with `(not reviewed)`, in the plan and not only in the question: a later session takes a risk without that mark for the reviewer's.
+- **Without a review.** Write the risks yourself, from the plan and the interview: an `open` finding a criterion would otherwise need, a caller no task reaches, a version the plan assumes. Say in the first risk question that a reviewer did not check them, and end the `- R<n>:` line of each with `(not reviewed)`.
 
 ## Writing a risk
 

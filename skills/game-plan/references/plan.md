@@ -7,7 +7,7 @@ A plan is one Markdown file, `PLAN`, at `.red-thread/tickets/<plan-id>/plan.md`:
 | Key | What it holds | Who writes it |
 | --- | --- | --- |
 | `id` | the plan's id, the name of its directory | init; never change it |
-| `title` | what the ticket delivers, in one line | init, from `--title` |
+| `title` | what the ticket delivers, in one line; the title of its issue | init, from `--title`; you, when a redirect or a revision changes what the ticket delivers, in the `# ` heading below the frontmatter as well |
 | `status` | `draft` until the owner accepts the plan at the gate, then `accepted`; `done` once the work has landed | you, at the gate |
 | `revision` | 1 at first; one more for each change after the owner accepted it | you, with a line under Changes |
 | `created` | the day init ran | init; never change it |
@@ -36,7 +36,7 @@ The headings come from init, in this order, and check refuses a plan that drops 
 | Risks | what could go wrong, empty until the review and the risk dialog |
 | Changes | one line per revision after the first, saying what changed and the decision behind it |
 
-A finding id names a case finding through its case's alias: `C1.e4`, or `C2.T1.e2` for finding e2 of thread T1. Check reads every finding id in the body: it must be a finding of its case, not retired by a later one. A criterion's finding ids must also be a `decision` or a `known`.
+A finding id names a case finding through its case's alias: `C1.e4`, or `C2.T1.e2` for finding e2 of thread T1. Check reads every finding id in the body: it must be a finding of its case, and outside Changes one that no later finding retired. A criterion's finding ids must also be a `decision` or a `known`.
 
 ## Example
 
@@ -111,7 +111,7 @@ From mightymodels `game-plan`, unless marked otherwise.
 - **An interface** is what callers will see: signatures, types, error cases and the names of the tests, as the `red-thread:blueprint` agent returned it. It says nothing about the internals. It stays empty unless the owner asked for the preview. Keep it under 40 lines, because the issue shows it whole. Close every code block, and outside one start no line with `## `, which check reads as a section heading.
 - **An invariant** says what shows it holds: a test, a CI job or a read, in words. An invariant without that is a wish.
 - **A non-goal** carries its reason, so a later session does not reopen it.
-- **A risk** is one `- R<n>:` line with its subject named in full, then three nested lines: `signal`, the `tasks` it touches (only their numbers, `2, 3`, or `all`), and the `handling` the owner chose (`accept`, `mitigate, by` the criterion or task that does it, or `you intervene`). The `red-thread:risk-register` skill says how each is found and chosen.
+- **A risk** is one `- R<n>:` line with its subject named in full, then three nested lines: `signal`, the `tasks` it touches (only their numbers, `2, 3`, or `all`), and the `handling` the owner chose (`accept`, `mitigate, by` the criterion or task that does it, or `you intervene`). A risk no reviewer named ends its `- R<n>:` line with `(not reviewed)`, the one place for that mark, because check refuses a fourth nested line. The `red-thread:risk-register` skill says how each is found and chosen.
 - **No `path:line` in plan text.** A line number goes stale with the first task that lands and is trusted anyway. The citations live in the findings, and the plan reaches them through finding ids.
 
 ## From the interview
@@ -143,4 +143,6 @@ At the gate, give the owner the path of PLAN and show the plan in your message, 
 
 ## Revising
 
-A plan is edited in place. Until the owner accepts it, edit it freely. After that, each change the owner accepts adds one to `revision` and one line under Changes: `- r<n>: what changed, and the decision behind it (C1.e9)`. When the cases were checked again for the change, set `head` to the commit they were checked at (`git rev-parse --short HEAD`). Git does not track `.red-thread/`, so the Changes lines are the plan's only history: write each so a reader who never saw the earlier text knows what it said. A plan with an `issue` is published again after the change, by the `red-thread:publish-issues` skill, so that the issue says what the plan says.
+A plan is edited in place. Until the owner accepts it, edit it freely. Before the first edit of an accepted plan, copy it with `cp 'PLAN' 'PLAN.accepted'`, over the copy of an earlier revision: git does not track `.red-thread/`, so that copy is the only way back when the owner decides to keep the plan as it was. To undo the edit, copy it back and run `PLANNER check --plan PLAN`. When check then names a finding that was retired for the change, record the owner's choice to keep the plan as a `decision` that supersedes the new one, and name that id in the old one's place, which is a revision with its own line under Changes.
+
+Each change the owner accepts adds one to `revision` and one line under Changes: `- r<n>: what changed, and the decision behind it (C1.e9)`. When the cases were checked again for the change, set `head` to the commit they were checked at (`git rev-parse --short HEAD`). The Changes lines are the plan's only history: write each so a reader who never saw the earlier text knows what it said. A line keeps the finding id it was written with, also when a later decision replaces that finding. A plan with an `issue` is published again after the change, by the `red-thread:publish-issues` skill, so that the issue says what the plan says.

@@ -7,7 +7,7 @@ An epic is one Markdown file, `EPIC`, at `.red-thread/epics/<epic-id>/epic.md`. 
 | Key | What it holds | Who writes it |
 | --- | --- | --- |
 | `id` | the epic's id, the name of its directory | init; never change it |
-| `title` | the goal of the work, in one line; the title of its issue | init, from `--title` |
+| `title` | the goal of the work, in one line; the title of its issue | init, from `--title`; you, when a redirect or a revision changes the goal, in the `# ` heading below the frontmatter as well |
 | `status` | `draft` until the owner accepts the cut, then `accepted`; `done` once every ticket has landed | you, at the gate and at the close |
 | `revision` | 1 at first; one more for each change after the owner accepted it | you, with a line under Changes |
 | `created` | the day init ran | init; never change it |
@@ -27,7 +27,7 @@ Add no key: check refuses one it does not know.
 | Tickets | one block per ticket |
 | Changes | one line per revision after the first, with the decision behind it |
 
-Intent and Tickets must have text. A finding id in any section has to be a live finding of its case.
+Intent and Tickets must have text. A finding id has to be a finding of its case, and outside Changes a live one. A line under Changes keeps the id it was written with, also when a later decision replaces that finding.
 
 ## A ticket
 
@@ -43,7 +43,7 @@ A heading with the ticket's slug, then one `yaml` block and nothing after it:
 | `plan` | the id of its plan, `null` until it has one. The plan's `epic` names this epic, and check refuses either half without the other |
 | `dropped` | the reason, once the ticket is no longer wanted; leave it out until then |
 
-The block is YAML. Quote a value that holds `: ` or ` #`, or that starts with a quote mark, a bracket or `*`, as in `owns: ["*.md"]`, or put a sentence in a block: the key, then `|-`, then the text indented on the next line. An issue number is the usual trap: everything after ` #` is a comment in YAML, and check refuses the sentence it would cut.
+The block is YAML. Write a value as a `|-` block whenever it quotes code or a command, or holds a colon, a `#`, a quote mark or a bracket, or starts with a sign: the key, then `|-`, then the text indented on the next line. In a list such as `owns`, put a path that starts with `*` in quotes: `owns: ["*.md"]`. An issue number is the usual trap: everything after ` #` is a comment in YAML, and check refuses the sentence it would cut.
 
 A slug is lowercase words joined by hyphens. It names the ticket in the epic, so say what the ticket is: `count-attempts`, not `ticket-1`. Within a worktree the stack follows `after`, and tickets with no order between them keep the order of the file.
 
