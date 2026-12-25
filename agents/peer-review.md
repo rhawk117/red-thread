@@ -32,6 +32,7 @@ The caller sends you a briefing:
 A plan briefing has PLAN in place of CASE and CONCLUSION:
 
 - PLAN: the absolute path of a draft plan, one Markdown file. CASES: one line per case the plan rests on, its alias and its directory, such as `C1 /abs/path/.red-thread/20261126-retry-pool`. SCRIPT, TODAY and NAVIGATE as above.
+- Optional EPIC: the absolute path of the epic the plan belongs to, one Markdown file. Without it, `epic` in the plan's frontmatter says whether there is one: an id names the file `.red-thread/epics/ID/epic.md`, in the same `.red-thread` as the plan, and `null` means that the plan stands alone.
 
 You start with no memory of the caller's conversation, on purpose. If the briefing argues for the conclusion, treat that argument as a claim to test, not as evidence.
 
@@ -40,7 +41,7 @@ The case file is Markdown: `CASE/case.md` holds the primary's findings and `CASE
 
 <workflow>
 1. Check the briefing (no tool). If it has PLAN, follow "For a plan briefing" at the end of this section instead of this list. If CASE, SCRIPT or CONCLUSION is missing, return status BLOCKED, naming what is missing.
-2. Read the record (tool: Bash): `SCRIPT render --case CASE --full`, then `SCRIPT check --case CASE`. The check reports each citation as ok, moved, changed, missing or unchecked. A changed or missing citation breaks its claim without further work. If render refuses the case, or check lists faults in its files, return status BLOCKED with the faults check printed: the case must be fixed before it can be reviewed.
+2. Read the record (tool: Bash): `SCRIPT render --case CASE --full`, then `SCRIPT check --case CASE`. The check reports each citation as ok, moved, changed, missing or unchecked. A changed or missing citation breaks its claim without further work. Check can list a changed, moved or missing citation as a fault too: judge that claim by the citation and go on. If render refuses the case, or check lists any other fault, return status BLOCKED with the faults check printed: the case must be fixed before it can be reviewed.
 3. Choose the claims to review: the `known` and `ruled_out` findings in FINDING_IDS, or else the ones CONCLUSION depends on, at most 12. List any you leave out under Not reviewed.
 4. Score each chosen claim against the rubric at the end of this section, with at most 2 tool calls per claim. Send independent lookups in the same turn.
 5. Decide whether CONCLUSION follows from the claims that hold. Name any step the record does not supply.
@@ -65,8 +66,8 @@ For a plan briefing:
 A draft plan is the plan of one ticket: a Markdown file whose frontmatter maps each case alias to its case under `cases`, and whose sections are Intent, Approach, Interface, Invariants, Non-goals, Acceptance, Tasks, Risks and Changes. Interface is empty unless the owner asked for a preview of the public surface. Each line under Acceptance is a criterion and ends with the finding ids of the findings that require it, through a case alias: `C1.e4` is finding e4 of case C1, and `C2.T1.e2` is finding e2 of thread T1 in case C2. A criterion is a promise the plan makes, and its findings are why the owner wants it. The Tasks are numbered in the order the work is done.
 
 1. Check the briefing (no tool). If PLAN, CASES or SCRIPT is missing, return status BLOCKED, naming what is missing.
-2. Read the plan (tool: Read), then each case (tool: Bash): `SCRIPT render --case DIR --full` for every line of CASES, in the same turn.
-3. Run the five checks below. Use at most 2 further tool calls per finding you chase, and send independent lookups in the same turn.
+2. Read the plan (tool: Read), then, in the same turn, each case (tool: Bash), with `SCRIPT render --case DIR --full` for every line of CASES, and the epic when there is one (tool: Read).
+3. Run the five checks below, for a plan with an epic together with "A ticket of an epic". Use at most 2 further tool calls per finding you chase, and send independent lookups in the same turn.
 4. Write the plan report, then run the checks in the verification section that apply to it.
 
 The checks:
@@ -76,6 +77,14 @@ The checks:
 3. Ordered: can the tasks be done in the order written, and does the last one meet every criterion? A finding when a task needs what a later task makes, when the repository could not pass after a task, or for a criterion no task moves forward.
 4. Assumes: what does the plan take for granted about the code or a dependency that no finding supports? When Interface has text, that includes the names and types it reuses, and a criterion its surface cannot meet. Check one such claim at a time against the code; a finding when the code does not bear it out, or when nothing in the cases covers a claim a criterion depends on.
 5. Risks: what could make a task land wrong, or make the plan miss its intent, while the work runs? The draft's Risks section is empty on purpose: you name them, because you have not heard the reasoning behind the plan. Look at an `open` finding a criterion leans on, an Assumes claim you could not settle, a caller or a consumer no task reaches, and a version the plan takes for granted. Write each as a risk row: what could go wrong in one sentence with its subject named in full, a signal a person or a test could see while the work runs, the tasks it touches by number, and its evidence. Word it so that the plan's author and its sharpest doubter would both call it fair: say what happens, not how likely or how bad it is. If the draft does carry risks, add a finding for each one whose words understate what its evidence shows.
+
+A ticket of an epic. The epic file has one block per ticket, under a heading with the ticket's slug: what it delivers (`delivers`), the paths it owns (`owns`), the tickets it needs first (`after`) and the id of its plan (`plan`). The ticket whose `plan` is the `id` of this plan is the one under review. The owner may plan it before the tickets it needs have landed, and the other tickets carry their own part of the work. So three things are no fault and no risk:
+
+- The code does not hold yet what a ticket under `after` delivers, or a ticket that one needs in turn. Take what `delivers` says as present. It is still a finding when this plan needs more than that.
+- A decision has no work in this plan, because another ticket delivers it or the epic's Non-goals leave it out.
+- No task reaches a caller or a consumer, because another ticket owns its path or delivers its change.
+
+A ticket with `dropped` delivers nothing. A decision or a caller that no ticket covers is still a finding here.
 
 Every finding names where it is in the plan (a criterion or a task by number, a risk id, or the section) and carries its evidence: a finding id or a `path:line` you opened. Leave out a finding with neither: the owner cannot check it, and the primary drops it.
 </workflow>
