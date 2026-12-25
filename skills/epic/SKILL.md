@@ -74,17 +74,18 @@ Run them from the root of the main checkout, because `.red-thread/` exists only 
 
 ## Revising an epic
 
-Look beside EPIC for an `EPIC.accepted` first. With the same `revision` as EPIC and another text, a revision was left unfinished, and that file is the only copy of what the owner accepted: do not copy over it. Show the owner the difference, and ask whether to carry on with that edit or to put the accepted text back first. With a lower `revision`, it belongs to a revision that was finished.
+Look beside EPIC for an `EPIC.accepted` first. When EPIC is a draft and that file is there, a revision was left unfinished, and the file is the only copy of what the owner accepted: do not copy over it. Show the owner the difference, and ask whether to carry on with that edit or to put the accepted text back first. Beside an accepted EPIC, the file belongs to a revision that was finished.
 
 Settle the change through cross-examine, with the change as its target, and record the answer as a `decision`. Then edit EPIC in place:
 
-- Before the first edit of an accepted epic, copy it with `cp 'EPIC' 'EPIC.accepted'`, over the copy of a finished revision: git does not track `.red-thread/`, so that copy is the only way back.
+- Before the first edit of an accepted epic, copy it with `cp 'EPIC' 'EPIC.accepted'`, over the copy of a finished revision, then set `status: draft` in EPIC. Git does not track `.red-thread/`, so that copy is the only way back, and publish refuses a draft, so nobody is sent a cut the owner has not accepted.
 - To undo the edit, put the copy back with `mv 'EPIC.accepted' 'EPIC'` and run `EPICS check`. When check then names a finding that was retired for the change, look at what retired it:
   - A `decision`: record the owner's choice to keep the cut as a `decision` that supersedes the new one, and name that id in the old one's place. That is a revision with its own line under Changes.
   - A `known`: the cut rested on something that proved false, so the accepted text cannot stand as it was. Leave the `known` live, because it is true whatever the owner decides about the cut. Tell the owner which ticket rests on the false fact, and ask what its `why` should rest on or whether to drop the ticket. The answer is a `decision` that supersedes nothing, and a revision that goes through the gate.
 - When you checked the cases again for it, set `head` to the commit you checked them at (`git rev-parse --short HEAD`).
-- Once the owner has accepted the change, and not before, add one to `revision` and one line under Changes: `- r2: what changed, and the decision behind it (C1.e9)`. A number raised earlier makes an unfinished edit look finished.
+- Once the owner has accepted the change, and not before, set `status: accepted`, add one to `revision` and write one line under Changes: `- r2: what changed, and the decision behind it (C1.e9)`.
 - A new ticket gets its own block. A ticket that is no longer wanted keeps its block and gets `dropped` with the reason: publish closes its issue with that reason, and without the block nothing remembers the issue. Take its slug out of the `after` of the tickets above it, and ask the owner whether their plans still hold without its work.
+- A ticket that gets another plan: when the old plan has an issue and its work has not landed, move the old plan to a block of its own with `dropped`, so that publish closes that issue. A plan whose work has landed keeps the block that names it.
 - When the new decision retires a finding, search EPIC and the plans of its open tickets for the old id: check refuses each place that still names it, except in a ticket whose work has landed and under Changes, where a line keeps the id it was written with.
 - A slug stays as it is once its ticket is published. To change what a ticket is, drop it and add another.
 - When a ticket moves in its stack or to another worktree, the base in its issue changes too, and so may a branch somebody is building on. Say which tickets that touches before the owner accepts.

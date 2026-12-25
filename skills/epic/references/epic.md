@@ -6,9 +6,9 @@ An epic is one Markdown file, `EPIC`, at `.red-thread/epics/<epic-id>/epic.md`. 
 
 | Key | What it holds | Who writes it |
 | --- | --- | --- |
-| `id` | the epic's id, the name of its directory | init; never change it |
+| `id` | the epic's id, the name of its directory | init; never change it. Another epic starts with init, never as a copy of this one |
 | `title` | the goal of the work, in one line; the title of its issue | init, from `--title`; you, when a redirect or a revision changes the goal, in the `# ` heading below the frontmatter as well |
-| `status` | `draft` until the owner accepts the cut, then `accepted`; `done` once every ticket has landed | you, at the gate and at the close |
+| `status` | `draft` until the owner accepts the cut, then `accepted`, and `draft` again while an accepted cut is being revised; `done` once every ticket has landed | you, at the gate, on a revision and at the close |
 | `revision` | 1 at first; one more for each change after the owner accepted it | you, with a line under Changes |
 | `created` | the day init ran | init; never change it |
 | `head` | the commit the epic was written against | init; you, on a revision that checked the cases again |
@@ -27,7 +27,7 @@ Add no key: check refuses one it does not know.
 | Tickets | one block per ticket |
 | Changes | one line per revision after the first, with the decision behind it |
 
-Intent and Tickets must have text. A finding id has to be a finding of its case, and outside Changes a live one. A line under Changes keeps the id it was written with, also when a later decision replaces that finding.
+Intent and Tickets must have text. A finding id has to be a finding of its case, and outside Changes a live one. Write each id in full, as `(C1.e1, C1.e3)`. A line under Changes keeps the id it was written with, also when a later decision replaces that finding.
 
 ## A ticket
 
@@ -38,10 +38,10 @@ A heading with the ticket's slug, then one `yaml` block and nothing after it:
 | `delivers` | what is there once this ticket lands, in one sentence |
 | `why` | the reason it is a ticket of its own, ending with the ids of the findings that ask for it, each a `decision` or a `known` |
 | `worktree` | the worktree it is built in, as a slug |
-| `owns` | the paths it may change, from the repository root: a file, a directory with everything below it, or a pattern with `*`, `?` and `**`. Give each path its own item: check refuses `[ ]` classes and several paths in `{ }`, and two worktrees that can both change one path |
+| `owns` | the paths it may change, from the repository root: a file, a directory with everything below it, or a pattern with `*`, `?` and `**`. Give each path its own item: check refuses `[ ]` classes and several paths in `{ }`, and two worktrees that can both change one path. The paths of a ticket that landed or was dropped are free again |
 | `after` | the slugs of the tickets it needs, in the same worktree; leave it out when there are none |
 | `plan` | the id of its plan, `null` until it has one. The plan's `epic` names this epic, and check refuses either half without the other |
-| `dropped` | the reason, once the ticket is no longer wanted; leave it out until then |
+| `dropped` | the reason, once the ticket is no longer wanted; leave it out until then. A plan of this epic that has an issue and has not landed needs a block that names it, so check asks for one with `dropped` when no ticket does |
 
 The block is YAML. Write a value as a `|-` block whenever it quotes code or a command, or holds a colon, a `#`, a quote mark or a bracket, or starts with a sign: the key, then `|-`, then the text indented on the next line. In a list such as `owns`, put a path that starts with `*` in quotes: `owns: ["*.md"]`. An issue number is the usual trap: everything after ` #` is a comment in YAML, and check refuses the sentence it would cut.
 

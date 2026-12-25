@@ -42,7 +42,7 @@ A plan whose `epic` is set is published through its epic. Both need `gh` 2.94 or
 4. **Run the commands in the printed order, one at a time.** `gh issue create` prints the address of the new issue. Write it as `issue` in the frontmatter of the file its step is about before you run the next command: that line is the only link between the two, and without it the next run creates the issue a second time.
 5. **Run publish again**, and run what it prints, until it prints no command. Links between tickets need their addresses, so an epic takes about three runs. The approval covers these runs as long as they do what step 3 named. A command that closes an issue, or edits one the owner was not shown, needs a question of its own.
    - `in step: no command to run` means that GitHub says what the files say.
-   - `no command to run now` stands above what is still open. Tell the owner what each ticket under `waiting` waits for, and act on each note.
+   - `no command to run now` stands above what is still open. Tell the owner what each ticket under `waiting` waits for, and act on each note. When a waiting line says that an issue is not up to date, nobody should build from that issue until publish has edited it: tell the owner to hold back whoever has it.
 
 When a command fails, stop and show its output. Before you run a failed `gh issue create` again, look for the issue with `gh issue list --state all --limit 20 --json url,title`: a command that timed out may have created it, and then its address is what is missing.
 
@@ -51,7 +51,7 @@ When a command fails, stop and show its output. Before you run a failed `gh issu
 The bodies come from the files under `.red-thread/`, so a change is made there, by the rules of the skill that loaded this one:
 
 - **In a case**, append a round with a finding that supersedes the old one, then name the new id in every plan and in the epic where the old one stood (`rg -l 'C1\.e4' .red-thread -g plan.md -g epic.md` finds them). A ticket whose work has landed keeps the old id, and so does a line under Changes. A finding is never rewritten.
-- **In a plan or an epic that was accepted**, edit it in place by its own rules for revising, which copy the accepted text aside first and end with one more `revision` and a line under Changes, and run its check. Show the owner the change before you publish it. A change to what the ticket promises goes through that file's own gate first.
+- **In a plan or an epic that was accepted**, edit it in place by its own rules for revising, which copy the accepted text aside and hold the file as a draft while you edit, and end with `status: accepted`, one more `revision` and a line under Changes. Then run its check. Show the owner the change before you publish it. A change to what the ticket promises goes through that file's own gate first.
 
 ## Closing
 

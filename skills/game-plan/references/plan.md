@@ -6,9 +6,9 @@ A plan is one Markdown file, `PLAN`, at `.red-thread/tickets/<plan-id>/plan.md`:
 
 | Key | What it holds | Who writes it |
 | --- | --- | --- |
-| `id` | the plan's id, the name of its directory | init; never change it |
+| `id` | the plan's id, the name of its directory | init; never change it. Another plan starts with init, never as a copy of this one |
 | `title` | what the ticket delivers, in one line; the title of its issue | init, from `--title`; you, when a redirect or a revision changes what the ticket delivers, in the `# ` heading below the frontmatter as well |
-| `status` | `draft` until the owner accepts the plan at the gate, then `accepted`; `done` once the work has landed | you, at the gate |
+| `status` | `draft` until the owner accepts the plan at the gate, then `accepted`, and `draft` again while an accepted plan is being revised; `done` once the work has landed | you, at the gate, on a revision and at the close |
 | `revision` | 1 at first; one more for each change after the owner accepted it | you, with a line under Changes |
 | `created` | the day init ran | init; never change it |
 | `head` | the commit the plan was written against. The issue names it, and shows beside a fact found at another commit which one that was | init; you, on a revision that checked the cases again |
@@ -22,7 +22,7 @@ Write `lights: "on"` with the quotes: YAML reads a bare `on` or `off` as true or
 
 ## Sections
 
-The headings come from init, in this order, and check refuses a plan that drops one, repeats one or adds one of its own. Intent, Approach, Acceptance and Tasks must have text before check passes; Interface, Invariants, Non-goals, Risks and Changes may stay empty.
+The headings come from init, in this order, and check refuses a plan that drops one, repeats one or adds one of its own. Intent, Approach, Acceptance and Tasks must have text before check passes; Interface, Invariants, Non-goals, Risks and Changes may stay empty. Only the title stands above the first heading, and Risks holds nothing but risks, or None.
 
 | Section | What it holds |
 | --- | --- |
@@ -36,7 +36,7 @@ The headings come from init, in this order, and check refuses a plan that drops 
 | Risks | what could go wrong, empty until the review and the risk dialog |
 | Changes | one line per revision after the first, saying what changed and the decision behind it |
 
-A finding id names a case finding through its case's alias: `C1.e4`, or `C2.T1.e2` for finding e2 of thread T1. Check reads every finding id in the body: it must be a finding of its case, and outside Changes one that no later finding retired. A criterion's finding ids must also be a `decision` or a `known`.
+A finding id names a case finding through its case's alias: `C1.e4`, or `C2.T1.e2` for finding e2 of thread T1. Check reads every finding id in the body: it must be a finding of its case, and outside Changes one that no later finding retired. Write each id in full: check refuses `(C1.e1, e3)` and `(C1.e1-e3)`, because it would read only the first. A criterion's finding ids must also be a `decision` or a `known`.
 
 ## Example
 
@@ -143,10 +143,10 @@ At the gate, give the owner the path of PLAN and show the plan in your message, 
 
 ## Revising
 
-A plan is edited in place. Until the owner accepts it, edit it freely. An accepted plan still says `status: accepted` while you edit it, and git does not track `.red-thread/`, so a copy keeps the accepted text and `revision` says whether an edit was finished:
+A plan is edited in place. Until the owner accepts it, edit it freely. Git does not track `.red-thread/`, so an accepted plan is copied aside first, and it is a draft while you edit it: publish refuses a draft, so nobody is sent a text the owner has not accepted.
 
-- **Before the first edit**, copy PLAN with `cp 'PLAN' 'PLAN.accepted'`. When `PLAN.accepted` is there already, compare the two files first. With the same `revision` and another text, a revision was left unfinished, and that file is the only copy of what the owner accepted: do not copy over it. Show the owner the difference, and ask whether to carry on with that edit or to put the accepted text back first. With a lower `revision` than PLAN, it belongs to a revision that was finished: copy over it.
-- **Once the change stands**, and not before, add one to `revision` and one line under Changes. A number raised earlier makes an unfinished edit look finished.
+- **Before the first edit**, copy PLAN with `cp 'PLAN' 'PLAN.accepted'`, then set `status: draft` in PLAN. When PLAN is a draft and `PLAN.accepted` is there already, a revision was left unfinished, and that file is the only copy of what the owner accepted: do not copy over it. Show the owner the difference, and ask whether to carry on with that edit or to put the accepted text back first. Beside an accepted PLAN, the file belongs to a revision that was finished: copy over it.
+- **Once the change stands**, and not before, set `status: accepted`, add one to `revision` and write one line under Changes.
 - **To undo the edit**, put the copy back with `mv 'PLAN.accepted' 'PLAN'` and run `PLANNER check --plan PLAN`. When check then names a finding that was retired for the change, look at what retired it:
   - A `decision`: record the owner's choice to keep the plan as a `decision` that supersedes the new one, and name that id in the old one's place. That is a revision with its own line under Changes.
   - A `known`: the plan rested on something that proved false, so the accepted text cannot stand as it was. Leave the `known` live, because it is true whatever the owner decides about the plan. Tell the owner which criterion rests on the false fact, and ask what it should rest on or whether to drop it. The answer is a `decision` that supersedes nothing, and a revision that goes through the gate.
