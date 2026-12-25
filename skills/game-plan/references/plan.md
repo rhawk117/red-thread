@@ -31,7 +31,7 @@ The headings come from init, in this order, and check refuses a plan that drops 
 | Interface | the public surface the ticket adds or changes, when the owner asked for a preview of it |
 | Invariants | what must stay true after every task, one `- ` line each, with what shows it |
 | Non-goals | what the ticket leaves out, one `- ` line each, with its reason |
-| Acceptance | the criteria, one `- ` line each, ending with the finding ids of the findings that require it |
+| Acceptance | the criteria, one `- ` item each, ending with the finding ids of the findings that require it. A long one may wrap onto indented lines: a line that starts at the margin after a blank one is no longer part of it |
 | Tasks | the work, numbered in the order it is done |
 | Risks | what could go wrong, empty until the review and the risk dialog |
 | Changes | one line per revision after the first, saying what changed and the decision behind it |

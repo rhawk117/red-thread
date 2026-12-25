@@ -38,7 +38,7 @@ A heading with the ticket's slug, then one `yaml` block and nothing after it:
 | `delivers` | what is there once this ticket lands, in one sentence |
 | `why` | the reason it is a ticket of its own, ending with the ids of the findings that ask for it, each a `decision` or a `known` |
 | `worktree` | the worktree it is built in, as a slug |
-| `owns` | the paths it may change, from the repository root: a file, a directory with everything below it, or a pattern with `*`, `?` and `**`. Check refuses two worktrees that can both change one path |
+| `owns` | the paths it may change, from the repository root: a file, a directory with everything below it, or a pattern with `*`, `?` and `**`. Give each path its own item: check refuses `[ ]` classes and several paths in `{ }`, and two worktrees that can both change one path |
 | `after` | the slugs of the tickets it needs, in the same worktree; leave it out when there are none |
 | `plan` | the id of its plan, `null` until it has one. The plan's `epic` names this epic, and check refuses either half without the other |
 | `dropped` | the reason, once the ticket is no longer wanted; leave it out until then |

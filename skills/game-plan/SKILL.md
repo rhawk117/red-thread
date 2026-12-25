@@ -47,7 +47,7 @@ Run them from the repository root, and pass their absolute paths in a brief.
 | `SCRIPT check --case CASE` | read every file of a case and name each fault with its fix, then open every citation again against the current tree. It changes no file |
 | `SCRIPT render --case CASE --full` | print every live finding of a case. Its header line gives the kind, the round and HEAD |
 | `PLANNER init --title "..." --case ID --case ID` | write a new plan.md with its frontmatter and its headings, the cases as C1, C2 in the order given. It prints `created` and the path: that is PLAN from then on |
-| `PLANNER check --plan PLAN` | read the plan against its cases and name every fault with its fix. It changes nothing |
+| `PLANNER check --plan PLAN` | read the plan against its cases and name every fault with its fix, then judge the issue body it would make: its length, and anything that reads as a secret. It changes nothing |
 
 Publishing and closing have commands of their own, which the `red-thread:publish-issues` skill describes.
 

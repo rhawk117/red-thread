@@ -42,7 +42,7 @@ Run them from the root of the main checkout, because `.red-thread/` exists only 
 | `SCRIPT check --case CASE` | read a case, name each fault with its fix, and open every citation again |
 | `SCRIPT render --case CASE --full` | print every live finding of a case |
 | `EPICS init --title "..." --base BRANCH --case ID --case ID` | write a new epic.md with its frontmatter and headings, the cases as C1, C2 in the order given. It prints `created` and the path: that is EPIC from then on |
-| `EPICS check --epic EPIC` | read the epic, its cases and its tickets' plans, name every fault with its fix, and print the order of each worktree's stack. An accepted plan is checked as strictly as on its own. It changes nothing |
+| `EPICS check --epic EPIC` | read the epic, its cases and its tickets' plans, name every fault with its fix, and print the order of each worktree's stack. An accepted plan is checked as strictly as on its own, and the bodies that could be published now are judged for their length and for anything that reads as a secret. It changes nothing |
 
 `EPICS publish` and `EPICS close` belong to the `red-thread:publish-issues` skill.
 
