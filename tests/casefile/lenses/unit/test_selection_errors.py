@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
-from red_thread_casefile.errors import UnknownSelectedFindingError
+from red_thread_casefile.errors import UnknownSelectedFindingError, UnshownSelectedFindingError
 from red_thread_casefile.lenses import Selection
 
 from tests.casefile.ledger.builders import create_finding
@@ -12,6 +12,9 @@ from tests.casefile.lenses.builders import create_numbered_findings, export
 from tests.params import as_params
 
 if TYPE_CHECKING:
+    from red_thread_casefile.domain import FindingKind
+    from red_thread_casefile.lenses import LensName
+
     from tests.casefile.lenses.builders import PressHarness
 
 PREVIOUS = 'a brief written by an earlier export\n'
@@ -101,3 +104,53 @@ class TestUnknownSelectedFinding:
         export(harness, 'brief', Selection(include=('e2', 'e3'), blocking=('e3',)))
 
         assert harness.read_markdown('brief') != PREVIOUS
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class HiddenKindScenario:
+    lens: LensName
+    kind: FindingKind
+    marks: tuple[pytest.MarkDecorator, ...] = ()
+
+    @property
+    def name(self) -> str:
+        return f'{self.lens}-{self.kind}'
+
+
+def hidden_kind_cases() -> pytest.MarkDecorator:
+    scenarios = [
+        HiddenKindScenario(lens='brief', kind='next'),
+        HiddenKindScenario(lens='brief', kind='hypothesis'),
+        HiddenKindScenario(lens='brief', kind='resource'),
+        HiddenKindScenario(lens='issue', kind='decision'),
+        HiddenKindScenario(lens='handoff', kind='known'),
+    ]
+    return pytest.mark.parametrize('scenario', as_params(scenarios))
+
+
+class TestUnshownSelectedFinding:
+    @pytest.fixture
+    def harness(self, press_harness: PressHarness, scenario: HiddenKindScenario) -> PressHarness:
+        press_harness.seed(
+            *create_numbered_findings('open', 1),
+            *create_numbered_findings(scenario.kind, 1, start=2),
+        )
+        return press_harness
+
+    @hidden_kind_cases()
+    def test_a_finding_the_lens_has_no_section_for_is_refused_and_nothing_is_written(
+        self, harness: PressHarness, scenario: HiddenKindScenario
+    ) -> None:
+        with pytest.raises(UnshownSelectedFindingError) as raised:
+            export(harness, scenario.lens, Selection(include=('e1', 'e2')))
+
+        assert (raised.value.finding_id, raised.value.kind) == ('e2', scenario.kind)
+        assert harness.pages.files == {}
+
+    @hidden_kind_cases()
+    def test_it_stays_out_without_a_word_when_nothing_is_selected(
+        self, harness: PressHarness, scenario: HiddenKindScenario
+    ) -> None:
+        export(harness, scenario.lens)
+
+        assert f'{scenario.kind} number 2' not in harness.read_markdown(scenario.lens)

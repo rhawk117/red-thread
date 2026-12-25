@@ -10,6 +10,7 @@ from red_thread_casefile.errors.case import (
     UnknownSelectedFindingError,
     UnnameableCaseError,
     UnreadableInputError,
+    UnshownSelectedFindingError,
 )
 from red_thread_casefile.errors.findings import (
     DecisionInThreadError,
@@ -77,6 +78,7 @@ __all__ = [
     'UnnameableCaseError',
     'UnreadableInputError',
     'UnresolvedCitationError',
+    'UnshownSelectedFindingError',
     'UpgradedVerdictError',
     'name_place',
 ]

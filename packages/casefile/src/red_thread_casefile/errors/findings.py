@@ -135,7 +135,8 @@ class MissingQuoteError(CaseFileError):
         self.line = line
         super().__init__(
             f'{name_place(location)} {citation} has no quote, so a later check cannot tell a moved '
-            f'line from a changed one. Add quote with the cited line, which reads: {line}'
+            'line from a changed one. Add quote as a block: the key, then |-, then the cited line '
+            f'indented on the next line. The line reads: {line}'
         )
 
 

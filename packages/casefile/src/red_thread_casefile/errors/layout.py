@@ -85,9 +85,9 @@ class MalformedBlockError(CaseFileError):
         self.reason = reason
         super().__init__(
             f'{name_place(location)} the yaml block cannot be read: {reason}. The fields are '
-            f'{FINDING_FIELDS}. Write a value that holds ": " or " #", or starts with a quote '
-            'mark or a bracket, as a block: the key, then |-, then the value indented on the '
-            'next line.'
+            f'{FINDING_FIELDS}. Write a value as a block whenever it quotes code or a command, or '
+            'holds a colon, a #, a quote mark or a bracket, or starts with a sign: the key, then '
+            '|-, then the value indented on the next line.'
         )
 
 

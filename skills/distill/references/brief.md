@@ -2,7 +2,7 @@
 
 Reader: a planning session that has not seen this work. It may be an agent without this plugin, or a person reading it inside an issue. From the brief and the lines it cites, the reader should be able to write an implementation plan.
 
-Sections the script writes: Goal, Decided, Constraints (the `known` findings), Ruled out, Open, Pointers, How to read. Budget: 60 lines.
+Sections the script writes: Goal, Decided, Constraints (the `known` findings), Ruled out, Open, Pointers, How to read. Budget: 60 lines. A `next`, `hypothesis` or `resource` finding has no section here, and export refuses a selection that names one. The planner works out the change itself, so a fix the case recorded as `next` stays in the case file: tell the owner so, or export the handoff, which shows it.
 
 ## Choosing
 

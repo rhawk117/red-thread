@@ -124,7 +124,7 @@ class TestCheckFaults:
         result = cli.check(case)
 
         assert result.code == 1
-        assert 'which reads: time.sleep(job.delay)' in result.out
+        assert 'The line reads: time.sleep(job.delay)' in result.out
 
     def test_a_quote_found_on_another_line_names_that_line(
         self, cli: CliHarness, case: Path

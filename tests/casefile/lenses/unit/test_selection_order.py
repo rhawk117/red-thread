@@ -175,7 +175,7 @@ class TestDecisions:
             create_finding(finding_number=2, kind='decision', text='ship on friday', source='user'),
             create_finding(
                 finding_number=3,
-                kind='known',
+                kind='open',
                 text='a finding',
                 citation=QUEUE_CITE,
                 quote=QUEUE_QUOTE,

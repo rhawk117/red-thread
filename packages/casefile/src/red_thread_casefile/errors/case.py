@@ -53,6 +53,17 @@ class UnknownSelectedFindingError(CaseFileError):
         )
 
 
+class UnshownSelectedFindingError(CaseFileError):
+    def __init__(self, *, finding_id: str, kind: str, lens: str) -> None:
+        self.finding_id = finding_id
+        self.kind = kind
+        self.lens = lens
+        super().__init__(
+            f'the selection names {finding_id}, and the {lens} has no section for a finding of '
+            f'kind {kind}. Leave it out of the selection, or export a lens that shows that kind.'
+        )
+
+
 class LensOverBudgetError(CaseFileError):
     def __init__(self, *, lens: str, lines: int, budget: int) -> None:
         self.lens = lens

@@ -1,6 +1,7 @@
 """Lens outputs: a selection picks and ranks live findings, and the ledger supplies their words."""
 
 from dataclasses import dataclass
+from itertools import filterfalse
 from typing import TYPE_CHECKING, Literal
 
 from red_thread_core.documents import Document, Paragraph, PointList, Section, parse_line
@@ -16,7 +17,11 @@ from red_thread_casefile.domain import (
     FindingKind,
     shorten_head,
 )
-from red_thread_casefile.errors import LensOverBudgetError, UnknownSelectedFindingError
+from red_thread_casefile.errors import (
+    LensOverBudgetError,
+    UnknownSelectedFindingError,
+    UnshownSelectedFindingError,
+)
 from red_thread_casefile.views import Annotator, CheckReport
 
 if TYPE_CHECKING:
@@ -26,6 +31,7 @@ if TYPE_CHECKING:
 
 type LensName = Literal['brief', 'issue', 'handoff', 'report']
 type FixedPart = Literal['goal', 'pointers', 'reading']
+type SelectionIssue = UnknownSelectedFindingError | UnshownSelectedFindingError
 
 LENS_NAMES: tuple[LensName, ...] = ('brief', 'issue', 'handoff', 'report')
 
@@ -41,6 +47,9 @@ class Lens(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, gc=False)
     intro: str
     budget: int
     parts: tuple[Part, ...]
+
+    def is_showing(self, finding: CaseFinding) -> bool:
+        return any(part.kind == finding.kind for part in self.parts)
 
 
 class LensBook(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, gc=False):
@@ -103,14 +112,20 @@ class Composer:
     wording: Wording
     reading: tuple[str, ...]
 
-    def get_selection_problem(self) -> UnknownSelectedFindingError | None:
-        live = {finding.finding_id for finding in self.edition.ledger.live}
-        unknown = next(
-            (finding_id for finding_id in self.selection.named if finding_id not in live), None
-        )
-        if unknown is None:
+    def get_selection_problem(self) -> SelectionIssue | None:
+        live = {finding.finding_id: finding for finding in self.edition.ledger.live}
+        named = self.selection.named
+        unknown = next((name for name in named if name not in live), None)
+        if unknown is not None:
+            return UnknownSelectedFindingError(finding_id=unknown)
+
+        selected = (live[name] for name in named)
+        hidden = next(filterfalse(self.lens.is_showing, selected), None)
+        if hidden is None:
             return None
-        return UnknownSelectedFindingError(finding_id=unknown)
+        return UnshownSelectedFindingError(
+            finding_id=hidden.finding_id, kind=hidden.kind, lens=self.lens.name
+        )
 
     def get_budget_problem(self, text: str) -> LensOverBudgetError | None:
         lines = count_lines(text)
