@@ -1,11 +1,12 @@
 """The epic skill links its reference, names what it loads, and its example epic is sound."""
 
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 from red_thread_plans.domain import Frontmatter
-from red_thread_plans.epics.domain import EpicDocument
+from red_thread_plans.epics.domain import EPIC_FILE, EpicDocument
 from red_thread_plans.epics.policy import EpicPolicy
 from red_thread_plans.epics.schemas import read_epic
 from red_thread_plans.errors import UnknownCaseError
@@ -17,7 +18,6 @@ from tests.plugin.frontmatter import read_frontmatter_lines, read_scalar
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
-    from pathlib import Path
 
 
 def loaded_skill_cases() -> pytest.MarkDecorator:
@@ -46,6 +46,7 @@ def create_policy(example: str) -> EpicPolicy:
     document = read_epic(YAML, example)
     assert isinstance(document, EpicDocument), document
     return EpicPolicy(
+        path=Path('.red-thread', 'epics', document.frontmatter.id, EPIC_FILE),
         document=document,
         grounds=Grounds(),
         missing=document.frontmatter.cases,

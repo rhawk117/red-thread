@@ -31,17 +31,15 @@ class TitleGuard:
         if title.partition('=')[0] in self.options:
             raise UntitledError(taken=title)
 
+    def create_parameter(self, description: str) -> Parameter:
+        return Parameter(help=description, allow_leading_hyphen=True, validator=self.refuse_option)
+
 
 type PlanOption = Annotated[
     Path, Parameter(help='the plan.md that init printed, or the directory that holds it')
 ]
 type TitleOption = Annotated[
-    str,
-    Parameter(
-        help='what the ticket delivers, as one line',
-        allow_leading_hyphen=True,
-        validator=TitleGuard().refuse_option,
-    ),
+    str, TitleGuard().create_parameter('what the ticket delivers, as one line')
 ]
 type CaseOption = Annotated[
     tuple[str, ...], Parameter(help='a case under .red-thread/ the plan rests on; repeat it')

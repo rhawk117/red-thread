@@ -77,12 +77,12 @@ class EpicHarness:
     def ask(self, command: str, epic: Path) -> CliRun:
         return self.run(command, '--epic', str(epic))
 
-    def init(self, *case_ids: str) -> CliRun:
-        named = ('--title', EPIC_TITLE, '--base', BASE)
+    def init(self, *case_ids: str, title: str = EPIC_TITLE) -> CliRun:
+        named = ('--title', title, '--base', BASE)
         return self.run('init', '--root', str(self.root), *named, *name_cases(case_ids))
 
-    def open(self, *case_ids: str) -> Path:
-        return read_created(self.init(*case_ids))
+    def open(self, *case_ids: str, title: str = EPIC_TITLE) -> Path:
+        return read_created(self.init(*case_ids, title=title))
 
     def check(self, epic: Path) -> CliRun:
         return self.ask('check', epic)

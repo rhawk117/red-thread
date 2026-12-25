@@ -128,11 +128,12 @@ def place_tickets(fields: Mapping[str, TicketFields]) -> tuple[EpicTicket, ...]:
     )
 
 
+phrases = st.text(st.characters(categories=('L', 'P', 'S')), min_size=1, max_size=20)
 ticket_seeds = st.builds(
     TicketSeed,
     worktree=st.sampled_from(WORKTREES),
     delivers=words,
-    why=words,
+    why=phrases,
     resting=st.sampled_from(RESTING),
     picks=st.lists(st.integers(min_value=0, max_value=9), max_size=3).map(tuple),
     tails=st.lists(worktree_tails, min_size=1, max_size=3).map(tuple),

@@ -63,7 +63,7 @@ class CasePathError(PlanError):
         self.case_id = case_id
         self.name = name
         super().__init__(
-            f'case {name_case(alias, case_id)} is a path, and a plan names a case by its id. Give'
+            f'case {name_case(alias, case_id)} is a path, and a case is named by its id. Give'
             f' the id alone: {name}.'
         )
 

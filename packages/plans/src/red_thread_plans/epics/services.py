@@ -7,7 +7,7 @@ from red_thread_casefile.domain import CaseRecord, shorten_head
 from red_thread_casefile.services.casefile import EXCLUDED
 from red_thread_core.dto import DTO
 
-from red_thread_plans.domain import Frontmatter
+from red_thread_plans.domain import Frontmatter, find_state
 from red_thread_plans.epics.domain import EpicDocument, EpicFrontmatter
 from red_thread_plans.epics.errors import (
     EpicRejectedError,
@@ -26,6 +26,7 @@ from red_thread_plans.services import (
     gather_records,
     get_case_problem,
     get_ledgers,
+    trace_cases,
 )
 
 if TYPE_CHECKING:
@@ -97,7 +98,7 @@ class EpicPlanner:
         return (
             get_title_problem(opening.title)
             or get_branch_problem('base', opening.base)
-            or get_case_problem(self.shelf, opening.case_ids)
+            or get_case_problem(self.shelf, opening.case_ids, find_state(self.epic.path))
         )
 
     def open(self, opening: EpicOpening) -> Path:
@@ -161,10 +162,12 @@ class EpicPlanner:
         found = ((ticket.slug, self.read_plan(ticket)) for ticket in document.tickets)
         plans = {slug: plan for slug, plan in found if plan is not None}
         policy = EpicPolicy(
+            path=self.epic.path,
             document=document,
             grounds=create_grounds(get_ledgers(records)),
             outline=self.outline,
             missing=missing,
+            traced=trace_cases(self.shelf, missing),
             plans=plans,
             unclaimed=self.find_unclaimed(document),
             allows_retired=allows_retired,

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import pytest
 from red_thread_plans.domain import Frontmatter
 from red_thread_plans.errors import PlanShapeError
-from red_thread_plans.hints import suggest_fix
+from red_thread_plans.hints import PLAN_HINTS, suggest_fix
 from red_thread_plans.schemas import read_plan
 
 from tests.codec import YAML
@@ -17,6 +17,7 @@ from tests.plans.document.builders import (
     find_line_number,
     write_sound_plan,
 )
+from tests.plans.document.faults import FieldFault, find_key_line
 from tests.plans.document.harness import CASE_ID
 
 
@@ -25,18 +26,6 @@ class ShapeFault:
     name: str
     edits: tuple[tuple[str, str], ...]
     marks: tuple[pytest.MarkDecorator, ...] = ()
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class FieldFault:
-    name: str
-    line: str
-    fix: str
-    marks: tuple[pytest.MarkDecorator, ...] = ()
-
-    @property
-    def key(self) -> str:
-        return self.line.partition(':')[0]
 
 
 def plan_field_fault_cases() -> pytest.MarkDecorator:
@@ -70,10 +59,6 @@ def frontmatter_key_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('key', as_labelled_params(keys))
 
 
-def find_key_line(text: str, key: str) -> str:
-    return next(line for line in text.splitlines() if line.startswith(f'{key}:'))
-
-
 class TestFrontmatterFaults:
     @plan_shape_fault_cases()
     def test_a_frontmatter_unlike_the_one_init_wrote_is_refused_with_its_keys(
@@ -88,8 +73,7 @@ class TestFrontmatterFaults:
     def test_a_value_its_key_cannot_hold_is_named_with_its_line_and_what_to_write(
         self, fault: FieldFault
     ) -> None:
-        sound = write_sound_plan(CASE_ID)
-        text = edit_plan(sound, ((find_key_line(sound, fault.key), fault.line),))
+        text = fault.spoil(write_sound_plan(CASE_ID))
 
         refused = read_plan(YAML, text)
 
@@ -105,7 +89,7 @@ class TestFrontmatterFaults:
 
         assert isinstance(refused, PlanShapeError)
         assert refused.reason.startswith(f'line {find_line_number(text, "cases:")}: ')
-        assert refused.hint == suggest_fix('cases')
+        assert refused.hint == suggest_fix(PLAN_HINTS, 'cases')
 
     def test_a_key_init_did_not_write_is_named_with_its_line(self) -> None:
         text = edit_plan(write_sound_plan(CASE_ID), (('status:', 'owner: me\nstatus:'),))

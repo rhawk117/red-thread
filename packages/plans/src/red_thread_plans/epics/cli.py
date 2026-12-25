@@ -9,6 +9,8 @@ from red_thread_casefile.domain import STATE_DIRECTORY, build_case_id
 from red_thread_core.cli import EXIT_OK, run_app
 from red_thread_core.cli import create_app as create_shared_app
 
+from red_thread_plans.cli import INIT_OPTIONS as PLAN_INIT_OPTIONS
+from red_thread_plans.cli import TitleGuard
 from red_thread_plans.domain import EPIC_HOME
 from red_thread_plans.epics.domain import EPIC_FILE, EpicOpening
 from red_thread_plans.epics.factory import Epics
@@ -22,11 +24,14 @@ if TYPE_CHECKING:
     from cyclopts import App
 
 PROGRAM = 'redthread-epic'
+INIT_OPTIONS = (*PLAN_INIT_OPTIONS, '--base')
 
 type EpicOption = Annotated[
     Path, Parameter(help='the epic.md that init printed, or the directory that holds it')
 ]
-type TitleOption = Annotated[str, Parameter(help='the goal of the epic, as one line')]
+type TitleOption = Annotated[
+    str, TitleGuard(options=INIT_OPTIONS).create_parameter('the goal of the epic, as one line')
+]
 type BaseOption = Annotated[
     str, Parameter(help='the branch the work lands on, such as the default branch')
 ]

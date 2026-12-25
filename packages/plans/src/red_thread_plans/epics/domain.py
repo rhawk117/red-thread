@@ -63,6 +63,11 @@ class EpicTicket(DTO, frozen=True, kw_only=True, gc=False):
     def label(self) -> str:
         return f'ticket {self.slug}'
 
+    @property
+    def lines(self) -> tuple[Line, ...]:
+        reason = Line(number=self.line, text=self.dropped or '')
+        return (self.delivers, self.why, reason)
+
 
 class TicketFault(DTO, frozen=True, kw_only=True, gc=False):
     slug: str
@@ -75,6 +80,7 @@ class EpicDocument(DTO, frozen=True, kw_only=True, gc=False):
     sections: tuple[Section, ...] = ()
     tickets: tuple[EpicTicket, ...] = ()
     faults: tuple[TicketFault, ...] = ()
+    stray_ticket_line: Line | None = None
     stray: Line | None = None
 
     def find_section(self, title: str) -> Section | None:
@@ -82,12 +88,12 @@ class EpicDocument(DTO, frozen=True, kw_only=True, gc=False):
 
     @property
     def is_fully_read(self) -> bool:
-        return self.stray is None and not self.faults
+        return self.stray_ticket_line is None and not self.faults
 
     @property
     def unread_slugs(self) -> frozenset[str]:
         faulty = frozenset(fault.slug for fault in self.faults)
-        if self.stray is None:
+        if self.stray_ticket_line is None:
             return faulty
 
         named = chain.from_iterable(ticket.after for ticket in self.tickets)

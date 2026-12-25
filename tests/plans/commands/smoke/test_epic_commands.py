@@ -6,6 +6,7 @@ import pytest
 from red_thread_plans.domain import PLAN_FILE
 
 from tests.casefile.launcher.launcher import list_tree, snapshot
+from tests.params import as_labelled_params
 from tests.plans.commands.records import BOTTOM, TOP, edit_record
 from tests.plans.epics.builders import BASE, TITLE
 
@@ -23,6 +24,11 @@ def plan_name_escape_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize(
         'written', [pytest.param(written, id=name) for name, written in names.items()]
     )
+
+
+def swallowed_option_cases() -> pytest.MarkDecorator:
+    options = ('--base', '--case', '--root', '--slug', '--title', '--base=main')
+    return pytest.mark.parametrize('option', as_labelled_params({name: name for name in options}))
 
 
 class TestInit:
@@ -61,7 +67,7 @@ class TestInit:
         self, epics: EpicHarness, grounded: Path
     ) -> None:
         cases = ('--case', grounded.name, '--case', UNKNOWN_CASE)
-        reason = f'case {UNKNOWN_CASE} is not under .red-thread/'
+        reason = f'case {UNKNOWN_CASE} is not under {grounded.resolve().parent}/'
         self.assert_refused_without_a_file(epics, 1, reason, '--base', BASE, *cases)
 
     @pytest.mark.usefixtures('epic')
@@ -71,6 +77,27 @@ class TestInit:
         self.assert_refused_without_a_file(
             epics, 1, 'already exists', '--base', BASE, '--case', grounded.name
         )
+
+
+class TestTitle:
+    @swallowed_option_cases()
+    def test_an_option_in_the_place_of_the_title_is_refused_and_nothing_written(
+        self, epics: EpicHarness, grounded: Path, option: str
+    ) -> None:
+        before = list_tree(epics.root)
+
+        result = epics.init(grounded.name, title=option)
+
+        assert (result.code, result.out) == (1, '')
+        assert f'--title has no text, so {option!r} was read as the title' in result.err
+        assert list_tree(epics.root) == before
+
+    def test_a_title_may_start_with_a_dash(self, epics: EpicHarness, grounded: Path) -> None:
+        title = '--dry-run for the retry command'
+
+        epic = epics.open(grounded.name, title=title)
+
+        assert f'title: {title}\n' in epic.read_text(encoding='utf-8')
 
 
 class TestCheck:
@@ -161,6 +188,35 @@ class TestCheckFaults:
 
         assert (result.code, result.out) == (1, '')
         assert f'no file at {stacked.bottom.with_name("epic.md")}' in result.err
+
+
+class TestCheckedNames:
+    @pytest.fixture
+    def copied(self, stacked: StackedEpic) -> Path:
+        directory = stacked.epic.parent.with_name(f'{stacked.epic.parent.name}-2')
+        directory.mkdir()
+        return stacked.epic.copy_into(directory)
+
+    @pytest.fixture
+    def pathed(self, grounded: Path, stacked: StackedEpic) -> Path:
+        edit_record(stacked.epic, (f'C1: {grounded.name}', f'C1: {grounded}/case.md'))
+        return stacked.epic
+
+    def test_a_copy_of_an_epic_is_refused_with_the_id_of_its_own_directory(
+        self, epics: EpicHarness, copied: Path
+    ) -> None:
+        result = epics.check(copied)
+
+        assert (result.code, result.out) == (1, '')
+        assert f'write id: {copied.parent.name}.' in result.err
+
+    def test_a_case_named_by_its_path_is_refused_with_the_id_to_write(
+        self, epics: EpicHarness, grounded: Path, pathed: Path
+    ) -> None:
+        result = epics.check(pathed)
+
+        assert (result.code, result.out) == (1, '')
+        assert f'Give the id alone: {grounded.name}.' in result.err
 
 
 class TestPlanNames:

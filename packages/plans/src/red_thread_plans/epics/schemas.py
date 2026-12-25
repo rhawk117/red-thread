@@ -18,6 +18,7 @@ from red_thread_plans.epics.domain import (
 )
 from red_thread_plans.epics.errors import EpicShapeError
 from red_thread_plans.errors import PlanShapeError
+from red_thread_plans.hints import EPIC_HINTS, explain_fault, suggest_fix
 from red_thread_plans.schemas import split_document, write_scaffold
 
 if TYPE_CHECKING:
@@ -83,7 +84,8 @@ def read_epic(codec: Codec, text: str) -> EpicDocument | EpicShapeError:
 
     frontmatter = codec.decode(halves.front, EpicFrontmatter)
     if isinstance(frontmatter, MalformedDocumentError):
-        return EpicShapeError(reason=frontmatter.reason)
+        fault = explain_fault(codec, halves.front, frontmatter.reason)
+        return EpicShapeError(reason=fault.reason, hint=suggest_fix(EPIC_HINTS, fault.key))
 
     cuts = cut_tickets(halves.sections)
     read = tuple(read_ticket(codec, cut) for cut in cuts.parts)
@@ -92,7 +94,8 @@ def read_epic(codec: Codec, text: str) -> EpicDocument | EpicShapeError:
         sections=halves.sections,
         tickets=tuple(ticket for ticket in read if isinstance(ticket, EpicTicket)),
         faults=tuple(fault for fault in read if isinstance(fault, TicketFault)),
-        stray=next(iter(trim(cuts.preamble)), None),
+        stray_ticket_line=next(iter(trim(cuts.preamble)), None),
+        stray=halves.stray,
     )
 
 

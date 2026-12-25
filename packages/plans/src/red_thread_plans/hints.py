@@ -23,10 +23,10 @@ class FieldHint(DTO, frozen=True, kw_only=True, gc=False):
 
 class FieldFault(DTO, frozen=True, kw_only=True, gc=False):
     reason: str
-    hint: str | None = None
+    key: str | None = None
 
 
-FIELD_HINTS = (
+SHARED_HINTS = (
     FieldHint(key='id', fix="Write the name of this file's directory in quotes"),
     FieldHint(key='title', fix='Write the title in quotes'),
     FieldHint(key='status', fix='Write status: draft, status: accepted or status: done'),
@@ -34,6 +34,10 @@ FIELD_HINTS = (
     FieldHint(key='created', fix='Write the day init ran, such as created: 2026-11-26'),
     FieldHint(key='head', fix='Write the commit in quotes, such as head: "1234567", or null'),
     FieldHint(key='cases', fix='Write each case on its own line below cases: "  C1: <case-id>"'),
+    FieldHint(key='issue', fix='Write the URL gh printed when the issue was created, or null'),
+)
+PLAN_HINTS = (
+    *SHARED_HINTS,
     FieldHint(
         key='lights',
         fix=(
@@ -43,12 +47,15 @@ FIELD_HINTS = (
     ),
     FieldHint(key='branch', fix='Write the branch in quotes, or null for one named after the id'),
     FieldHint(key='epic', fix='Write the id of the epic in quotes, or null'),
-    FieldHint(key='issue', fix='Write the URL gh printed when the issue was created, or null'),
+)
+EPIC_HINTS = (
+    *SHARED_HINTS,
+    FieldHint(key='base', fix='Write the branch the work lands on in quotes, such as base: "main"'),
 )
 
 
-def suggest_fix(key: str) -> str | None:
-    return next((hint.fix for hint in FIELD_HINTS if hint.key == key), None)
+def suggest_fix(hints: Iterable[FieldHint], key: str | None) -> str | None:
+    return next((hint.fix for hint in hints if hint.key == key), None)
 
 
 def find_key_line(lines: Iterable[Line], key: str) -> Line | None:
@@ -75,5 +82,4 @@ def explain_fault(codec: Codec, text: str, reason: str) -> FieldFault:
     if line is None:
         return FieldFault(reason=reason)
 
-    hint = suggest_fix(line.text.partition(':')[0])
-    return FieldFault(reason=f'line {line.number}: {reason}', hint=hint)
+    return FieldFault(reason=f'line {line.number}: {reason}', key=line.text.partition(':')[0])

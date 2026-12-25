@@ -16,11 +16,12 @@ from red_thread_plans.epics.errors import (
     WorktreeCollisionError,
 )
 from red_thread_plans.errors import (
+    EmptyCasesError,
     EmptySectionError,
     MalformedIssueError,
     MissingSectionError,
-    NoCasesError,
     RetiredFindingError,
+    StrayTextError,
     UnknownCaseError,
     UnknownFindingError,
     WrongFindingKindError,
@@ -28,7 +29,7 @@ from red_thread_plans.errors import (
 
 from tests.casefile.ledger.builders import CASE_ID
 from tests.params import as_params
-from tests.plans.epics.builders import INTENT, WHY, create_fields
+from tests.plans.epics.builders import INTENT, TITLE, WHY, create_fields
 from tests.plans.epics.memory import (
     DOCS,
     EpicState,
@@ -121,6 +122,11 @@ def epic_text_fault_cases() -> pytest.MarkDecorator:
             issue_types=(MissingSectionError,),
         ),
         EpicCase(
+            name='text-above-the-first-heading',
+            state=edit_sound((f'# {TITLE}\n', f'# {TITLE}\n\nNo payment job is retried.\n')),
+            issue_types=(StrayTextError,),
+        ),
+        EpicCase(
             name='blank-intent', state=edit_sound((INTENT, ' ')), issue_types=(EmptySectionError,)
         ),
         EpicCase(
@@ -146,7 +152,7 @@ def epic_text_fault_cases() -> pytest.MarkDecorator:
         EpicCase(
             name='no-case-under-cited-findings',
             state=edit_sound((f'cases:\n  C1: {CASE_ID}', 'cases: {}')),
-            issue_types=(NoCasesError,),
+            issue_types=(EmptyCasesError,),
         ),
     )
     return pytest.mark.parametrize('case', as_params(faults))

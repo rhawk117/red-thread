@@ -29,7 +29,7 @@ from red_thread_plans.domain import (
     list_open_pairs,
 )
 from red_thread_plans.errors import PlanShapeError
-from red_thread_plans.hints import explain_fault
+from red_thread_plans.hints import PLAN_HINTS, explain_fault, suggest_fix
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -152,7 +152,7 @@ def decode_frontmatter(codec: Codec, text: str) -> Frontmatter | PlanShapeError:
     decoded = codec.decode(text, Frontmatter)
     if isinstance(decoded, MalformedDocumentError):
         fault = explain_fault(codec, text, decoded.reason)
-        return PlanShapeError(reason=fault.reason, hint=fault.hint)
+        return PlanShapeError(reason=fault.reason, hint=suggest_fix(PLAN_HINTS, fault.key))
 
     return decoded
 

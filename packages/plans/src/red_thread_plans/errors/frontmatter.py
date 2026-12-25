@@ -51,7 +51,7 @@ class NoCasesError(PlanError):
 class EmptyCasesError(PlanError):
     def __init__(self) -> None:
         super().__init__(
-            'cases in the frontmatter is empty. Write each case the plan rests on below it, as'
+            'cases in the frontmatter is empty. Write each case the work rests on below it, as'
             ' "  C1: <case-id>".'
         )
 
