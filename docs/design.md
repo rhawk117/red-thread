@@ -1,6 +1,6 @@
 # red-thread design
 
-Status on 2026-11-26: the direction is agreed, and steps 1 to 5 of the build order in section 11 are built. One real case ran from framing to a brief on 2026-11-21 (section 11, step 6). Planning is built through step 3 of its build order in section 13: the selection rename, the plan record and the plan page. On 2026-11-26 the code was split into three packages (core, casefile and plans), lanes became worktrees, and plans and cases link to each other (section 12). **Decided** marks a choice the owner made in a dialog. **Proposed** marks the designer's intent that the owner has not confirmed.
+Status on 2026-12-25: version 1 is built. Steps 1 to 5 of the build order in section 11 are built, and one real case ran from framing to a brief on 2026-11-21 (section 11, step 6). Of the build order for planning in section 13, steps 1 to 8 are built: the plan of one ticket, the interface agent, the epic, publishing to GitHub, bringing the issues in step after a revision, and the close step. Step 9, the first real epic, is the owner's to run, because it creates issues on GitHub. **Decided** marks a choice the owner made in a dialog. **Proposed** marks the designer's intent that the owner has not confirmed.
 
 ## How to read this
 
@@ -8,7 +8,7 @@ Status on 2026-11-26: the direction is agreed, and steps 1 to 5 of the build ord
 - Sections 4 to 7 are the contract for building it.
 - Section 8 describes `navigate`, the code navigation red-thread ships in `packages/navigate`, which replaced the external agentlens.
 - Section 9 lists the evidence, section 10 the prompting guidance for agent files, section 11 what is open and the build order, section 12 the decision log.
-- Section 13 describes planning: the plan, the epic and its tickets as GitHub issues, and what the implementation plugin reads. Steps 1 to 3 of its build order are built; the rest is proposed.
+- Section 13 describes planning: the plan, the epic and its tickets as GitHub issues, and what the implementation plugin reads. Steps 1 to 8 of its build order are built. What comes after version 1 is proposed.
 
 ## 1. Purpose
 
@@ -51,18 +51,20 @@ primary     target, thread list, your decisions    holds the rendered board, nev
 │ ├ lens scout   reads code structure  path:line @ commit
 │ ├ web scout    reads documentation     URL#heading @ version
 │ └ lab scout    runs one experiment     command + output
-└ skeptic   gets claims and citations only; tries to break them before an export
+├ skeptic   gets claims and citations only; tries to break them before an export
+└ drafter   gets one ticket's plan; returns its interface, checked   signatures, not code
 ```
 
 | Role | Agent file | Model | Limits |
 | --- | --- | --- | --- |
 | primary | none, it is the session | the session's model | never reads raw scout output when leads are in use |
-| lead | `agents/research-lead.md` | `claude-sonnet-5-5` | six jobs a round, two rounds |
+| lead | `agents/research-lead.md` | `claude-sonnet-5-6` | six jobs a round, two rounds |
 | code scout | `agents/swarm/code-sense.md` | `claude-haiku-5-5` | five tool calls, read-only |
 | lens scout | `agents/swarm/code-lens.md` | `claude-haiku-5-5` | 6,000 tokens of navigate output, read-only |
 | web scout | `agents/swarm/web-head.md` | `claude-haiku-5-5` | five tool calls, read-only |
-| lab scout | `agents/swarm/lab-rat.md` | `claude-sonnet-5-5` | one experiment per dispatch, in a git worktree |
-| skeptic | `agents/peer-review.md` | `claude-sonnet-5-5` | receives claims and citations, never the reasoning; read-only |
+| lab scout | `agents/swarm/lab-rat.md` | `claude-sonnet-5-6` | one experiment per dispatch, in a git worktree |
+| skeptic | `agents/peer-review.md` | `claude-sonnet-5-6` | receives claims and citations, never the reasoning; read-only |
+| drafter | `agents/blueprint.md` | `claude-opus-5-6` | the public surface of one ticket, checked in a git worktree that is thrown away; only when the owner asks |
 
 **Decided: depth is adaptive.** With one thread, the primary dispatches scouts itself and stops at a gate every two or three lookups. With two or more independent threads, each thread gets a lead. The owner approves the thread split in round zero, and at each gate chooses which threads advance, redirect or stop. Leads cost steering precision: a lead runs up to six lookups between gates.
 
@@ -75,7 +77,7 @@ Platform facts checked on 2026-11-21 against the Claude Code docs and one live p
 - A subagent can dispatch subagents. The docs give a default depth of three layers below the main conversation. The probe confirmed dispatch and a follow-up to the child through SendMessage.
 - **Changed 2026-11-21, after the real case:** a lead no longer follows up with a scout through SendMessage. In Claude Code 2.1.330 that call returns at once ("Resuming agent") and the answer arrives later as a message, which a subagent cannot wait for. All three follow-ups in the real case came back as a refusal ("my run has already ended") with the old report attached, and one lead slept and messaged the primary while it waited. A lead now briefs a fresh scout and puts what the first report established in the briefing, `SendMessage` is off its tool list, and each scout file says a message that arrives after its report is a new briefing. The primary still resumes a lead through SendMessage for a second round; that path is untested.
 - A type list in a subagent's `tools:` line, such as `Agent(a, b)`, is ignored. It applies only to an agent run as the main thread. "Dispatch only these agents" is therefore enforced by the prompt alone, unless a plugin-level PreToolUse hook on the Agent tool is added. That hook can see the target type and the prompt.
-- **Decided 2026-11-21: the roster is enforced by that hook.** `hooks/hooks.json` runs `hooks/roster.py` before every Agent call. The session may dispatch every agent, a lead may dispatch the four scouts, and a scout and the skeptic dispatch nobody. A dispatch outside the caller's roster is denied, and the reason names whom the caller may dispatch. A dispatch whose caller or target is not a red-thread agent is left alone, and so is any input the hook cannot read. The hook takes the caller from the `agent_type` field of its input, with or without the plugin prefix.
+- **Decided 2026-11-21: the roster is enforced by that hook.** `hooks/hooks.json` runs `hooks/roster.py` before every Agent call. The session may dispatch every agent, a lead may dispatch the four scouts, and a scout, the skeptic and the drafter dispatch nobody. A dispatch outside the caller's roster is denied, and the reason names whom the caller may dispatch. A dispatch whose caller or target is not a red-thread agent is left alone, and so is any input the hook cannot read. The hook takes the caller from the `agent_type` field of its input, with or without the plugin prefix.
 - Plugin-shipped agents ignore the `hooks`, `mcpServers` and `permissionMode` frontmatter fields.
 - A SubagentStop hook can block a subagent from stopping and send it feedback, which could enforce the report format later.
 - A workflow cannot pause for input, so a workflow fits inside one round and never across a gate.
@@ -448,7 +450,7 @@ Gaps: no study measures a current Haiku-class model on a custom navigation comma
 
 ## 10. Prompting by model tier
 
-**Decided:** agent prompts are written for the model that runs them, from Anthropic's own guidance. The Haiku 5.5 and Sonnet 5.5 pages below were read as raw text on 2026-11-21; the other sources were fetched by a scout. Anthropic's own caveat applies to all of it: "Where a technique names a specific model, treat it as measured on that model and re-check it against your own evals."
+**Decided:** agent prompts are written for the model that runs them, from Anthropic's own guidance. The Haiku 5.5 and Sonnet 5.5 pages below were read as raw text on 2026-11-21, and the Sonnet 5.6 and Opus 5.6 pages on 2026-12-25; the other sources were fetched by a scout. Anthropic's own caveat applies to all of it: "Where a technique names a specific model, treat it as measured on that model and re-check it against your own evals."
 
 ### All current models
 
@@ -475,7 +477,33 @@ Source: Prompting Claude Haiku 5.5, <https://platform.claude.com/docs/en/build-w
 | At `low` and `medium` it "sometimes reports a code change as done without running a check." | A Haiku lab scout has to return the command and its output, or it is the wrong model for that job. |
 | "Existing Claude Haiku 4.5 prompts should perform well without changes, unless they ask the model to write its reasoning in the response." | The agentlens evaluation prompts (agentlens is the tool navigate replaced) carry over, but its numbers are from Haiku 4.5 and need a rerun. |
 
-### Sonnet 5.5: the lead, and the candidates for skeptic and lab scout
+### Sonnet 5.6: the lead, the skeptic and the lab scout
+
+Source: Prompting Claude Sonnet 5.6, <https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6>.
+
+**Changed 2026-12-25:** the three agents moved from Sonnet 5.5 to Sonnet 5.6 with their prompts unchanged, because the page says to do it in that order. The Sonnet 5.5 notes below still say why the prompts read as they do.
+
+| What the page says | What it means here |
+| --- | --- |
+| "Run your existing prompts first. Then, add text from this guide only where you see the behavior it describes." | The three files keep their text until a run shows a fault. |
+| `medium` is the default, where Sonnet 5.5's was `high`, and the model "works more thoroughly than Claude Sonnet 5.5 and can use more tokens on the same task", around 10 percent more cost at default levels. | Each file names its effort, so the new default changes nothing. The lead and the skeptic stay at `high`. If their cost climbs, `medium` is the first thing to try. |
+| It "sometimes makes many search and fetch calls to answer one question." | The job budgets in the lead's and the skeptic's files are the guard, so they stay. |
+| It "sometimes leaves out important details when it reports on its work." | The report formats already ask for what was not reviewed, assumed or run. |
+| It "can keep calling tools until the context window fills, then stop without a final message", on very long tasks. | `maxTurns` ends a run before that. |
+
+### Opus 5.6: the interface drafter, and the primary
+
+Source: Prompting Claude Opus 5.6, <https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6>. The skills run in the owner's session, which is usually an Opus model, so the page bears on them as well.
+
+| What the page says | What it means here |
+| --- | --- |
+| Start at `medium`, the default. | `blueprint` runs at `medium`: its task is bounded and has a checker. |
+| It can stop to check in more often than the work needs. | A subagent cannot ask, so `blueprint` makes the likeliest choice and lists it under Choices, where the owner settles it. The skills name the gates where they stop. |
+| It "can spend a long time running tests, builds, and scripts." | `blueprint` checks the files it wrote and the callers it changed, not the whole project. |
+| It "writes more concisely than Claude Opus 5.5", and outdated style rules make its writing harder to read. | No file asks for fewer words than the content needs. Limits are given only where a reader has one, such as 40 lines for an interface. |
+| "A prompt that asks the model to write its reasoning in the response can be refused." | Reports ask for choices and evidence, never for the reasoning behind them. |
+
+### Sonnet 5.5: what the lead, the skeptic and the lab scout were written for
 
 Source: Prompting Claude Sonnet 5.5, <https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5>.
 
@@ -514,8 +542,8 @@ Source: the Claude Code docs on subagents, skills and best practices, fetched by
 1. Scouts: `effort: medium`, short prompts, numbered steps, a reason attached to each constraint, two or three varied examples, and plain wording with no capitals for emphasis. The existing files already follow most of this.
 2. Web scout: the brief gains the current date.
 3. Lead: stays at `high`, is told to write only its thread file, and writes scout briefs that carry an objective, an output format, the sources to use and the boundaries.
-4. Lab scout: Sonnet 5.5 at `medium`, with the scope wording above. A Haiku version is tested against it before it replaces it.
-5. Skeptic: Sonnet 5.5 at `high`, a fresh context, and a rubric per claim.
+4. Lab scout: Sonnet (5.6 since 2026-12-25) at `medium`, with the scope wording above. A Haiku version is tested against it before it replaces it.
+5. Skeptic: Sonnet (5.6 since 2026-12-25) at `high`, a fresh context, and a rubric per claim.
 6. Every file is run on its model before it ships.
 
 ## 11. Open items and build order
@@ -894,11 +922,39 @@ Made by the owner on 2026-11-27. Time handling was spread out: the clock sat in 
 | Errors | `InvalidTimestampError` is gone: a bad `created` is a `MalformedFrontmatterError`, and a bad round day a `MalformedRoundError` |
 | Tests | `tests/core/timekeeping` holds the fixed clock, `MOMENT`, `DAY` and the `days` and `moments` strategies every test tree imports |
 
+### 2026-12-25: version 1 of planning finished
+
+The owner asked for the plugin to be finished end to end without being asked along the way, and said that it is for Opus 5.6 and the newer models. The choices below are the builder's, within what the owner decided on 2026-11-25 and 2026-11-26. None has been confirmed in a dialog.
+
+| Subject | Choice and reason |
+| --- | --- |
+| Scope | what version 1 still lacked: the interface agent, publishing, bringing issues in step, the close step and the epic. Briefs, routing, events and the retrospective stay after version 1, as decided on 2026-11-25 |
+| Models | `research-lead`, `peer-review` and `lab-rat` moved to `claude-sonnet-5-6` with their prompts unchanged, and the interface agent is written for `claude-opus-5-6`, which replaces Opus 5.5 in the decision of 2026-11-25. The lookup scouts stay on `claude-haiku-5-5`, the newest Haiku |
+| Epic file | one Markdown file, `.red-thread/epics/<epic-id>/epic.md`, in the format the owner chose for the plan and the case file: frontmatter for the scripts, sections for people, and one `yaml` block per ticket. It holds the cut (what each ticket delivers, why, its paths, its worktree and its order) and nothing a ticket promises, which stays in the ticket's plan. The two name each other through `plan` and `epic`, and `check` refuses either half without the other: it also looks through `.red-thread/tickets/` for a plan that names the epic and that no ticket names |
+| What `check` proves | that publishing will not stop halfway. An epic's `check` loads each accepted plan as strictly as the plan's own `check`, and refuses an issue or a branch that two tickets share, a title GitHub would refuse, a heading that is unknown or repeated, and a code block that never closes. A heading inside a code block is text |
+| Owned paths | a path without a wildcard covers itself and everything below it, because a session told that it owns `src/jobs` writes in that directory. Rejected: matching the bare path only, which let two worktrees own a directory and a file inside it |
+| Epic code | in `packages/plans`, as `red_thread_plans.epics`, with its own launcher `bin/redthread-epic`. Rejected: a package of its own, because an epic is checked and published through its tickets' plans |
+| Who changes GitHub | the scripts read GitHub, write the bodies under `out/` and print the `gh` commands. The skill runs them after the owner's approval. Rejected: a script that creates issues itself, which puts an outward step behind a command that is already approved, and hides what it is about to do |
+| Publishing in runs | an address exists only once its issue does, so `publish` prints what can be done now, and is run again until it prints nothing: the epic's issue, then the tickets, then the links between them. Running it on a finished epic changes nothing, so the same command brings the issues in step after a revision |
+| When a ticket is published | once it and every ticket below it in its stack have an accepted plan. The epic's issue lists all tickets from the start |
+| Ticket body | budget 120 lines that are not blank. The findings are given as they stood at the commit the plan was written at, with no check of their citations against today's tree, so a body changes only when its plan does. A body over the budget is refused, and so is a title, a body or the reason of a dropped ticket that holds something that looks like a secret. In a code sample a type after a colon (`password: SecretStr`, `tokens: list[str]`) is not one, or no interface with a password in it could be published. A default behind the type is one, and so is what is left of a private key when only its first line was replaced. The block a program reads is YAML, not JSON as section 13 first said, to match every other file |
+| A finding of another commit | the issue says at which commit the finding was recorded, and not `lead`, which is a word of the case file. A decision of the owner holds at every commit, so nothing is said beside it |
+| A finding replaced after a ticket landed | the ticket keeps the finding id it was built on, and the epic's issue says that the finding was replaced. Until a ticket has landed, `check` refuses the old id, because the work still to do would rest on it. Rejected: changing the `why` of finished work to the new finding, which records a reason nobody had |
+| A ` #` in a YAML value | refused with its line in every file the plugin reads, where a plain value has a space in it or the `#` touches a word. YAML starts a comment there, so `delivers: Fix #12 for good` would have put "Fix" in the issue without a word. A real comment after a one-word value is still a comment |
+| Losing somebody's edit | publishing replaces the body, and the body says so. Its last line is a comment with a digest of the rest, so `publish` can tell the text it wrote from one that somebody edited on GitHub, and notes the second. Rejected: comparing the old body with the new one, which shows every revision of the plan as somebody's edit |
+| Moved and closed issues | an issue that GitHub answers for under another address, and one that is closed while its file is not done, get a note and no command: which of them is right is the owner's to say. `in step` is printed only when nothing waits and there is no note |
+| `head` on a revision | moves to the commit the cases were checked at again. It stayed at the day of `init` at first, so the interface preview of a revised plan was checked against old code, and a finding newer than the plan reached the issue as a `lead` |
+| Closing | a ticket has landed when its pull request merged into the epic's base, or into a branch that itself landed at or after that. A pull request that is open, missing or closed without merging keeps its ticket and the epic open. After a ticket is done the epic is published again, because the ticket above it has a new base. An epic whose tickets were all dropped closes as not planned |
+| The interface agent | `blueprint`. It works at the plan's commit, writes the surface where it would live, changes the callers that have to change, and runs the project's type checker over both. It says how far it got: `types`, `syntax` or `none`. It may install locked dependencies inside its worktree, which is how it gets the toolchain. The offer sits before the review, so that the review reads the interface |
+| Skills | `epic` is the seventh skill the owner can call, and `publish-issues` (under `skills/agents/`, not a command) is shared by `game-plan`, `epic` and `course-correction`, so that the approval is worded once |
+| Lights off | `course-correction` publishes nothing while the owner is away: an issue that fell behind is listed with what waits |
+| Leftover worktrees | the session that dispatched `lab-rat` or `blueprint` removes the worktree the result names, and its branch. Three headless probes on 2026-12-25 showed that Claude Code keeps a worktree whose agent wrote a file or only checked out another commit, so both agents always leave one. Rejected: an agent that puts its worktree back before it returns, because `git reset --hard` was refused in the probe and `git clean` would delete the sandbox's placeholders |
+
 ## 13. Planning
 
 **Changed 2026-11-26** (section 12, "one ticket per plan, in Markdown"): a plan is now the Markdown plan of one ticket, `.red-thread/tickets/<plan-id>/plan.md`, started by `redthread-plan init` and checked by `redthread-plan check`. "The plan file" below describes it. The JSON plan record, its revisions, the plan page, worktrees and stacks in a plan, and the board's links to plans described further down are superseded, and their code is gone. They stay here as the record of what was built.
 
-Added 2026-11-25. Section 12 records what the owner decided. The build order at the end says which steps are built; everything else here is **Proposed**.
+Added 2026-11-25. Section 12 records what the owner decided. The build order at the end says which steps are built: version 1 is, and what comes after it is **Proposed**.
 
 **Changed 2026-11-26** (section 12): a plan lives in `.red-thread/plans/<plan-id>/`, not in a case, and rests on one or more cases through aliases. "Lane" is now "worktree", and an acceptance sentence is now a criterion `{criterion, required_by}`. The `plan` command is `bin/redthread-plan` with `init`, `revise` and `render`. The text below uses the new names.
 
@@ -924,8 +980,8 @@ red-thread ends at a published ticket and its briefs. The implementation plugin 
 | Artifact | Record | The owner reads | Read by |
 | --- | --- | --- | --- |
 | Plan | `.red-thread/tickets/<plan-id>/plan.md`, one Markdown file per ticket, edited in place, beside the cases it rests on (changed 2026-11-26; until then `.red-thread/plans/<plan-id>/r<n>.json`) | the file itself | the owner and `peer-review` |
-| Epic | a parent issue | the issue and GitHub's sub-issue progress | the retrospective |
-| Ticket | a sub-issue: prose, then one fenced JSON block under a `red-thread ticket v1` summary | the issue | the implementation plugin, through `gh issue view` |
+| Epic | `.red-thread/epics/<epic-id>/epic.md`, published as a parent issue | the file at the gate, then the issue and GitHub's sub-issue progress | the retrospective |
+| Ticket | a sub-issue, or an issue of its own for a plan with no epic: prose, then one fenced YAML block under a `red-thread ticket v1` summary | the issue | the implementation plugin, through `gh issue view` |
 | Brief | `briefs/T<n>.md` in the ticket's worktree: YAML frontmatter, then the body | the page when the ticket starts | the subagent the brief names |
 | Events | a JSONL file the implementation plugin's hooks append to, summarised in an issue comment when the ticket closes | status and elapsed time on the page | the retrospective |
 
@@ -985,6 +1041,8 @@ The plans package is the only writer of a plan. `revise` reads one JSON document
 
 **Changed 2026-11-26** (section 12, "one ticket per plan, in Markdown"): after the interview the skill sizes the work by `break-it-down`, and when it is more than one ticket the owner picks the one the plan covers. It runs `init`, writes the body into `plan.md` as `references/plan.md` says, and runs `check` with the consistency check. At the gate, Change tickets became Change the tasks. Accepting sets `status: accepted` and `lights` in the frontmatter and runs `check` again. No board is drawn again and nothing is published.
 
+**Changed 2026-12-25** (section 12, "version 1 of planning finished"): the skill offers the interface preview with the review, in one dialog, and runs the preview first. After the gate it offers to publish. When the interview shows more than one ticket, it offers an epic beside picking one ticket, and it plans the tickets an epic hands it.
+
 ### Risks
 
 Each risk states the risk, a signal someone can observe, and the tickets it touches. The handlings are:
@@ -1017,6 +1075,8 @@ A fork in the road while a plan's work runs goes to `course-correction`, built 2
 
 Optional, per ticket, by a dedicated agent written for Opus 5.5 and not yet named. It writes the public surface only: signatures, types, error cases and the names of the tests. It type-checks them in a scratch worktree that is thrown away and returns the text for the plan record, so the preview is known to compile and nothing lands in the repository. The preview shows on the page and in the issue. A worktree may open with a ticket that lands the interfaces and their failing tests, so the bottom pull request of the stack is the contract. Internals stay out, because detail fixed this early is wrong often enough to cost more than it saves.
 
+**Built 2026-12-25** as `agents/blueprint.md`, for Opus 5.6. It takes PLAN, HEAD and NAVIGATE, moves its worktree to the plan's commit, writes the signatures with placeholder bodies where they would live, and changes the callers that have to change, so the type checker reads both sides. It gets the toolchain by installing the locked dependencies inside the worktree. With no type checker it falls back to a parser, and with neither it says that nobody checked. The text goes into the plan's `Interface` section, an optional heading after Approach, and from there into the issue.
+
 ### The epic on GitHub
 
 - The epic is a parent issue, and each ticket a sub-issue created with `gh issue create --parent`. Order is `--blocked-by`. Both need gh 2.94.0 or later.
@@ -1027,9 +1087,15 @@ Optional, per ticket, by a dedicated agent written for Opus 5.5 and not yet name
 - GitHub reports the rollup itself, as `sub_issues_summary.percent_completed`.
 - Closing is explicit. Closing keywords are read only when a pull request targets the default branch, and the stacked pull request pages say nothing about them, so a close step checks that each ticket's pull request has merged, runs `gh issue close` for the ticket and then the epic, and reports what it could not close. The step is part of the game-plan skill in version 1, and the retrospective takes it over.
 
+**Built 2026-12-25** as `redthread-plan publish` and `close`, `redthread-epic publish` and `close`, and the skill `publish-issues`. The commands read GitHub through `gh`, write each body under `out/` and print the `gh` commands that would bring GitHub in step, with what waits and why. The skill shows them, asks once and runs them, and the same command is run again until it prints no command. The map from ticket to issue is the `issue` key of each plan and of the epic, not a file in the case. A body reads, in order: the intent, where it was written from, whether the owner is there, Done when (the criteria), Where it sits (branch, base, place in the stack, owned paths), the approach, the interface, invariants, non-goals, tasks, the signals to stop on, the findings it rests on, and a folded YAML block for a program. A comment that nobody sees in the rendered issue ends it, with a digest of the text above.
+
+### The epic file
+
+**Built 2026-12-25.** `redthread-epic init --title T --base B --case ID` writes `.red-thread/epics/<epic-id>/epic.md`, the `epic` skill writes its body, and `redthread-epic check` reads it with its cases and its tickets' plans. The sections are Intent, Non-goals, Tickets and Changes. A ticket is a `### slug` heading over one `yaml` block with `delivers`, `why`, `worktree`, `owns`, `after`, `plan` and `dropped`. Check refuses a `why` that rests on no decision or known, a dependency that crosses worktrees or runs in a circle, two worktrees that could change the same path, two tickets with one issue or one branch, an accepted plan that is not sound, and a plan and a ticket that do not name each other. A dropped ticket keeps its block, because that is the only record of the issue to close.
+
 ### Worktrees and stacks
 
-**Changed 2026-11-26:** worktrees and stacks belong to the epic, whose skill is not built, and no longer to a plan.
+**Changed 2026-11-26:** worktrees and stacks belong to the epic and no longer to a plan. Since 2026-12-25 `redthread-epic check` prints each worktree's stack, and `break-it-down` holds the rules for cutting them.
 
 A worktree is one git worktree and one stack (called a lane until 2026-11-26). Tickets that depend on each other share a worktree and become one pull request each, bottom up. Worktrees that own disjoint files run in parallel. The plan records only `worktree` and position. In version 1 the owner creates the worktrees and runs `gh stack`; later that belongs to the implementation plugin. A ticket that cannot keep its files apart from another worktree joins that worktree.
 
@@ -1086,16 +1152,17 @@ Not verified: no study was found of padded options in agent plans or of interfac
 
 ### Open
 
-- Section 10 has no guidance for an agent file written for Opus 5.5.
-- How the interface agent's scratch worktree gets the project's toolchain, and what it checks in a language with no type checker.
-- The line budget for a ticket body.
+- `blueprint` ran once headless on 2026-12-25 (Opus 5.6 at `medium`, `claude -p --plugin-dir`, $0.80 with its Haiku primary, 4 minutes) on a scratch plan in a clone of this repository: a `list` command for `redthread-casefile`. It reached `types`: it installed the locked dependencies, proved with a wrong type put in on purpose that ty read its files, and ran the 140 tests of the commands it changed. It settled eight open choices and listed each with its reason, and it found that cyclopts refuses the obvious signature, which no type checker shows. It drafted no private helper. It has not run from a real game-plan session.
+- No epic has been published to GitHub. The commands ran against a stand-in for `gh` that keeps issues in memory and in a file, and the flags were read from the help of gh 2.106.1.
+- Whether 120 lines is the right budget for a ticket body. A real ticket has to show it.
+- An epic has no review of its own. Each ticket's plan is reviewed, and the cut is checked by the script and by the owner at the gate.
 - Which session republishes the page, and from what, when the case directory is in another checkout.
 - Which plugin owns the retrospective. It reads execution events and reasons like an investigation.
 - Whether a skill can dispatch another plugin's subagent by name. The docs do not say; a run has to confirm it.
 - Whether a closing keyword takes effect after GitHub retargets a stacked pull request onto the default branch.
-- The names of the routing agent and the interface agent.
+- The name of the routing agent.
 - `plan.html` links each board as `../../<case-id>/board.html`, and a board links its plans as `../plans/<plan-id>/plan.html`. On a page published through the Artifact tool neither link opens, and `plan.json` has no field for the published page, so a later session publishes a new artifact. The game-plan skill says so when it offers to publish.
-- `peer-review`'s plan briefing ran once headless on 2026-11-26 (Sonnet 5.5, `claude -p --plugin-dir`, $0.33, 2 turns of the primary) against a scratch plan with one criterion planted that its finding did not support. The report kept the plan format and listed 8 findings, the planted criterion first, each with a finding id or a `path:line`. One line of text followed the report, from the agent or from the primary that relayed it. It ran `check` and `git ls-files`, both on its allowed list. It has not run from a real game-plan session, and its Risks check, added the same day, has not run at all.
+- `peer-review`'s plan briefing ran once headless on 2026-11-26 (Sonnet 5.5, `claude -p --plugin-dir`, $0.33, 2 turns of the primary) against a scratch plan with one criterion planted that its finding did not support. The report kept the plan format and listed 8 findings, the planted criterion first, each with a finding id or a `path:line`. One line of text followed the report, from the agent or from the primary that relayed it. It ran `check` and `git ls-files`, both on its allowed list. On 2026-12-25 it ran again on Sonnet 5.6, together with `lab-rat` ($0.44 for the two), on the scratch plan `blueprint` had worked from, with a time limit planted that no finding sets. It listed five findings, the planted one among them, and named five risks, each with a signal, the tasks it touches and a `path:line`: the first run of its Risks check. `lab-rat` checked out the commit, ran the command in its worktree and wrote nothing outside it. Neither has run from a real game-plan session.
 
 Build order for version 1:
 
@@ -1105,11 +1172,11 @@ Build order for version 1:
 | 2. The plan record, the `plan` command and its checks: traceability, cycles and lane collisions | built 2026-11-25 |
 | 3. The plan page | built 2026-11-25 |
 | 3a. Core, casefile and plans packages; worktrees; criteria; cases by alias; `bin/redthread-plan`; the page's grounds, changes and terms; the rail and columns layout; links between plans and boards | built 2026-11-26 |
-| 4. The interface agent | not started |
-| 5. The game-plan skill: draft, the interface offer, the optional review, the risk dialog and the gate | built 2026-11-26, before step 4, without the interface offer; course-correction built the same day |
-| 6. Publishing: the ticket body, issues, sub-issues and dependencies | not started |
-| 7. Syncing a revision | not started |
-| 8. The close step | not started |
-| 9. The first epic: plan the work below with version 1 and run it through plain sessions | not started |
+| 4. The interface agent | built 2026-12-25 as `blueprint` |
+| 5. The game-plan skill: draft, the interface offer, the optional review, the risk dialog and the gate | built 2026-11-26, before step 4; course-correction built the same day; the interface offer added 2026-12-25 |
+| 6. Publishing: the ticket body, issues, sub-issues and dependencies | built 2026-12-25, with the epic file and the `epic` skill |
+| 7. Syncing a revision | built 2026-12-25: `publish` run again after the change |
+| 8. The close step | built 2026-12-25 |
+| 9. The first epic: plan the work below with version 1 and run it through plain sessions | not started: it creates issues on GitHub, so the owner starts it |
 
 After version 1: ticket start with briefs and the routing agent, the event schema with status on the page, and the retrospective.

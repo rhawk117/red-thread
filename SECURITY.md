@@ -31,7 +31,7 @@ Reports are most useful when they involve one of these areas.
 | --- | --- |
 | Hooks and executables | Unsafe subprocess execution, command injection, unexpected side effects, access outside intended paths |
 | Skills, commands, agents and workflows | Instructions that lead to unsafe tool use, disclose sensitive data or bypass expected user approval |
-| Case files and published pages | A secret that reaches a case file or a page unredacted, a citation check that reads outside the repository, a page that loads a script without an integrity hash |
+| Case files, published pages and issues | A secret that reaches a case file, a page or an issue body unredacted, a command that changes GitHub without the owner's approval, a citation check that reads outside the repository, a page that loads a script without an integrity hash |
 | Plugin manifests and configuration | Unsafe defaults, path traversal, unintended component loading, insecure handling of environment variables |
 | Dependencies and releases | Compromised packages, vulnerable transitive dependencies, tampered artifacts, weaknesses in CI and release automation |
 
@@ -62,13 +62,15 @@ These checks find issues covered by their advisory sources and configured polici
 
 ## What the plugin's hooks do
 
-The plugin ships one hook. `hooks/hooks.json` runs `hooks/roster.py` before every Agent tool call. The script reads the call and prints a decision. It refuses a dispatch only when a red-thread agent dispatches another red-thread agent outside its roster: a lead may dispatch the four scouts, and a scout or the skeptic dispatches nobody. A dispatch whose caller or target is not a red-thread agent is left alone. When the hook cannot read its input, or cannot run at all, the dispatch goes ahead. It is not a permission control: it does not run or approve commands, and it does not replace the permission prompts of Claude Code.
+The plugin ships one hook. `hooks/hooks.json` runs `hooks/roster.py` before every Agent tool call. The script reads the call and prints a decision. It refuses a dispatch only when a red-thread agent dispatches another red-thread agent outside its roster: a lead may dispatch the four scouts, and a scout, the skeptic or the interface drafter dispatches nobody. A dispatch whose caller or target is not a red-thread agent is left alone. When the hook cannot read its input, or cannot run at all, the dispatch goes ahead. It is not a permission control: it does not run or approve commands, and it does not replace the permission prompts of Claude Code.
 
 ## Local working state
 
 A case's working files live in `.red-thread/<case-id>/` at the root of the repository under investigation: the case record, the ledger, the thread files, the rendered board and the exported outputs. Entries quote lines of code and command output, and either can hold a secret. The case-file script redacts the secret patterns it knows from every free-text field before it stores an entry, which lowers that risk and does not remove it. When a case is created, the script adds `.red-thread/` to git's local exclude file (`info/exclude`), so the directory stays out of git without a commit, and a careless `git add -A` cannot ship it. Never commit it or move the exclusion into a tracked `.gitignore`.
 
 A case stays on the machine unless its owner chooses at framing to publish it. A published case is a private page on claude.ai that holds what the board holds, and comments on that page are read back into the case as entries. The page, local or published, loads its stylesheet build and its diagram library from cdnjs at pinned versions with integrity hashes.
+
+Plans live in `.red-thread/tickets/` and epics in `.red-thread/epics/`, under the same exclusion. Publishing one creates GitHub issues that quote the findings a plan rests on, and on a public repository anyone can read them. The scripts read GitHub through `gh`, write each issue body to a file and print the commands that would send it. They change nothing on GitHub themselves, and they refuse a title, a body or a closing comment that matches a secret pattern they know. A type after a colon in a code sample, such as `password: SecretStr`, is let through. The skill shows what would be sent, says who could read it, and runs the commands only after the owner approves.
 
 ## Guidance for users
 
