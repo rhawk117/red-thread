@@ -47,6 +47,7 @@ RISKS = f"""- R1: The count is lost on a restart.
 SPARSE = {'Intent': INTENT, 'Approach': APPROACH, 'Acceptance': CRITERION, 'Tasks': TASK}
 FULL = {
     **SPARSE,
+    'Intent': f'{INTENT} It leaves C1.e2 open.',
     'Interface': INTERFACE,
     'Invariants': INVARIANT,
     'Non-goals': NON_GOAL,
@@ -98,14 +99,21 @@ def ticket_place_cases() -> pytest.MarkDecorator:
         says=('cut from `main`', '1 of 3'),
         leaves_out=('on top of', 'the default branch'),
     )
-    return pytest.mark.parametrize('placing', as_params((alone, stacked, first)))
+    typed = Placing(
+        name='on-a-ticket-with-a-type-in-its-title',
+        place=PLACE.replace_with(below='Return a List<Job>'),
+        says=(r'"Return a List\<Job>"',),
+    )
+    return pytest.mark.parametrize('placing', as_params((alone, stacked, first, typed)))
 
 
 def create_ledgers() -> dict[str, CaseLedger]:
     kept = create_finding(finding_number=1, kind='known', text=KEPT)
-    uncited = create_finding(finding_number=2, kind='open', text='the log is rotated')
+    waiting = create_finding(finding_number=2, kind='open', text='the log is rotated')
+    uncited = create_finding(finding_number=3, kind='open', text='the worker has two threads')
     capped = create_finding(finding_number=1, kind='decision', text=CAPPED, source='user')
-    return {'C1': CaseLedger(findings=(kept, uncited)), 'C2': CaseLedger(findings=(capped,))}
+    held = CaseLedger(findings=(kept, waiting, uncited))
+    return {'C1': held, 'C2': CaseLedger(findings=(capped,))}
 
 
 def read_ticket(sections: Mapping[str, str]) -> PlanDocument:
@@ -194,8 +202,8 @@ class TestTicketBody:
     def test_each_cited_finding_is_explained_once(self, full_body: str) -> None:
         cited = sorted(set(FINDING_ID.findall(full_body)))
 
-        assert cited == ['C1.e1', 'C2.e1']
-        assert [len(list_finding_lines(full_body, finding_id)) for finding_id in cited] == [1, 1]
+        assert cited == ['C1.e1', 'C1.e2', 'C2.e1']
+        assert [len(list_finding_lines(full_body, name)) for name in cited] == [1, 1, 1]
 
     def test_a_finding_id_leads_to_the_finding_of_its_own_case(self, full_body: str) -> None:
         (kept,) = list_finding_lines(full_body, 'C1.e1')

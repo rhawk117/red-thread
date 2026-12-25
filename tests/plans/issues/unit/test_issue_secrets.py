@@ -1,4 +1,4 @@
-"""A secret in a title, or in the reason a ticket was dropped, stops the commands that send it."""
+"""A secret in a title, a finding or the reason of a drop stops the commands that send it."""
 
 from typing import TYPE_CHECKING
 
@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from tests.plans.issues.unit.harness import PublisherHarness
 
 TOKEN = 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'
+MARKED_KEY = 'sk-ant-' + '_a1B2c3D4-_e5F6g7H8-_i9J0k1L2_-m3N4'
 
 
 @pytest.mark.usefixtures('warm_publisher')
@@ -57,3 +58,24 @@ class TestSecretsInArguments:
 
         with pytest.raises(SecretInIssueError, match=f'the reason ticket {DOCS} was dropped'):
             epic.publisher.publish()
+
+
+@pytest.mark.usefixtures('warm_publisher')
+class TestSecretsInFindings:
+    keys = st.from_regex(r'sk-ant-[A-Za-z0-9_-]{24,40}', fullmatch=True)
+
+    def state_finding(self, text: str) -> PublisherHarness:
+        harness = create_publisher_harness(*ACCEPTED)
+        harness.reword_first_finding(text)
+        return harness
+
+    @pytest.mark.regression
+    @given(key=keys)
+    @example(key=MARKED_KEY)
+    def test_a_key_that_markdown_would_escape_is_never_sent(self, key: str) -> None:
+        harness = self.state_finding(f'the worker signs in with {key}')
+
+        with pytest.raises(SecretInIssueError, match=f'the body of plan {PLAN_ID}'):
+            harness.publisher.publish()
+
+        assert harness.bodies.files == {}

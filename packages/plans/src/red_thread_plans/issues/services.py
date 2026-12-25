@@ -7,11 +7,13 @@ from typing import TYPE_CHECKING
 
 from red_thread_casefile.views import Annotator
 from red_thread_core.dto import DTO
+from red_thread_core.writers.escapes import unescape
 
 from red_thread_plans.issues.commands import write_creation, write_drop
 from red_thread_plans.issues.domain import IssueDraft, Report, TicketPlace
 from red_thread_plans.issues.errors import UnpublishedError
 from red_thread_plans.issues.landing import ClosePolicy, LandingPolicy, sort_merged
+from red_thread_plans.issues.markup import MarkupPolicy
 from red_thread_plans.issues.policy import BodyPolicy, SyncPolicy, get_standing_problem
 from red_thread_plans.issues.redaction import SecretPolicy
 from red_thread_plans.issues.schemas import FindingScribe, TicketWriter
@@ -28,8 +30,9 @@ if TYPE_CHECKING:
     from red_thread_core.redaction import SecretPatterns
     from red_thread_core.store import PageStore
 
+    from red_thread_plans.errors import PlanError
     from red_thread_plans.issues.domain import IssueWording, Step, TrackedIssue
-    from red_thread_plans.issues.errors import IssueOverBudgetError, SecretInIssueError
+    from red_thread_plans.issues.errors import SecretInIssueError
     from red_thread_plans.issues.landing import Pulls
     from red_thread_plans.issues.store import IssueTracker
     from red_thread_plans.services import Checked, Planner
@@ -45,6 +48,11 @@ class IssuePage(DTO, frozen=True, kw_only=True, gc=False):
     text: str
     record: Path
     url: str | None = None
+    fold: str = ''
+
+    @property
+    def prose(self) -> str:
+        return self.text.removesuffix(f'{self.fold}\n')
 
 
 class TicketWork(DTO, frozen=True, kw_only=True, gc=False):
@@ -98,12 +106,15 @@ class IssueDesk:
     def get_secret_problem(self, label: str, text: str) -> SecretInIssueError | None:
         return SecretPolicy(label=label, text=text, patterns=self.patterns).get_secret_problem()
 
-    def get_page_problem(self, page: IssuePage) -> SecretInIssueError | IssueOverBudgetError | None:
+    def get_page_problem(self, page: IssuePage) -> PlanError | None:
         body = BodyPolicy(label=page.label, body=page.text, budget=self.wording.budget)
         return (
             self.get_secret_problem(f'the title of {page.label}', page.title)
             or self.get_secret_problem(f'the body of {page.label}', page.text)
+            or self.get_secret_problem(f'the body of {page.label}', unescape(page.text))
             or body.get_budget_problem()
+            or body.get_length_problem()
+            or MarkupPolicy(label=page.label, prose=page.prose).get_tag_problem()
         )
 
     def get_drop_problem(self, label: str, reason: str) -> SecretInIssueError | None:
@@ -125,20 +136,21 @@ class IssueDesk:
 
     def compose_ticket(self, work: TicketWork) -> IssuePage:
         frontmatter = work.plan.document.frontmatter
-        text = TicketWriter(
+        writer = TicketWriter(
             document=work.plan.document,
             scribe=self.create_scribe(work.plan.records, frontmatter.head),
             wording=self.wording,
             codec=self.codec,
             place=work.place,
-        ).render()
+        )
         return IssuePage(
             label=work.label,
             file_name=work.file_name,
             title=frontmatter.title,
-            text=text,
+            text=writer.render(),
             record=work.plan.path,
             url=frontmatter.issue,
+            fold=writer.write_stamp(),
         )
 
     def draft_ticket(self, work: TicketWork) -> IssueDraft:

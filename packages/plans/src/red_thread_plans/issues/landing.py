@@ -124,8 +124,9 @@ class ClosePolicy:
     def report_unlanded(self, problem: str) -> Report:
         url = self.tracked.url
         if not self.tracked.is_closed:
-            claimed = f', although {self.record} says done and {url} is open'
-            return Report(waiting=(f'{self.label}: {problem}{claimed if self.is_done else ""}',))
+            claim = f', although {self.record} says done and {url} is open'
+            claimed = claim if self.is_done else ''
+            return Report(waiting=(f'{self.label}: {problem}{claimed}',))
 
         if self.is_done:
             return Report()
@@ -142,7 +143,6 @@ class ClosePolicy:
 
         landed = f'{self.label} landed in {merged.url}: write status: done in {self.record}'
         step = write_landing(self.label, self.tracked.url, merged)
-        return Report(
-            steps=() if self.tracked.is_closed else (step,),
-            notes=() if self.is_done else (landed,),
-        )
+        steps = () if self.tracked.is_closed else (step,)
+        notes = () if self.is_done else (landed,)
+        return Report(steps=steps, notes=notes)

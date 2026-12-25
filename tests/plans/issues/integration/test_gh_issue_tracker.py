@@ -25,6 +25,15 @@ BRANCH = 'cap-attempts'
 OPEN_PULL = Pull(branch=BRANCH, base='main', state='OPEN', merged_at=None)
 MERGED_PULL = Pull(branch=BRANCH, base='count-attempts', merged_at='2026-12-01T10:00:00Z')
 FORKED_PULL = Pull(branch='from-a-fork', base='main', is_cross_repository=True)
+COLOURED_WHEN_FORCED = r"""
+if [ -n "$CLICOLOR_FORCE$GH_FORCE_TTY" ]; then
+  printf '\033[1;37m[\033[m]\n'
+else
+  printf '[{"url":"%s","state":"OPEN","baseRefName":"main"}]\n' "$GH_HOST"
+fi"""
+UNKNOWN_FIELD = r"""
+printf 'Unknown JSON field: "parent"\nAvailable fields:\n  assignees\n' >&2
+exit 1"""
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -46,6 +55,11 @@ class HubHarness:
     def create_issue(self, draft: IssueDraft) -> str:
         self.save_body(draft)
         return self.run(write_creation(draft))
+
+
+def forced_style_cases() -> pytest.MarkDecorator:
+    names = ('CLICOLOR_FORCE', 'GH_FORCE_TTY')
+    return pytest.mark.parametrize('forced', [pytest.param(name, id=name) for name in names])
 
 
 def install_gh(directory: Path, script: str) -> GhIssueTracker:
@@ -184,6 +198,10 @@ class TestUnreadableGh:
         return install_gh(tmp_path, 'exit 4')
 
     @pytest.fixture
+    def outdated(self, tmp_path: Path) -> GhIssueTracker:
+        return install_gh(tmp_path, UNKNOWN_FIELD)
+
+    @pytest.fixture
     def locating(self, tmp_path: Path) -> GhIssueTracker:
         return install_gh(
             tmp_path,
@@ -202,6 +220,11 @@ class TestUnreadableGh:
             answering.find_issue(self.issue)
 
         assert refused.value.command.startswith(f'gh issue view {self.issue}')
+        assert 'older' not in str(refused.value)
+
+    def test_a_gh_that_lacks_a_field_is_too_old(self, outdated: GhIssueTracker) -> None:
+        with pytest.raises(GhFailedError, match=r'older than 2\.94\.0.*Unknown JSON field'):
+            outdated.find_issue(self.issue)
 
     def test_a_failure_without_a_word_still_names_the_command(self, silent: GhIssueTracker) -> None:
         with pytest.raises(GhFailedError, match=r'^gh pr list .* failed: it printed no reason'):
@@ -211,3 +234,17 @@ class TestUnreadableGh:
         (pull,) = locating.list_pulls(BRANCH)
 
         assert pull.url == str(locating.root)
+
+
+class TestForcedStyle:
+    @pytest.fixture
+    def styled(self, tmp_path: Path, forced: str) -> GhIssueTracker:
+        program = install_gh(tmp_path, COLOURED_WHEN_FORCED).program
+        environment = {forced: '1', 'GH_HOST': 'github.example.com'}
+        return GhIssueTracker(root=tmp_path, program=program, environment=environment)
+
+    @forced_style_cases()
+    def test_a_forced_style_does_not_reach_gh(self, styled: GhIssueTracker) -> None:
+        (pull,) = styled.list_pulls(BRANCH)
+
+        assert pull.url == styled.environment['GH_HOST']

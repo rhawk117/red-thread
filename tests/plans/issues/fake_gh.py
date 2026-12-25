@@ -85,11 +85,11 @@ def close_issue(hub: Hub, arguments: Namespace) -> str:
 
 def view_issue(hub: Hub, arguments: Namespace) -> str:
     issue = find_issue(hub, arguments.url)
-    parent = issue['parent']
+    parent = {'url': issue['parent'], 'state': 'OPEN'} if issue['parent'] else None
     blockers = [{'url': url, 'state': 'OPEN'} for url in issue['blockedBy']]
     shown = {
         **issue,
-        'parent': {'url': parent, 'state': 'OPEN'} if parent else None,
+        'parent': parent,
         'blockedBy': {'nodes': blockers, 'totalCount': len(blockers)},
     }
     return json.dumps({name: shown[name] for name in arguments.json.split(',')})

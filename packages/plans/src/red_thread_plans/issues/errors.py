@@ -4,6 +4,10 @@ from red_thread_plans.errors import PlanError
 
 KEY_MARKER = '[REDACTED:private-key]'
 WHOLE_KEY = f' One {KEY_MARKER} stands for the whole key, from its BEGIN line to its END line.'
+OLD_GH_SAYS = 'Unknown JSON field'
+OLD_GH_ADVICE = (
+    'this gh is older than 2.94.0, the first one that can do this. Upgrade it. It said: '
+)
 
 
 class UnacceptedPlanError(PlanError):
@@ -44,6 +48,28 @@ class IssueOverBudgetError(PlanError):
         )
 
 
+class IssueTooLongError(PlanError):
+    def __init__(self, *, label: str, length: int, limit: int) -> None:
+        self.label = label
+        self.length = length
+        self.limit = limit
+        super().__init__(
+            f'the body of {label} has {length} characters, and GitHub takes at most {limit}. Look'
+            ' for a log or data in the sections it shows, and name the file that holds it instead.'
+        )
+
+
+class TagInIssueError(PlanError):
+    def __init__(self, *, label: str, tags: tuple[str, ...]) -> None:
+        self.label = label
+        self.tags = tags
+        super().__init__(
+            f'the body of {label} has HTML outside code: {", ".join(tags)}. GitHub drops such a tag'
+            ' or acts on it, and it can hide the text after it. Put each one in backticks in the'
+            ' file it comes from.'
+        )
+
+
 class SecretInIssueError(PlanError):
     def __init__(self, *, label: str, scrubbed: tuple[str, ...]) -> None:
         self.label = label
@@ -71,7 +97,8 @@ class GhFailedError(PlanError):
     def __init__(self, *, command: str, reason: str) -> None:
         self.command = command
         self.reason = reason
-        super().__init__(f'{command} failed: {reason or "it printed no reason"}')
+        advice = OLD_GH_ADVICE if OLD_GH_SAYS in reason else ''
+        super().__init__(f'{command} failed: {advice}{reason or "it printed no reason"}')
 
 
 class GhAnswerError(PlanError):
@@ -79,6 +106,6 @@ class GhAnswerError(PlanError):
         self.command = command
         self.reason = reason
         super().__init__(
-            f'{command} printed an answer that cannot be read: {reason}. It takes gh 2.94.0 or'
-            ' later.'
+            f'{command} printed an answer that cannot be read: {reason}. Run that command to see'
+            ' what it prints.'
         )

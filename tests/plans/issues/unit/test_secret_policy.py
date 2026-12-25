@@ -66,10 +66,13 @@ class TestSecretPolicy:
         numbers = [line.split()[0] for line in self.find_refusal(listed).scrubbed]
         assert numbers == [f'{number}.' for number in range(1, len(held) + 1)]
 
+    @pytest.mark.regression
     @given(name=fields, held=pass_words)
-    def test_words_after_a_secret_name_in_prose_are_refused(self, name: str, held: str) -> None:
+    @example(name='password', held='SunflowerField')
+    def test_a_value_shaped_like_a_type_is_refused(self, name: str, held: str) -> None:
         assert self.find_problem(f'Sign in with {name}: {held}\n') is not None
         assert self.find_problem(f'Call `sign_in` with {name}: {held}\n') is not None
+        assert self.find_problem(write_sample(f'{name} = {held}')) is not None
 
     @given(name=fields, held=long_types)
     def test_a_type_with_a_quoted_default_is_refused(self, name: str, held: str) -> None:

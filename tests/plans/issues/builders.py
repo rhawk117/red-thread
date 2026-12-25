@@ -62,12 +62,13 @@ def create_tracked(
     parent: str | None = None,
     blocked_by: tuple[str, ...] = (),
 ) -> TrackedIssue:
+    above = None if parent is None else IssueLink(url=parent)
     return TrackedIssue(
         url=name_issue(number),
         title=title,
         body=body,
         state=state,
-        parent=None if parent is None else IssueLink(url=parent),
+        parent=above,
         blocked_by=IssueLinks(nodes=tuple(IssueLink(url=url) for url in blocked_by)),
     )
 

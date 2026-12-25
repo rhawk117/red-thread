@@ -8,7 +8,9 @@ from hypothesis import strategies as st
 from red_thread_plans.issues.errors import (
     GhFailedError,
     IssueOverBudgetError,
+    IssueTooLongError,
     SecretInIssueError,
+    TagInIssueError,
 )
 
 from tests.casefile.ledger.builders import QUEUE_LINES, QUEUE_PATH
@@ -46,7 +48,19 @@ def issue_body_refusal_cases() -> pytest.MarkDecorator:
         problem=IssueOverBudgetError,
         mentions=PLAN_ID,
     )
-    return pytest.mark.parametrize('refusal', as_params((secret, long)))
+    logged = Refusal(
+        name='one-long-line',
+        edits=(*ACCEPTED, (APPROACH, 'x' * 70_000)),
+        problem=IssueTooLongError,
+        mentions=PLAN_ID,
+    )
+    tagged = Refusal(
+        name='tag-outside-code',
+        edits=(*ACCEPTED, (APPROACH, 'Keep the <details> fold closed.')),
+        problem=TagInIssueError,
+        mentions='<details>',
+    )
+    return pytest.mark.parametrize('refusal', as_params((secret, long, logged, tagged)))
 
 
 class TestCheckPlan:

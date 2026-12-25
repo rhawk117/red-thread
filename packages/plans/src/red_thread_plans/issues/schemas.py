@@ -7,8 +7,10 @@ from typing import TYPE_CHECKING
 from red_thread_casefile.documents import FindingNodeBuilder, Note
 from red_thread_casefile.views import list_caveats
 from red_thread_casefile.writers.markdown import write_markdown_finding
+from red_thread_core.documents import parse_line
 from red_thread_core.dto import DTO
 from red_thread_core.lines import trim
+from red_thread_core.writers.markdown import write_markdown_line
 
 from red_thread_plans.domain import FINDING_ID, HEADING, Lights
 
@@ -72,6 +74,24 @@ def write_stop(risk: Risk) -> str:
     return f'- {risk.signal} ({risk.name}: {risk.subject})'
 
 
+def list_stack(place: TicketPlace) -> tuple[str, ...]:
+    stacked = '' if place.below is None else f', on top of "{place.below}"'
+    spot = parse_line(f'ticket {place.position} of {place.size} in its stack{stacked}')
+    owned = ', '.join(map(write_code, place.owns))
+    return (
+        f'- Worktree {write_code(place.worktree)}: {write_markdown_line(spot)}.',
+        f'- Change only {owned}. Another path belongs to another ticket: stop and ask.',
+    )
+
+
+def place_stamp(stamp: TicketStamp, place: TicketPlace | None) -> TicketStamp:
+    if place is None:
+        return stamp
+    return stamp.replace_with(
+        base=place.base, epic=place.epic, worktree=place.worktree, owns=place.owns
+    )
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class FindingScribe:
     findings: Mapping[str, CaseFinding]
@@ -117,16 +137,7 @@ class TicketWriter:
             f'- Branch: {branch}, cut from {base}. Keep the name: the pull request is found by it.',
             f'- Pull request: one, from {branch} into {base}.',
         )
-        return cut if self.place is None else (*cut, *self.list_stack(self.place))
-
-    def list_stack(self, place: TicketPlace) -> tuple[str, ...]:
-        stacked = '' if place.below is None else f', on top of "{place.below}"'
-        owned = ', '.join(map(write_code, place.owns))
-        spot = f'ticket {place.position} of {place.size} in its stack{stacked}'
-        return (
-            f'- Worktree {write_code(place.worktree)}: {spot}.',
-            f'- Change only {owned}. Another path belongs to another ticket: stop and ask.',
-        )
+        return cut if self.place is None else (*cut, *list_stack(self.place))
 
     def list_parts(self) -> tuple[Block, ...]:
         return tuple(
@@ -145,7 +156,6 @@ class TicketWriter:
 
     def write_stamp(self) -> str:
         frontmatter = self.document.frontmatter
-        place = self.place
         stamp = TicketStamp(
             schema=TICKET_SCHEMA,
             plan=frontmatter.id,
@@ -154,20 +164,14 @@ class TicketWriter:
             branch=frontmatter.work_branch,
             lights=frontmatter.lights,
         )
-        placed = (
-            stamp
-            if place is None
-            else stamp.replace_with(
-                base=place.base, epic=place.epic, worktree=place.worktree, owns=place.owns
-            )
-        )
-        fields = self.codec.encode_text(placed)
+        fields = self.codec.encode_text(place_stamp(stamp, self.place))
         summary = f'<details>\n<summary>{self.wording.summary}</summary>'
         return f'{summary}\n\n```yaml\n{fields}```\n\n</details>'
 
     def render(self) -> str:
         intent = '\n'.join(read_section(self.document.find_section(INTENT)))
         lights = self.document.frontmatter.lights
+        guidance = '' if lights is None else self.wording.lights[lights]
         done, *rest = self.list_parts()
         stops = self.list_stops()
         place = Block(title=self.wording.place, lines=self.list_place())
@@ -175,7 +179,7 @@ class TicketWriter:
         return join_paragraphs((
             intent,
             self.wording.fill_provenance(self.document.frontmatter),
-            '' if lights is None else self.wording.lights[lights],
+            guidance,
             join_blocks((done, place, *rest, stops, grounds)),
             self.write_stamp(),
         ))

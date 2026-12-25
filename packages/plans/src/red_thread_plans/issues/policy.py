@@ -9,16 +9,19 @@ from red_thread_plans.issues.commands import write_parent_flags
 from red_thread_plans.issues.domain import Report, Step
 from red_thread_plans.issues.errors import (
     IssueOverBudgetError,
+    IssueTooLongError,
     TicketOfEpicError,
     UnacceptedPlanError,
 )
-from red_thread_plans.issues.signature import is_as_written, settle_text
+from red_thread_plans.issues.signature import is_as_written, settle_text, sign_body
 
 if TYPE_CHECKING:
     from red_thread_plans.domain import Frontmatter
     from red_thread_plans.issues.domain import IssueDraft, TrackedIssue
 
 type Flags = tuple[str, ...]
+
+BODY_LIMIT = 65_536
 
 
 def get_standing_problem(
@@ -43,6 +46,13 @@ class BodyPolicy:
         lines = count_lines(self.body)
         if lines > self.budget:
             return IssueOverBudgetError(label=self.label, lines=lines, budget=self.budget)
+
+        return None
+
+    def get_length_problem(self) -> IssueTooLongError | None:
+        length = len(sign_body(self.body))
+        if length > BODY_LIMIT:
+            return IssueTooLongError(label=self.label, length=length, limit=BODY_LIMIT)
 
         return None
 

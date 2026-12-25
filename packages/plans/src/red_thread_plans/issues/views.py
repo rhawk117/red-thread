@@ -25,7 +25,8 @@ def write_list(title: str, items: tuple[str, ...]) -> tuple[str, ...]:
 
 def write_steps(report: Report, root: Path) -> tuple[str, ...]:
     if not report.steps:
-        return (HELD if report.waiting or report.notes else IN_STEP,)
+        standing = HELD if report.waiting or report.notes else IN_STEP
+        return (standing,)
     count = len(report.steps)
     commands = 'command' if count == 1 else 'commands'
     where = f'{count} {commands} to run in this order, from {root}.'

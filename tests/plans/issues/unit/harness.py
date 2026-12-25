@@ -58,6 +58,12 @@ class PublisherHarness:
         ledger = record.ledger.replace_with(findings=(*record.ledger.findings, later))
         self.shelf.records[CASE_ID] = record.replace_with(ledger=ledger)
 
+    def reword_first_finding(self, text: str) -> None:
+        record = self.shelf.records[CASE_ID]
+        first, *rest = record.ledger.findings
+        ledger = record.ledger.replace_with(findings=(first.replace_with(text=text), *rest))
+        self.shelf.records[CASE_ID] = record.replace_with(ledger=ledger)
+
     def track(self, issue: TrackedIssue) -> None:
         self.tracker.issues[issue.url] = issue
 

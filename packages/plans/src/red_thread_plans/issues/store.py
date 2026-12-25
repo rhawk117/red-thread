@@ -1,6 +1,7 @@
 """GitHub as the publisher reads it: issues and pull requests through gh, and nothing written."""
 
 import asyncio
+import os
 import shlex
 import shutil
 from asyncio.subprocess import PIPE
@@ -14,6 +15,7 @@ from red_thread_plans.issues.domain import PullRequest, Repository, TrackedIssue
 from red_thread_plans.issues.errors import GhAnswerError, GhFailedError, MissingGhError
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
     from red_thread_core.codec import Codec
@@ -22,6 +24,7 @@ GH = 'gh'
 ISSUE_FIELDS = 'url,title,body,state,parent,blockedBy'
 PULL_FIELDS = 'url,state,baseRefName,mergedAt,isCrossRepository'
 REPOSITORY_FIELDS = 'defaultBranchRef'
+FORCED_STYLE = frozenset({'CLICOLOR_FORCE', 'GH_FORCE_TTY'})
 
 
 @runtime_checkable
@@ -38,10 +41,21 @@ class GhIssueTracker:
     root: Path
     program: str = GH
     codec: Codec = field(default_factory=create_json_codec)
+    environment: Mapping[str, str] = field(default_factory=os.environ.copy)
+
+    @property
+    def plain_environment(self) -> dict[str, str]:
+        held = self.environment.items()
+        return {name: value for name, value in held if name not in FORCED_STYLE}
 
     async def run(self, program: str, arguments: tuple[str, ...]) -> bytes:
         child = await asyncio.create_subprocess_exec(
-            program, *arguments, cwd=self.root, stdout=PIPE, stderr=PIPE
+            program,
+            *arguments,
+            cwd=self.root,
+            env=self.plain_environment,
+            stdout=PIPE,
+            stderr=PIPE,
         )
         out, err = await child.communicate()
         if child.returncode != 0:
