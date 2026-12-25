@@ -48,7 +48,12 @@ def allowed_pairing_params() -> list[ParameterSet]:
             name='other-plugin-caller-to-a-scout', caller='other:research-lead', callee=SKEPTIC
         ),
     ]
-    pairings = (*by_the_lead, *by_the_primary, *untouched)
+    respelled = [
+        Pairing(name='capitals-to-a-scout', caller=LEAD, callee='Red-Thread:Swarm:Code-Lens'),
+        Pairing(name='underscores-to-a-scout', caller=LEAD, callee='red_thread:swarm:code_lens'),
+        Pairing(name='lead-in-capitals', caller='Red-Thread:Research_Lead', callee=SCOUTS[0]),
+    ]
+    pairings = (*by_the_lead, *by_the_primary, *untouched, *respelled)
     return as_params(pairings)
 
 
@@ -67,6 +72,17 @@ def refused_pairing_params() -> list[ParameterSet]:
         for agent in SILENT
     ]
     pairings = (*by_the_lead, *by_the_silent)
+    return as_params(pairings)
+
+
+def respelled_skeptic_params() -> list[ParameterSet]:
+    pairings = (
+        Pairing(name='capitals', caller=LEAD, callee='Red-Thread:Peer-Review'),
+        Pairing(name='underscores', caller=LEAD, callee='red_thread:peer_review'),
+        Pairing(name='spaces', caller=LEAD, callee=' red thread:peer review'),
+        Pairing(name='caller-in-capitals', caller='RED-THREAD:RESEARCH-LEAD', callee=SKEPTIC),
+        Pairing(name='caller-with-an-underscore', caller='research_lead', callee=SKEPTIC),
+    )
     return as_params(pairings)
 
 

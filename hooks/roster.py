@@ -5,11 +5,13 @@
 
 The primary, which is the session, may dispatch every agent. A lead may dispatch the scouts. A
 scout, the skeptic and the interface drafter dispatch nobody. A dispatch of an agent that is not
-red-thread's, or by a caller that is not red-thread's, is left alone. On input it cannot read, the
-hook allows.
+red-thread's, or by a caller that is not red-thread's, is left alone. Names are compared without
+regard to case, and an underscore or a space counts as a hyphen. On input it cannot read, the hook
+allows.
 """
 
 import json
+import re
 import sys
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -18,6 +20,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 PREFIX = 'red-thread:'
+SEPARATOR = re.compile(r'[\s_]+')
 SCOUTS = ('swarm:code-sense', 'swarm:code-lens', 'swarm:web-head', 'swarm:lab-rat')
 
 type Teams = Mapping[str, tuple[str, ...]]
@@ -37,6 +40,10 @@ def create_teams() -> dict[str, tuple[str, ...]]:
 
 def name_agent(name: str) -> str:
     return f'{PREFIX}{name}'
+
+
+def normalise(name: str) -> str:
+    return SEPARATOR.sub('-', name.strip()).lower()
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -69,7 +76,7 @@ class RosterPolicy:
 
     @property
     def caller(self) -> str | None:
-        name = (self.dispatch.caller or '').removeprefix(PREFIX)
+        name = normalise(self.dispatch.caller or '').removeprefix(PREFIX)
         if name in self.teams:
             return name
 
@@ -77,7 +84,7 @@ class RosterPolicy:
 
     @property
     def callee(self) -> str | None:
-        named = self.dispatch.callee or ''
+        named = normalise(self.dispatch.callee or '')
         if named.startswith(PREFIX):
             return named.removeprefix(PREFIX)
 

@@ -8,6 +8,7 @@ from tests.casefile.launcher.children import ChildRunner
 from tests.codec import JSON, decode_json
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
     from tests.casefile.launcher.children import Finished
@@ -49,8 +50,8 @@ class RosterHook:
     def send(self, text: str) -> Finished:
         return ChildRunner(cwd=self.root).run(sys.executable, str(self.script), stdin=text)
 
-    def send_as_wired(self, text: str) -> Finished:
-        return ChildRunner(cwd=self.root).run(*self.wired_command, stdin=text)
+    def send_as_wired(self, text: str, env: Mapping[str, str] | None = None) -> Finished:
+        return ChildRunner(cwd=self.root, env=env).run(*self.wired_command, stdin=text)
 
     def dispatch(self, caller: str | None, callee: object) -> Finished:
         return self.send(JSON.encode_text(create_payload(caller, callee)))

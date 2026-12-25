@@ -7,11 +7,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv",
+            "command": "sh",
             "args": [
-              "run",
-              "--quiet",
-              "--script",
+              "-c",
+              "uv run --quiet --no-config --script \"$1\" || true",
+              "sh",
               "${CLAUDE_PLUGIN_ROOT}/hooks/roster.py"
             ],
             "timeout": 10
