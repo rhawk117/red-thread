@@ -66,7 +66,7 @@ class TestLinkedState:
 
         assert not behind.is_relative_to(linked.root)
         assert (result.code, result.out) == (1, '')
-        assert f'{behind} is not where init writes a plan.md' in result.err
+        assert f'{behind} is not where init writes a plan or an epic' in result.err
 
 
 class TestLinkToAPlan:
