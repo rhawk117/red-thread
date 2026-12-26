@@ -5,6 +5,7 @@ from itertools import chain
 from typing import TYPE_CHECKING
 
 from red_thread_plans.epics.domain import NON_GOALS
+from red_thread_plans.fields import ISSUE_URL
 from red_thread_plans.issues.schemas import (
     INTENT,
     Block,
@@ -22,13 +23,23 @@ if TYPE_CHECKING:
     from red_thread_plans.issues.schemas import FindingScribe
 
 
-def write_ticket(number: int, ticket: EpicTicket) -> str:
-    return f'{number}. {write_code(ticket.slug)}: {ticket.delivers.text} {ticket.why.text}'
+def write_link(issue: str | None, beside: str | None) -> str:
+    linked, near = ISSUE_URL.fullmatch(issue or ''), ISSUE_URL.fullmatch(beside or '')
+    if linked is None or near is None or linked['home'] != near['home']:
+        return ''
+    return f' (#{linked["number"]})'
+
+
+def write_ticket(stack: WorktreeStack, number: int, ticket: EpicTicket) -> str:
+    plan = stack.plans.get(ticket.slug)
+    link = '' if plan is None else write_link(plan.issue, stack.epic.issue)
+    name = f'{write_code(ticket.slug)}{link}'
+    return f'{number}. {name}: {ticket.delivers.text} {ticket.why.text}'
 
 
 def write_stack(stack: WorktreeStack) -> tuple[str, ...]:
     worktree = stack.tickets[0].worktree
-    listed = (write_ticket(number, ticket) for number, ticket in enumerate(stack.tickets, 1))
+    listed = (write_ticket(stack, number, ticket) for number, ticket in enumerate(stack.tickets, 1))
     return (f'Worktree {write_code(worktree)}, in this order:', '', *listed, '')
 
 

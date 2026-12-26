@@ -19,7 +19,7 @@ from tests.casefile.ledger.builders import create_finding, create_valid_finding
 from tests.casefile.ledger.memory import HEAD
 from tests.codec import YAML
 from tests.plans.document.builders import CREATED, PLAN_ID, create_frontmatter, fill_plan
-from tests.plans.issues.cases import finding_kind_cases
+from tests.plans.issues.cases import UNTRACKED, finding_kind_cases
 from tests.plans.issues.unit.placings import PLACE, ticket_place_cases
 
 if TYPE_CHECKING:
@@ -111,6 +111,7 @@ class TestTicketBody:
     reading_order = (
         INTENT,
         PLAN_ID,
+        UNTRACKED,
         CRITERION,
         '`queue`',
         APPROACH,
@@ -189,7 +190,7 @@ class TestTicketNames:
 
     def write_body(self, name: str) -> str:
         frontmatter = create_frontmatter().replace_with(branch=name)
-        place = PLACE.replace_with(worktree=name, base=name, below=name, owns=(name,))
+        place = PLACE.replace_with(slug=name, worktree=name, base=name, below=name, owns=(name,))
         return Press().render(PlanDocument(frontmatter=frontmatter), place)
 
     @pytest.mark.regression
@@ -219,6 +220,7 @@ class TestTicketStamp:
     places = st.builds(
         TicketPlace,
         epic=words,
+        slug=words,
         worktree=words,
         position=st.just(1),
         size=st.just(2),

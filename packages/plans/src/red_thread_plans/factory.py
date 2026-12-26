@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from red_thread_casefile.domain import STATE_DIRECTORY
+from red_thread_casefile.domain import STATE_DIRECTORY, build_case_id
 from red_thread_core.codec import create_yaml_codec
 from red_thread_core.dto import DTO
 from red_thread_core.places import find_placement, make_absolute
@@ -21,6 +21,7 @@ from red_thread_plans.store import DirectoryCaseShelf, FilePlanRepository, is_pl
 
 if TYPE_CHECKING:
     from red_thread_core.codec import Codec
+    from red_thread_core.redaction import SecretPatterns
     from red_thread_core.timekeeping import Clock
 
     from red_thread_plans.domain import Outline
@@ -47,7 +48,11 @@ class Plans:
     clock: Clock = field(default_factory=SystemClock)
     outline: Outline = field(default_factory=load_outline)
     codec: Codec = field(default_factory=create_yaml_codec)
+    patterns: SecretPatterns = field(default_factory=create_secret_patterns)
     gh: str = GH
+
+    def build_id(self, label: str) -> str:
+        return build_case_id(self.clock.now(), self.patterns.scrub_text(label))
 
     def open_planner(self, path: Path) -> Planner:
         placement = locate(path)
@@ -65,7 +70,7 @@ class Plans:
         return IssueDesk(
             tracker=GhIssueTracker(root=placement.root, program=self.gh),
             bodies=DirectoryPageStore(directory=placement.file.parent, home=BODY_HOME),
-            patterns=create_secret_patterns(),
+            patterns=self.patterns,
             wording=load_issue_wording(),
             codec=self.codec,
         )

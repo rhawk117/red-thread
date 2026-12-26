@@ -9,6 +9,7 @@ from tests.params import as_params
 
 PLACE = TicketPlace(
     epic='20261126-stop-endless-retries',
+    slug='cap-attempts',
     worktree='queue',
     position=2,
     size=3,
@@ -39,7 +40,7 @@ def ticket_place_cases() -> pytest.MarkDecorator:
             'cut from `count-attempts`',
             'into `count-attempts`',
             '`queue`',
-            '2 of 3',
+            'ticket `cap-attempts`, 2 of 3',
             '"Count the attempts"',
             '`src/queue.py`, `src/retry.py`',
         ),

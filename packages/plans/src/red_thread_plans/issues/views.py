@@ -12,14 +12,18 @@ IN_STEP = 'in step: no command to run'
 HELD = 'no command to run now: read what stands below'
 
 
+def fold(text: str) -> str:
+    return ' '.join(text.splitlines())
+
+
 def write_step(number: int, step: Step) -> str:
-    return f'{number}. {step.purpose}\n   {shlex.join(step.command)}'
+    return f'{number}. {fold(step.purpose)}\n   {shlex.join(step.command)}'
 
 
 def write_list(title: str, items: tuple[str, ...]) -> tuple[str, ...]:
     if not items:
         return ()
-    listed = '\n'.join(f'- {item}' for item in items)
+    listed = '\n'.join(f'- {fold(item)}' for item in items)
     return (f'{title}:\n{listed}',)
 
 

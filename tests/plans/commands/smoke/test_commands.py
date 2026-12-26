@@ -1,12 +1,13 @@
 """redthread-plan init and check, driven through main(argv) in a git repository."""
 
+import re
 from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.casefile.launcher.launcher import list_tree
 from tests.params import as_labelled_params
-from tests.plans.commands.records import edit_record
+from tests.plans.commands.records import edit_record, write_plan
 from tests.plans.document.builders import (
     CRITERION,
     SOUND_SECTIONS,
@@ -101,6 +102,27 @@ class TestTitle:
         plan = planner.open(grounded.name, title=title)
 
         assert f'title: {title}\n' in plan.read_text(encoding='utf-8')
+
+
+class TestSecretInTheTitle:
+    title = 'Rotate password=hunter2hunter2 at login'
+
+    @pytest.fixture
+    def leaking(self, planner: PlanHarness, grounded: Path) -> Path:
+        plan = planner.open(grounded.name, title=self.title)
+        write_plan(plan)
+        return plan
+
+    def test_it_does_not_name_the_plan(self, leaking: Path) -> None:
+        assert re.fullmatch(r'\d{8}-rotate-password-redacted-[a-z]+-[a-z]+', leaking.parent.name)
+
+    def test_check_refuses_the_title(self, planner: PlanHarness, leaking: Path) -> None:
+        result = planner.check(leaking)
+
+        assert result.code == 1
+        assert 'the title of plan' in result.err
+        assert 'reads as a secret' in result.err
+        assert 'hunter2' not in result.err
 
 
 class TestCasesOfANewPlan:

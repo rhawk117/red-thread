@@ -14,8 +14,9 @@ class UnacceptedPlanError(PlanError):
     def __init__(self, *, label: str) -> None:
         self.label = label
         super().__init__(
-            f'{label} is a draft, and only what the owner accepted is published. Take it to its'
-            ' gate first.'
+            f'{label} is a draft, and only what the owner accepted is published. When a copy ending'
+            ' in .accepted lies beside it, a revision was left unfinished: ask the owner whether to'
+            ' go on with it or to put the accepted text back. Otherwise take it to its gate first.'
         )
 
 

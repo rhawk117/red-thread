@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 from cyclopts import Parameter
-from red_thread_casefile.domain import STATE_DIRECTORY, build_case_id
+from red_thread_casefile.domain import STATE_DIRECTORY
 from red_thread_core.cli import EXIT_OK, run_app
 from red_thread_core.cli import create_app as create_shared_app
 
@@ -71,8 +71,7 @@ class InitCommand:
     summary: str = "write an epic's epic.md with its frontmatter, beside the cases it rests on"
 
     def run(self, arguments: InitArguments) -> int:
-        clock = self.epics.plans.clock
-        epic_id = build_case_id(clock.now(), arguments.slug or arguments.title)
+        epic_id = self.epics.plans.build_id(arguments.slug or arguments.title)
         path = Path(arguments.root).joinpath(STATE_DIRECTORY, EPIC_HOME, epic_id, EPIC_FILE)
         opening = EpicOpening(
             id=epic_id, title=arguments.title, base=arguments.base, case_ids=arguments.case

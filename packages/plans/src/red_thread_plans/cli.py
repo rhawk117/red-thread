@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 from cyclopts import Parameter
-from red_thread_casefile.domain import STATE_DIRECTORY, build_case_id
+from red_thread_casefile.domain import STATE_DIRECTORY
 from red_thread_core.cli import EXIT_OK, run_app
 from red_thread_core.cli import create_app as create_shared_app
 
@@ -76,7 +76,7 @@ class InitCommand:
     summary: str = "write a ticket's plan.md with its frontmatter, beside the cases it rests on"
 
     def run(self, arguments: InitArguments) -> int:
-        plan_id = build_case_id(self.plans.clock.now(), arguments.slug or arguments.title)
+        plan_id = self.plans.build_id(arguments.slug or arguments.title)
         root = Path(arguments.root)
         path = root.joinpath(STATE_DIRECTORY, TICKET_HOME, plan_id, PLAN_FILE)
         opening = Opening(id=plan_id, title=arguments.title, case_ids=arguments.case)

@@ -5,7 +5,8 @@ budget: 120
 # provenance: under the intent of every body. {id}, {revision} and {head} come from the file.
 provenance: >-
   Written by red-thread from `{id}`, revision {revision}, planned at commit {head}. It is replaced
-  when that file changes, so leave a comment instead of editing this text.
+  when that file changes, so leave a comment instead of editing this text. A path under
+  `.red-thread/` in this text is a file in the planner's checkout and is not in the repository.
 
 # parts: the sections of a plan a ticket's body shows, each under the title the issue gives it.
 parts:

@@ -52,6 +52,7 @@ class IssueWording(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, g
 
 class TicketPlace(DTO, frozen=True, kw_only=True, gc=False):
     epic: str
+    slug: str
     worktree: str
     position: int
     size: int

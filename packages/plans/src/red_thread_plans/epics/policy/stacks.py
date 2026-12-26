@@ -63,13 +63,16 @@ class WorktreeStack:
     def place(self, ticket: EpicTicket) -> TicketPlace:
         undone = self.list_undone_lower(ticket)
         below = self.plans[undone[-1].slug] if undone else None
+        base = self.epic.base if below is None else below.work_branch
+        title = None if below is None else below.title
         return TicketPlace(
             epic=self.epic.id,
+            slug=ticket.slug,
             worktree=ticket.worktree,
             position=self.tickets.index(ticket) + 1,
             size=len(self.tickets),
-            base=self.epic.base if below is None else below.work_branch,
-            below=None if below is None else below.title,
+            base=base,
+            below=title,
             owns=ticket.owns,
         )
 

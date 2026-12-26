@@ -180,7 +180,8 @@ class TestCloseDoneWithoutAnIssue:
         published = unissued_epic.publish()
         tickets, epic = unissued_epic.close(), unissued_epic.close()
 
-        assert (published.steps, published.waiting) == ((), ())
+        assert [step.command[2:4] for step in published.steps] == [('edit', EPIC_ISSUE)]
+        assert published.waiting == ()
         assert sorted(list_closed(tickets)) == [name_issue(number) for number in range(2, 5)]
         assert [line.split()[1] for line in tickets.waiting] == [EPIC_ID]
         assert (list_closed(epic), epic.waiting) == ([EPIC_ISSUE], ())

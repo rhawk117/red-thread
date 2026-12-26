@@ -117,6 +117,18 @@ class TestFirstPublish:
         assert 'cut from `main`' in bottom
         assert f'cut from `{stacked.bottom.parent.name}`' in top
 
+    def test_a_slug_leads_from_any_issue_to_the_issue_of_its_ticket(
+        self, published: PublishingLoop, stacked: StackedEpic
+    ) -> None:
+        epic, bottom, top = (
+            published.hub.find_issue(read_issue(record))['body'] for record in stacked.records
+        )
+
+        assert f'`{BOTTOM}` (#{read_issue(stacked.bottom).rpartition("/")[2]})' in epic
+        assert f'`{TOP}` (#{read_issue(stacked.top).rpartition("/")[2]})' in epic
+        assert f'ticket `{BOTTOM}`, 1 of 2 in its stack' in bottom
+        assert f'ticket `{TOP}`, 2 of 2 in its stack' in top
+
     def test_a_ticket_with_no_plan_holds_back_the_ticket_on_top_of_it(
         self, unplanned: PublishingLoop
     ) -> None:
@@ -154,7 +166,7 @@ class TestPublishAgain:
     def test_a_ticket_accepted_later_is_created_with_its_dependency(
         self, late_top: PublishingLoop, stacked: StackedEpic
     ) -> None:
-        creation, _ = late_top.settle('publish')
+        creation, *_ = late_top.settle('publish')
         top = late_top.hub.find_issue(read_issue(stacked.top))
 
         assert [command[4] for command in list_commands(creation)] == [TOP_TITLE]

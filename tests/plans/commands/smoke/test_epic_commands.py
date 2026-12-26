@@ -1,5 +1,6 @@
 """redthread-epic init and check, driven through run_app in a git repository."""
 
+import re
 from typing import TYPE_CHECKING
 
 import pytest
@@ -98,6 +99,13 @@ class TestTitle:
         epic = epics.open(grounded.name, title=title)
 
         assert f'title: {title}\n' in epic.read_text(encoding='utf-8')
+
+    def test_a_secret_in_the_title_does_not_name_the_epic(
+        self, epics: EpicHarness, grounded: Path
+    ) -> None:
+        epic = epics.open(grounded.name, title='Rotate password=hunter2hunter2 at login')
+
+        assert re.fullmatch(r'\d{8}-rotate-password-redacted-[a-z]+-[a-z]+', epic.parent.name)
 
 
 class TestCheck:

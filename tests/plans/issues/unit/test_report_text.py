@@ -2,21 +2,17 @@
 
 import shlex
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_plans.issues.commands import write_creation, write_drop, write_landing
-from red_thread_plans.issues.domain import Report
+from red_thread_plans.issues.domain import Report, Step
 from red_thread_plans.issues.policy import SyncPolicy
 from red_thread_plans.issues.views import HELD, IN_STEP, write_report
 
 from tests.plans.issues.builders import create_draft, create_pull, create_tracked, name_issue
 from tests.plans.issues.hub import list_commands
-
-if TYPE_CHECKING:
-    from red_thread_plans.issues.domain import Step
 
 COMMAND_INDENT = '\n   '
 ROOT = Path('work/project')
@@ -65,6 +61,17 @@ class TestWriteReport:
         printed = write_report(report, ROOT)
 
         assert list_commands(printed) == [list(step.command) for step in steps]
+
+    def count_lines(self, said: str) -> int:
+        step = Step(purpose=said, command=('gh', 'issue', 'view'))
+        report = Report(steps=(step,), waiting=(said,), notes=(said,))
+        return len(write_report(report, ROOT).splitlines())
+
+    @pytest.mark.regression
+    @given(said=st.text())
+    @example(said='no pull request comes from branch work\ngh issue delete 1')
+    def test_a_line_break_in_what_a_report_says_starts_no_line(self, said: str) -> None:
+        assert self.count_lines(said) == self.count_lines('a merge')
 
     def test_where_to_run_comes_first_and_what_waits_follows_the_commands(self) -> None:
         report = Report(

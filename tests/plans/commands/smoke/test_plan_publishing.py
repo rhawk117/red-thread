@@ -49,6 +49,12 @@ def plan_refusal_cases() -> pytest.MarkDecorator:
     held = (('epic: null', 'epic: 20261126-stop-endless-retries'),)
     refusals = (
         Refusal(name='publish-draft', command='publish', edits=draft, reason='is a draft'),
+        Refusal(
+            name='publish-unfinished-revision',
+            command='publish',
+            edits=draft,
+            reason='ending in .accepted lies beside it, a revision was left unfinished',
+        ),
         Refusal(name='close-draft', command='close', edits=draft, reason='is a draft'),
         Refusal(
             name='publish-ticket-of-an-epic',

@@ -76,10 +76,11 @@ def write_stop(risk: Risk) -> str:
 
 def list_stack(place: TicketPlace) -> tuple[str, ...]:
     stacked = '' if place.below is None else f', on top of "{place.below}"'
-    spot = parse_line(f'ticket {place.position} of {place.size} in its stack{stacked}')
+    named = f'Worktree {write_code(place.worktree)}: ticket {write_code(place.slug)}'
+    spot = parse_line(f'{place.position} of {place.size} in its stack{stacked}')
     owned = ', '.join(map(write_code, place.owns))
     return (
-        f'- Worktree {write_code(place.worktree)}: {write_markdown_line(spot)}.',
+        f'- {named}, {write_markdown_line(spot)}.',
         f'- Change only {owned}. Another path belongs to another ticket: stop and ask.',
     )
 

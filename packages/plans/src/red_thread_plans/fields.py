@@ -10,7 +10,7 @@ from red_thread_plans.errors import (
     MismatchedIdError,
 )
 
-ISSUE_URL = re.compile(r'https://[^\s/]+/[^\s/]+/[^\s/]+/issues/[1-9]\d*')
+ISSUE_URL = re.compile(r'(?P<home>https://[^\s/]+/[^\s/]+/[^\s/]+/issues)/(?P<number>[1-9]\d*)')
 RECORD_ID = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 BRANCH_PART = r'(?!\.)[\w.+@#=-]+(?<!\.lock)'
 BRANCH = re.compile(rf'(?!-|(?:HEAD|@)\Z|.*\.\.){BRANCH_PART}(?:/{BRANCH_PART})*(?<!\.)')

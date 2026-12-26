@@ -12,7 +12,7 @@ A plan lives beside the cases, in the repository under investigation:
 .red-thread/tickets/<plan-id>/plan.md
 ```
 
-A plan id is the UTC date and a slug of the title, such as `20261126-cap-retries`. The file opens with YAML frontmatter between `---` lines, which the scripts read, and the body holds the sections a person reads:
+A plan id is the UTC date and a slug of the title, such as `20261126-cap-retries`. A secret in the title or in `--slug` is redacted before the slug is built from it, here and in the id of an epic. `check` still refuses a title that holds a secret. The file opens with YAML frontmatter between `---` lines, which the scripts read, and the body holds the sections a person reads:
 
 ```markdown
 ---
@@ -57,13 +57,15 @@ The section headings, in order, and the ones `check` refuses to find empty are i
 | Command | What it does |
 | --- | --- |
 | `init --title T --case ID [--case ID ...] [--slug S] [--root R]` | writes `plan.md` with its frontmatter and its section headings, and prints its path. It refuses no case, a case that is not under `.red-thread/`, and a plan that exists already |
-| `check --plan PATH` | reads the plan, or the `plan.md` in a directory, against its cases and names every fault with its line and its fix. A sound plan then has its issue body judged as `publish` would, for its length and for secrets. It writes nothing |
-| `publish --plan PATH` | writes the issue body to `out/issue.md` beside the plan and prints the `gh` commands that bring the issue in step. It refuses a draft, a plan that belongs to an epic, a body over its line budget, and a title or a body that holds a secret |
+| `check --plan PATH` | reads the plan, or the `plan.md` in a directory, against its cases and names every fault with its line and its fix. A sound plan then has its issue body judged as `publish` would, for its length, for secrets and for HTML tags outside code. It writes nothing |
+| `publish --plan PATH` | writes the issue body to `out/issue.md` beside the plan and prints the `gh` commands that bring the issue in step. It refuses a draft, a plan that belongs to an epic, a body over its line budget or over the 65,536 characters GitHub takes, a body with an HTML tag outside code, and a title or a body that holds a secret |
 | `close --plan PATH` | prints the `gh` command that closes the issue once the pull request of the plan's branch has reached the default branch, directly or through another branch |
 
 `publish` and `close` read GitHub through `gh` and change nothing there. Run the commands they print from the root of the main checkout, which the first line names, and call them again until they print none. `in step: no command to run` means that GitHub says what the files say. When something waits, or the owner has to know something, the first line is `no command to run now: read what stands below`.
 
 Each body ends with a comment that holds a digest of the text above it. When the body on GitHub no longer matches its own digest, somebody edited it there, and `publish` says so beside the command that would replace it. A command that replaces a title or a parent, or takes a dependency away, says what GitHub has now.
+
+A body can cite a path under `.red-thread/`, such as a script that proved a finding. The body says once that such a path is a file in the planner's checkout and is not in the repository.
 
 A pull request from a fork never closes an issue, because its branch can have any name, and neither does one that merged before the plan was written. `close` names it and leaves the question to the owner. A plan whose finding was replaced after the work was agreed can still be closed.
 
@@ -104,7 +106,7 @@ A worktree is one git worktree and one stack of pull requests, in the order `aft
 | --- | --- |
 | `init --title T --base B --case ID [--case ID ...] [--slug S] [--root R]` | writes `epic.md` with its frontmatter and its section headings, and prints its path |
 | `check --epic PATH` | reads the epic with its cases and its tickets' plans, an accepted plan as strictly as its own `check`, names every fault with its fix, and prints the order of each worktree's stack. The epic's body and each ticket's body that could go out now are judged as `publish` would. It writes nothing |
-| `publish --epic PATH` | writes the bodies to `out/epic.md` and `out/tickets/<slug>.md`, and prints the `gh` commands for the epic's issue, its sub-issues, the links between them and the issues of dropped tickets. A published ticket that has to wait again is named with its issue, which is not up to date until the ticket is ready |
+| `publish --epic PATH` | writes the bodies to `out/epic.md` and `out/tickets/<slug>.md`, and prints the `gh` commands for the epic's issue, its sub-issues, the links between them and the issues of dropped tickets. A published ticket that has to wait again is named with its issue, which is not up to date until the ticket is ready. The issue of a ticket names its slug, and the epic's issue gives the number of each published ticket beside its slug, so it is edited once more after new tickets are created |
 | `close --epic PATH` | prints the `gh` commands that close each ticket whose pull request landed on `base`, then the epic once all have, and the issues of dropped tickets that are still open |
 
 `check` reads the frontmatter, the headings and the finding ids of an epic as it reads those of a plan, and refuses the same faults: an `id` that is not the name of the directory, an alias that is not `C` and a number, text above the first `##` heading, and a finding id that is unknown, shortened or misspelled, in every section and in `delivers`, `why` and `dropped` of each ticket. The id of a finding that was replaced may stand under Changes, in a ticket that is done or dropped, and in the sections of an epic that is done. While the `id` is refused, `check` does not say whether the epic and its plans name each other, so that no plan is changed to a wrong id. Intent and Tickets must have text, and `base` is held to the rules for a branch.
