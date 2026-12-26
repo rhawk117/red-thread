@@ -1,4 +1,4 @@
-"""The case file's nodes in the document tree: a finding with its citation, notes and lead flag."""
+"""The case file's nodes in the document tree: a finding with its citation, notes and flags."""
 
 from dataclasses import dataclass
 from datetime import date
@@ -11,7 +11,7 @@ from red_thread_core.util import squeeze
 
 from red_thread_casefile.domain import Citation, FindingKind, Verdict
 from red_thread_casefile.policy import CitationCheck
-from red_thread_casefile.views import Heading, describe_lead, get_shown_verdict
+from red_thread_casefile.views import Heading, get_shown_verdict, list_record_flags
 from red_thread_casefile.writers.markdown import write_markdown_finding
 from red_thread_casefile.writers.markup import write_findings
 
@@ -72,13 +72,12 @@ class FindingNode(DTO, frozen=True, kw_only=True, gc=False):
     citation_node: CitationNode | None = None
     notes: tuple[Note, ...] = ()
     lead: str | None = None
+    retired_grounds: tuple[str, ...] = ()
     diagram: str | None = None
 
     @property
     def flags(self) -> tuple[str, ...]:
-        if self.lead is None:
-            return ()
-        return (describe_lead(self.lead),)
+        return list_record_flags(self.lead, self.retired_grounds)
 
 
 class FindingList(DTO, frozen=True, kw_only=True, gc=False):
@@ -134,6 +133,7 @@ class FindingNodeBuilder:
             verdict=get_shown_verdict(finding),
             citation_node=self.create_citation(finding),
             notes=notes,
-            lead=self.annotator.get_recorded_head(finding),
+            lead=self.annotator.get_lead(finding),
+            retired_grounds=self.annotator.list_retired_grounds(finding),
             diagram=finding.diagram,
         )

@@ -227,6 +227,10 @@ class CaseFinding(
             return f'e{self.finding_number}'
         return f'{self.thread}.e{self.finding_number}'
 
+    @property
+    def is_tied_to_commit(self) -> bool:
+        return self.kind != 'decision' and not Citation(raw=self.citation or '').is_url
+
 
 class Capabilities(DTO, frozen=True, kw_only=True, gc=False, forbid_unknown_fields=True):
     languages: tuple[str, ...] = ()

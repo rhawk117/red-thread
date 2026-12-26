@@ -5,7 +5,8 @@
 # reading: the lines of the "How to read" part.
 reading:
   - Citations are pointers. Open the cited line before relying on a summary of it.
-  - A finding flagged as a lead was recorded at another commit. Verify it again first.
+  - A finding flagged as a lead was recorded at another commit, and one flagged as resting on a
+    retired finding depends on a claim that was replaced. Verify either again first.
   - An open finding is not established. Its rests on note names what it depends on.
   - Square brackets hold the finding id in the ledger, which has the full record.
 

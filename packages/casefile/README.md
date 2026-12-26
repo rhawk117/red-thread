@@ -58,6 +58,8 @@ Each output has a line budget, and `export` fails when the output runs over it: 
 
 A finding is a `### e<n>` heading over one fenced `yaml` block, under a `## Round N · YYYY-MM-DD · HEAD` heading that gives it its round, date and commit. Its `kind` is `known`, `open`, `decision`, `hypothesis`, `ruled_out`, `resource` or `next`. Most carry a citation in `cite` (a `path:line`, a `URL#heading` or a command) and the cited text in `quote`. Optional fields hold a symbol address, a mermaid diagram, the caveat an inference rests on, the observation that would refute a hypothesis, and the earlier findings this one retires. The design document lists every field and shows a whole case file.
 
+A live finding whose `rests_on` names a retired finding is flagged on the board, on its page and in the outputs, such as `rests on retired T2.e11`. Only the ids the note names are followed, and `check` does not fail for it. Verify such a finding again, or retire it too.
+
 `check` enforces these rules:
 
 1. A `known` needs a citation. A claim with no citation is `open`.
@@ -65,7 +67,7 @@ A finding is a `### e<n>` heading over one fenced `yaml` block, under a `## Roun
 3. A finding is corrected where it stands until a gate or a report has shown it. After that, a later finding retires it by naming it, and it is never edited.
 4. Every file is read whole, and each fault is named with its `file:line`, its finding id and its fix, not just the first one. A value that a ` #` would cut short is named by its own line in the file.
 5. Text matching a secret pattern is a fault, in every text field of a finding and in the case's `target` and `bar`. `check` prints the text with the secret replaced, to put in its place, and the secret stays in the file until somebody does that. The `# title` line repeats the target, so a secret in the target is replaced in both. When the case id holds it too, `check` says to rename the case. A type after a colon, such as `tokenizer: Tokenizer`, is no secret in a `quote` from a code file.
-6. A finding whose round commit differs from the current HEAD is a lead to re-verify, not evidence.
+6. A finding whose round commit differs from the current HEAD is a lead to re-verify, not evidence. An owner's decision and a finding that cites a URL are no leads, because neither depends on the commit. A finding that cites a `path:line` stays a lead also when its line is unchanged: the check compares the line, not the claim.
 7. A `hypothesis` needs a `refute` line.
 8. A `ruled_out` finding needs a citation or the owner as its source.
 
@@ -81,6 +83,8 @@ It also opens every `path:line` and compares `quote` with the cited line; a `pat
 - `missing`: the file, line or symbol is gone.
 
 A citation it does not open, such as a URL, a command or an absolute path, is reported as `unchecked`.
+
+`check` exits 1 for a `changed` or `missing` citation, also after a fix that changed the line on purpose. A finding that records what the line said at the commit of its round stays as it is. When current work rests on the finding, verify the claim again and retire the old finding with `supersedes`.
 
 This answers the question a later session has to ask first: which of these claims can I still trust? It also catches a citation a scout invented before the owner sees it at a gate. `check` redacts the lines it reads before it compares them, so a redacted quote still matches. A `[REDACTED:<kind>]` in a quote also matches one word on the line that is not a secret now, because an earlier version redacted more. When a reference such as `${NAME}` stands there, the citation is `changed`. It reads each cited file once, however many findings cite it.
 

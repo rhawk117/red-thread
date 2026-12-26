@@ -136,6 +136,15 @@ class TestCheck:
         assert '- [e1] changed: `src/queue.py:3`' in result.out
         assert 'no longer evidence' in result.out
 
+    def test_the_advice_on_a_changed_citation_leaves_a_record_of_the_earlier_line(
+        self, cli: CliHarness, cited: Path
+    ) -> None:
+        cli.git.write('src/queue.py', 'import time\ndef retry(job):\n    pass\n')
+
+        result = cli.check(cited)
+
+        assert 'Leave a finding that records what the line said at the commit' in result.out
+
     def test_missing_citation_exits_one_and_is_listed(self, cli: CliHarness, cited: Path) -> None:
         cli.git.root.joinpath('src', 'queue.py').unlink()
 

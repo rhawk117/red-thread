@@ -26,7 +26,7 @@ headings:
 # prefixes: the text written before the value of each kind of note on a finding.
 prefixes:
   rests_on: 'rests on: '
-  refuted_by: 'refuted by: '
+  refuted_by: 'refuted if: '
   retires: 'retires: '
   retired_by: 'retired by '
   urgency: ''
@@ -64,4 +64,4 @@ terms:
   - word: Retired
     meaning: >-
       A finding a later finding replaced. The ledger keeps it, and the board folds it away at the
-      bottom.
+      bottom. A live finding is flagged when its rests on note names a retired one.

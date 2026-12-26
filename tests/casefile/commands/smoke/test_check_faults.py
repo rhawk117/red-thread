@@ -135,6 +135,8 @@ class TestCheckFaults:
         assert 'why [REDACTED:aws-access-key] is in the log' in result.out
         assert LEAKED not in result.out
 
+
+class TestCheckCitationFaults:
     def test_a_citation_without_a_quote_names_the_line_to_quote(
         self, cli: CliHarness, case: Path
     ) -> None:
@@ -154,6 +156,18 @@ class TestCheckFaults:
 
         assert result.code == 1
         assert 'The quoted text is at line 4' in result.out
+
+    def test_a_quote_an_uncommitted_edit_replaced_may_stay_as_a_record_of_the_earlier_line(
+        self, cli: CliHarness, case: Path
+    ) -> None:
+        cli.write(case, KNOWN)
+        cli.git.write('src/queue.py', 'import time\ndef retry(job):\n    pass\n')
+
+        result = cli.check(case)
+
+        assert result.code == 1
+        assert 'If the finding is about the current tree, read the line again' in result.out
+        assert 'If it records what the line said before a later edit, leave it.' in result.out
 
     def test_a_citation_of_a_missing_line_does_not_resolve(
         self, cli: CliHarness, case: Path

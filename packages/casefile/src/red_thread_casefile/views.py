@@ -1,5 +1,6 @@
 """The board, the documents and the check report: rendered from the ledger, never from memory."""
 
+import re
 import sys
 from dataclasses import dataclass, field
 from itertools import chain
@@ -19,6 +20,8 @@ if TYPE_CHECKING:
 NO_COMMIT = 'no commit'
 LEAD_FLAG_PREFIX = 'lead, '
 CITE_FLAG_PREFIX = 'citation '
+RETIRED_FLAG_PREFIX = 'rests on retired '
+NAMED_FINDING_ID = re.compile(r'(?<![\w.-])(?:T[1-9]\d*\.)?e[1-9]\d*(?![\w-]|\.\w)')
 FAULT_ADVICE = (
     'Correct a finding where it stands until a gate or a report has shown it. After that, '
     'append a finding whose supersedes names it instead.'
@@ -32,12 +35,19 @@ class Heading(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, gc=Fal
 
 
 def list_caveats(finding: CaseFinding) -> list[str]:
-    labelled = (('rests on', finding.rests_on), ('refuted by', finding.refuted_if))
+    labelled = (('rests on', finding.rests_on), ('refuted if', finding.refuted_if))
     return [f'{label}: {squeeze(value)}' for label, value in labelled if value is not None]
 
 
 def describe_lead(recorded: str) -> str:
     return f'{LEAD_FLAG_PREFIX}recorded at {recorded}'
+
+
+def list_record_flags(lead: str | None, retired_grounds: tuple[str, ...]) -> tuple[str, ...]:
+    recorded = () if lead is None else (describe_lead(lead),)
+    named = ', '.join(retired_grounds)
+    resting = (f'{RETIRED_FLAG_PREFIX}{named}',) if named else ()
+    return (*recorded, *resting)
 
 
 def get_shown_verdict(finding: CaseFinding) -> Verdict | None:
@@ -67,6 +77,7 @@ def list_citation_flags(citation_check: CitationCheck | None) -> list[str]:
 class Annotator:
     head: str | None = None
     citation_checks: tuple[CitationCheck, ...] = ()
+    retired: frozenset[str] = frozenset()
 
     def find(self, finding: CaseFinding) -> CitationCheck | None:
         return next(
@@ -83,14 +94,18 @@ class Annotator:
             return None
         return shorten_head(finding.head, NO_COMMIT)
 
-    def list_lead_flags(self, finding: CaseFinding) -> list[str]:
-        recorded = self.get_recorded_head(finding)
-        if recorded is None:
-            return []
-        return [describe_lead(recorded)]
+    def get_lead(self, finding: CaseFinding) -> str | None:
+        return self.get_recorded_head(finding) if finding.is_tied_to_commit else None
+
+    def list_retired_grounds(self, finding: CaseFinding) -> tuple[str, ...]:
+        if finding.finding_id in self.retired:
+            return ()
+        named = NAMED_FINDING_ID.findall(finding.rests_on or '')
+        return tuple(sorted(self.retired.intersection(named), key=named.index))
 
     def list_flags(self, finding: CaseFinding) -> list[str]:
-        return [*self.list_lead_flags(finding), *list_citation_flags(self.find(finding))]
+        recorded = list_record_flags(self.get_lead(finding), self.list_retired_grounds(finding))
+        return [*recorded, *list_citation_flags(self.find(finding))]
 
 
 class BoardOptions(DTO, frozen=True, kw_only=True, gc=False):
@@ -112,7 +127,9 @@ class Board:
 
     @property
     def annotator(self) -> Annotator:
-        return Annotator(head=self.head, citation_checks=self.citation_checks)
+        return Annotator(
+            head=self.head, citation_checks=self.citation_checks, retired=self.ledger.retired
+        )
 
     def list_remarks(self, finding: CaseFinding) -> list[str]:
         retired = ', '.join(finding.supersedes)
@@ -211,7 +228,9 @@ class CheckReport:
         ]
         if any(citation_check.state in FAILING_STATES for citation_check in self.citation_checks):
             lines.append(
-                'A changed or missing citation is no longer evidence. Verify the claim again, '
-                'then retire the old finding with supersedes.'
+                'A changed or missing citation is no longer evidence for the current tree. Leave a '
+                'finding that records what the line said at the commit of its round. When current '
+                'work rests on it, verify the claim again and retire the old finding with '
+                'supersedes.'
             )
         return '\n'.join(lines)

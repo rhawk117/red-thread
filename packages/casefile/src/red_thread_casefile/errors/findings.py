@@ -130,7 +130,10 @@ class MisquotedCitationError(CaseFileError):
         self.location = location
         self.citation = citation
         self.found_at = found_at
-        advice = 'Read the line again and copy it into quote exactly.'
+        advice = (
+            'If the finding is about the current tree, read the line again and copy it into quote '
+            'exactly. If it records what the line said before a later edit, leave it.'
+        )
         if found_at is not None:
             advice = f'The quoted text is at line {found_at}; cite that line.'
         super().__init__(

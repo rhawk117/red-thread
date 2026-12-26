@@ -44,7 +44,7 @@ class NoteText:
 def note_text_cases() -> pytest.MarkDecorator:
     cases = (
         NoteText(name='rests-on', kind='rests_on', text='rests on: a page'),
-        NoteText(name='refuted-by', kind='refuted_by', text='refuted by: a page'),
+        NoteText(name='refuted-if', kind='refuted_by', text='refuted if: a page'),
         NoteText(name='retires', kind='retires', text='retires: a page'),
         NoteText(name='retired-by', kind='retired_by', text='retired by a page'),
         NoteText(name='urgency', kind='urgency', text='a page'),
@@ -85,6 +85,11 @@ class TestFindingNode:
 
     def test_an_finding_from_another_commit_is_flagged_as_a_lead(self) -> None:
         assert create_finding_node(lead='1111111').flags == ('lead, recorded at 1111111',)
+
+    def test_retired_grounds_share_one_flag_after_the_lead(self) -> None:
+        node = create_finding_node(lead='1111111').replace_with(retired_grounds=('e4', 'T2.e11'))
+
+        assert node.flags == ('lead, recorded at 1111111', 'rests on retired e4, T2.e11')
 
 
 class TestFindings:

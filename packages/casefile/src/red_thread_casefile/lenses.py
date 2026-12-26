@@ -101,7 +101,9 @@ class Edition:
 
     @property
     def annotator(self) -> Annotator:
-        return Annotator(head=self.head, citation_checks=self.citation_checks)
+        return Annotator(
+            head=self.head, citation_checks=self.citation_checks, retired=self.ledger.retired
+        )
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

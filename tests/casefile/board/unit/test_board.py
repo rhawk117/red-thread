@@ -127,6 +127,13 @@ class TestSections:
         assert '- [e1] INFERRED: the retry queue stalls' in text
         assert 'rests on: a 4.x docs page' in text
 
+    def test_a_hypothesis_shows_what_would_refute_it(self) -> None:
+        finding = create_finding(kind='hypothesis', refuted_if='a run without the sleep stalls')
+
+        text = create_board((finding,)).render()
+
+        assert 'refuted if: a run without the sleep stalls' in text
+
 
 class TestSectionCap:
     @section_cap_cases()
