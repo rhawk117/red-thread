@@ -32,8 +32,10 @@ class TestFindingScribe:
     wording = load_issue_wording()
     phrases = st.lists(words, min_size=2, max_size=3)
 
-    def write_line(self, kind: FindingKind, recorded: str) -> str:
-        finding = create_valid_finding(kind).replace_with(head=recorded)
+    def write_line(
+        self, kind: FindingKind, recorded: str, citation: str | None = 'src/pool.py:41'
+    ) -> str:
+        finding = create_valid_finding(kind).replace_with(head=recorded, citation=citation)
         scribe = FindingScribe(
             findings={CITED: finding}, annotator=Annotator(head=HEAD), wording=self.wording
         )
@@ -51,6 +53,13 @@ class TestFindingScribe:
 
     def test_a_decision_holds_at_every_commit(self) -> None:
         assert self.write_line('decision', ELSEWHERE) == self.write_line('decision', HEAD)
+
+    def test_a_page_reads_the_same_at_every_commit(self) -> None:
+        page = 'https://example.com/docs/pool#retries'
+
+        elsewhere = self.write_line('known', ELSEWHERE, page)
+
+        assert elsewhere == self.write_line('known', HEAD, page)
 
     @finding_kind_cases()
     def test_a_finding_of_the_same_commit_names_none(self, kind: FindingKind) -> None:
@@ -73,7 +82,7 @@ class TestFindingScribe:
         (line,) = scribe.write_cited((f'It holds ({CITED}).',))
 
         caveat = f': {" ".join(phrases)}'
-        assert read_markdown(line).count(caveat) == len(('rests on', 'refuted by'))
+        assert read_markdown(line).count(caveat) == len(('rests on', 'refuted if'))
         assert '\n' not in line
 
     def test_a_finding_a_later_one_replaced_keeps_its_line(self) -> None:

@@ -100,10 +100,8 @@ class FindingScribe:
     wording: IssueWording
 
     def list_origins(self, finding: CaseFinding) -> tuple[str, ...]:
-        recorded = self.annotator.get_recorded_head(finding)
-        if recorded is None or finding.kind == 'decision':
-            return ()
-        return (self.wording.recorded.format(head=recorded),)
+        lead = self.annotator.get_lead(finding)
+        return () if lead is None else (self.wording.recorded.format(head=lead),)
 
     def write_finding(self, finding: CaseFinding, finding_id: str) -> str:
         standing = self.wording.kinds[finding.kind]
@@ -135,7 +133,8 @@ class TicketWriter:
         branch = write_code(self.document.frontmatter.work_branch)
         base = DEFAULT_BRANCH if self.place is None else write_code(self.place.base)
         cut = (
-            f'- Branch: {branch}, cut from {base}. Keep the name: the pull request is found by it.',
+            f'- Branch: {branch}, cut from {base}. When it exists already, go on from it.',
+            '- Keep the name of the branch: the pull request is found by it.',
             f'- Pull request: one, from {branch} into {base}.',
         )
         return cut if self.place is None else (*cut, *list_stack(self.place))

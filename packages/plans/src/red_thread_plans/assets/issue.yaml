@@ -5,8 +5,9 @@ budget: 120
 # provenance: under the intent of every body. {id}, {revision} and {head} come from the file.
 provenance: >-
   Written by red-thread from `{id}`, revision {revision}, planned at commit {head}. It is replaced
-  when that file changes, so leave a comment instead of editing this text. A path under
-  `.red-thread/` in this text is a file in the planner's checkout and is not in the repository.
+  when that file changes, so leave a comment instead of editing this text, and read the comments
+  before you build: one of them can put this on hold. A path under `.red-thread/` in this text is a
+  file in the planner's checkout and is not in the repository.
 
 # parts: the sections of a plan a ticket's body shows, each under the title the issue gives it.
 parts:
@@ -42,8 +43,9 @@ kinds:
   resource: a reference
   next: a next step
 
-# recorded: shown beside a finding another commit than the plan's was read for. A decision holds at
-# every commit, so it never shows this. {head} is the commit the finding was recorded at.
+# recorded: shown beside a finding another commit than the plan's was read for. A decision and a
+# finding that cites a URL hold at every commit, so they never show this. {head} is the commit the
+# finding was recorded at.
 recorded: recorded at {head}
 
 # retired: stands in for a finding a later one replaced, which only a ticket that landed may cite.

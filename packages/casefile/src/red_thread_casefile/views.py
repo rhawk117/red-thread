@@ -97,13 +97,10 @@ class Annotator:
             None,
         )
 
-    def get_recorded_head(self, finding: CaseFinding) -> str | None:
-        if is_current(finding.head, self.head):
+    def get_lead(self, finding: CaseFinding) -> str | None:
+        if not finding.is_tied_to_commit or is_current(finding.head, self.head):
             return None
         return shorten_head(finding.head, NO_COMMIT)
-
-    def get_lead(self, finding: CaseFinding) -> str | None:
-        return self.get_recorded_head(finding) if finding.is_tied_to_commit else None
 
     def list_retired_grounds(self, finding: CaseFinding) -> tuple[str, ...]:
         if finding.finding_id in self.retired:

@@ -61,7 +61,7 @@ The section headings, in order, and the ones `check` refuses to find empty are i
 | `publish --plan PATH` | writes the issue body to `out/issue.md` beside the plan and prints the `gh` commands that bring the issue in step. It refuses a draft, a plan that belongs to an epic, a body over its line budget or over the 65,536 characters GitHub takes, a body with an HTML tag outside code, and a title or a body that holds a secret |
 | `close --plan PATH` | prints the `gh` command that closes the issue once the pull request of the plan's branch has reached the default branch, directly or through another branch |
 
-`publish` and `close` read GitHub through `gh` and change nothing there. Run the commands they print from the root of the main checkout, which the first line names, and call them again until they print none. `in step: no command to run` means that GitHub says what the files say. When something waits, or the owner has to know something, the first line is `no command to run now: read what stands below`.
+`publish` and `close` read GitHub through `gh` and change nothing there. Run the commands they print from the main checkout, which the first line names, or from a worktree of it, and call them again until they print none. `in step: no command to run` means that GitHub says what the files say. When something waits, or the owner has to know something, the first line is `no command to run now: read what stands below`.
 
 Each body ends with a comment that holds a digest of the text above it. When the body on GitHub no longer matches its own digest, somebody edited it there, and `publish` says so beside the command that would replace it. A command that replaces a title or a parent, or takes a dependency away, says what GitHub has now.
 
