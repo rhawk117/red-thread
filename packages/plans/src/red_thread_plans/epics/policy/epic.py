@@ -10,9 +10,9 @@ from red_thread_plans.epics.errors import (
     NoTicketsError,
     StrayTicketTextError,
     TicketShapeError,
-    UnclaimedPlanError,
 )
 from red_thread_plans.epics.policy.graph import GraphPolicy
+from red_thread_plans.epics.policy.links import LinkPolicy
 from red_thread_plans.epics.policy.sharing import SharingPolicy
 from red_thread_plans.epics.policy.tickets import TicketPolicy, TicketTextPolicy
 from red_thread_plans.epics.util import find_repeats
@@ -84,17 +84,14 @@ class EpicPolicy:
         tickets = self.document.tickets
         slugs = find_repeats(ticket.slug for ticket in tickets)
         plans = find_repeats(ticket.plan for ticket in tickets if ticket.plan is not None)
-        unclaimed = self.unclaimed.items()
         return (
             *(DuplicateNameError(field='slug', name=slug) for slug in slugs),
             *(DuplicateNameError(field='plan', name=plan) for plan in plans),
-            *(UnclaimedPlanError(plan=plan_id, record=plan) for plan_id, plan in unclaimed),
         )
 
     def get_ticket_issues(self, ticket: EpicTicket) -> Problems:
-        epic = self.document.frontmatter.id
         plan = self.plans.get(ticket.slug)
-        return TicketPolicy(ticket=ticket, epic=epic, plan=plan).get_ticket_issues()
+        return TicketPolicy(ticket=ticket, plan=plan).get_ticket_issues()
 
     def get_ticket_text_issues(self, ticket: EpicTicket) -> Problems:
         is_settled = ticket.dropped is not None or ticket.slug in self.finished
@@ -118,7 +115,13 @@ class EpicPolicy:
     def list_tickets_issues(self) -> tuple[PlanError, ...]:
         tickets = chain.from_iterable(map(self.get_ticket_issues, self.document.tickets))
         texts = chain.from_iterable(map(self.get_ticket_text_issues, self.document.tickets))
-        return (*self.get_name_issues(), *tickets, *texts)
+        links = LinkPolicy(
+            home=self.path.parent.name,
+            document=self.document,
+            plans=self.plans,
+            unclaimed=self.unclaimed,
+        )
+        return (*self.get_name_issues(), *tickets, *links.get_link_issues(), *texts)
 
     def get_epic_issues(self) -> Problems:
         document = self.document

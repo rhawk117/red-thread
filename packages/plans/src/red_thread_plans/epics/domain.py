@@ -64,9 +64,8 @@ class EpicTicket(DTO, frozen=True, kw_only=True, gc=False):
         return f'ticket {self.slug}'
 
     @property
-    def lines(self) -> tuple[Line, ...]:
-        reason = Line(number=self.line, text=self.dropped or '')
-        return (self.delivers, self.why, reason)
+    def drop_reason(self) -> Line:
+        return Line(number=self.line, text=self.dropped or '')
 
 
 class TicketFault(DTO, frozen=True, kw_only=True, gc=False):

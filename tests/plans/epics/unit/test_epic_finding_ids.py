@@ -105,6 +105,12 @@ def sound_id_cases() -> pytest.MarkDecorator:
             edits=((CHANGES_HEADING, f'{CHANGES_HEADING}\n- r2: C1.e5 replaced C1.e4.\n'),),
         ),
         'retired-in-a-dropped-ticket': EpicState(tickets={**create_tickets(), OLD: dropped}),
+        'open-question-in-the-why-of-a-dropped-ticket': EpicState(
+            tickets={
+                **create_tickets(),
+                OLD: create_fields(why='It was asked for. (C1.e3)', dropped='too late'),
+            }
+        ),
         'words-that-look-like-an-id': EpicState(
             tickets=create_tickets(delivers='The e2 pool is described.', why=f'{WHY} See E501.')
         ),
@@ -128,6 +134,7 @@ def open_with_ticket(fields: TicketFields) -> MemoryEpic:
 class TestFindingIdsOfAnEpic:
     betweens = st.from_regex(r'[ ,;|()*:][abcdfgh ,;|()*:]{0,12} ', fullmatch=True)
     numbers = st.integers(min_value=1, max_value=99)
+    reasons = st.sampled_from((None, 'too late'))
 
     @pytest.fixture
     def faulty(self, place: ProsePlace, fault: FaultyId) -> MemoryEpic:
@@ -162,14 +169,17 @@ class TestFindingIdsOfAnEpic:
         assert type(issue) is fault.issue_type
 
     @pytest.mark.regression
-    @given(between=betweens, number=numbers)
-    @example(between=' decision, ', number=3)
+    @given(between=betweens, number=numbers, dropped=reasons)
+    @example(between=' decision, ', number=3, dropped=None)
+    @example(between=' decision, ', number=3, dropped='too late')
     def test_a_why_takes_no_id_without_its_case_whatever_stands_before_it(
-        self, between: str, number: int
+        self, between: str, number: int, dropped: str | None
     ) -> None:
-        why = f'The owner set the cap. (C1.e2{between}e{number})'
+        fields = create_fields(
+            why=f'The owner set the cap. (C1.e2{between}e{number})', dropped=dropped
+        )
 
-        issue = self.find_issue(open_with_ticket(create_fields(why=why)), HEADING)
+        issue = self.find_issue(open_with_ticket(fields), HEADING)
 
         assert isinstance(issue, ShorthandError)
         assert issue.written.endswith(f'e{number}')

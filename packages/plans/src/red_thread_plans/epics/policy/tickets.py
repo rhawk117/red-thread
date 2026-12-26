@@ -1,7 +1,6 @@
 """What makes one ticket sound: its names and paths, its plan, and the findings it rests on."""
 
 from dataclasses import dataclass
-from itertools import chain
 from typing import TYPE_CHECKING
 
 from red_thread_plans.domain import find_cited_finding_ids
@@ -12,7 +11,6 @@ from red_thread_plans.epics.errors import (
     InvalidSlugError,
     MissingOwnsError,
     UnknownTicketPlanError,
-    UnlinkedPlanError,
 )
 from red_thread_plans.epics.util import describe_owned_fault
 
@@ -25,7 +23,6 @@ if TYPE_CHECKING:
 @dataclass(slots=True, kw_only=True, frozen=True)
 class TicketPolicy:
     ticket: EpicTicket
-    epic: str
     plan: Frontmatter | None = None
 
     def get_slug_problem(self) -> InvalidSlugError | None:
@@ -50,17 +47,10 @@ class TicketPolicy:
             None,
         )
 
-    def get_plan_problem(self) -> UnknownTicketPlanError | UnlinkedPlanError | None:
-        if self.ticket.plan is None:
+    def get_plan_problem(self) -> UnknownTicketPlanError | None:
+        if self.ticket.plan is None or self.plan is not None:
             return None
-
-        if self.plan is None:
-            return UnknownTicketPlanError(ticket=self.ticket)
-
-        if self.plan.epic != self.epic:
-            return UnlinkedPlanError(ticket=self.ticket, epic=self.epic)
-
-        return None
+        return UnknownTicketPlanError(ticket=self.ticket)
 
     def get_ticket_issues(self) -> Problems:
         found = (self.get_slug_problem(), self.get_owned_problem(), self.get_plan_problem())
@@ -82,8 +72,12 @@ class TicketTextPolicy:
         )
 
     def get_dropped_issues(self) -> Problems:
-        found = (self.citations.get_text_issues((line,)) for line in self.ticket.lines)
-        return tuple(chain.from_iterable(found))
+        ticket = self.ticket
+        return (
+            *self.citations.get_reason_issues((ticket.why,)),
+            *self.citations.get_text_issues((ticket.delivers,)),
+            *self.citations.get_text_issues((ticket.drop_reason,)),
+        )
 
     def get_text_issues(self) -> Problems:
         return self.get_live_issues() if self.ticket.dropped is None else self.get_dropped_issues()

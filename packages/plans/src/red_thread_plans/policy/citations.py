@@ -63,9 +63,14 @@ class CitationPolicy:
             for finding_id in self.find_checkable_ids(line)
         )
 
+    def get_cited_issues(self, lines: tuple[Line, ...]) -> Problems:
+        return tuple(chain.from_iterable(map(self.get_line_issues, lines)))
+
     def get_text_issues(self, lines: tuple[Line, ...]) -> Problems:
-        cited = map(self.get_line_issues, lines)
-        return (*get_shorthand_issues(lines), *chain.from_iterable(cited))
+        return (*get_shorthand_issues(lines), *self.get_cited_issues(lines))
+
+    def get_reason_issues(self, lines: tuple[Line, ...]) -> Problems:
+        return (*get_promise_id_issues(lines), *self.get_cited_issues(lines))
 
     def get_promise_issues(self, lines: tuple[Line, ...]) -> Problems:
         rested_on = map(self.get_resting_issues, lines)

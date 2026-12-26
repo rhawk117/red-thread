@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
+from red_thread_plans.epics.errors import UnknownTicketPlanError
 from red_thread_plans.errors import (
     CasePathError,
     MalformedAliasError,
@@ -14,15 +15,23 @@ from red_thread_plans.errors import (
 )
 
 from tests.casefile.ledger.builders import CASE_ID
-from tests.params import as_params
+from tests.params import as_labelled_params, as_params
 from tests.plans.epics.builders import EPIC_ID
-from tests.plans.epics.memory import STATE, EpicState, create_tickets, open_epic
+from tests.plans.epics.memory import (
+    DOCS,
+    STATE,
+    EpicState,
+    create_ticket_plan,
+    create_tickets,
+    open_epic,
+)
 
 if TYPE_CHECKING:
     from tests.plans.epics.memory import MemoryEpic
 
 GONE = '20260101-gone'
-COPIED_FROM = '20261126-another-goal'
+ANOTHER_EPIC = '20261126-another-goal'
+WRONG_ID = (f'id: {EPIC_ID}', f'id: {ANOTHER_EPIC}')
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -60,22 +69,53 @@ def lost_case_cases() -> pytest.MarkDecorator:
     )
 
 
+def wrong_id_cases() -> pytest.MarkDecorator:
+    planned = create_tickets(plan=DOCS)
+    plan = create_ticket_plan(DOCS)
+    borrowed = plan.replace_with(epic=ANOTHER_EPIC)
+    states = {
+        'tickets-without-plans': EpicState(tickets=create_tickets(), edits=(WRONG_ID,)),
+        'plan-that-names-the-directory': EpicState(
+            tickets=planned, plans=(plan,), edits=(WRONG_ID,)
+        ),
+        'plan-that-names-the-written-id': EpicState(
+            tickets=planned, plans=(borrowed,), edits=(WRONG_ID,)
+        ),
+        'plan-of-the-written-id-that-no-ticket-names': EpicState(
+            tickets=create_tickets(), plans=(borrowed,), edits=(WRONG_ID,)
+        ),
+    }
+    return pytest.mark.parametrize('state', as_labelled_params(states))
+
+
 def open_edited(*edits: tuple[str, str]) -> MemoryEpic:
     return open_epic(EpicState(tickets=create_tickets(), edits=edits))
 
 
 class TestNamedEpic:
     @pytest.fixture
-    def copied(self) -> MemoryEpic:
-        return open_edited((f'id: {EPIC_ID}', f'id: {COPIED_FROM}'))
+    def misnamed(self, state: EpicState) -> MemoryEpic:
+        return open_epic(state)
 
-    def test_an_id_that_is_not_the_name_of_the_directory_is_refused(
-        self, copied: MemoryEpic
+    @pytest.fixture
+    def losing_a_plan(self) -> MemoryEpic:
+        return open_epic(EpicState(tickets=create_tickets(plan=GONE), edits=(WRONG_ID,)))
+
+    @wrong_id_cases()
+    def test_an_id_that_is_not_the_name_of_the_directory_is_the_one_thing_to_correct(
+        self, misnamed: MemoryEpic
     ) -> None:
-        (issue,) = copied.find_problems()
+        (issue,) = misnamed.find_problems()
 
         assert isinstance(issue, MismatchedIdError)
-        assert (issue.record_id, issue.home) == (COPIED_FROM, EPIC_ID)
+        assert (issue.record_id, issue.home) == (ANOTHER_EPIC, EPIC_ID)
+
+    def test_a_plan_that_is_not_there_is_named_beside_a_wrong_id(
+        self, losing_a_plan: MemoryEpic
+    ) -> None:
+        issues = losing_a_plan.find_problems()
+
+        assert {type(issue) for issue in issues} == {MismatchedIdError, UnknownTicketPlanError}
 
 
 class TestNamedCases:
