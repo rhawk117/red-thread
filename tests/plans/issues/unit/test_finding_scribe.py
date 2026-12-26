@@ -1,5 +1,6 @@
 """How a cited finding stands in an issue: where it was recorded, and what replaced it."""
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
@@ -14,6 +15,7 @@ from tests.casefile.findings.strategies import words
 from tests.casefile.ledger.builders import create_valid_finding
 from tests.casefile.ledger.memory import HEAD
 from tests.core.writers.reading import read_markdown
+from tests.params import as_params
 from tests.plans.issues.cases import finding_kind_cases
 
 if TYPE_CHECKING:
@@ -26,6 +28,24 @@ CITED = 'C1.e1'
 def perishable_kind_cases() -> pytest.MarkDecorator:
     kinds = [kind for kind in FINDING_KINDS if kind != 'decision']
     return pytest.mark.parametrize('kind', [pytest.param(kind, id=kind) for kind in kinds])
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class LostGround:
+    name: str
+    rests_on: str
+    is_lost: bool
+    marks: tuple[pytest.MarkDecorator, ...] = ()
+
+
+def lost_ground_cases() -> pytest.MarkDecorator:
+    grounds = [
+        LostGround(name='retired', rests_on='the pool holds ten (T2.e7)', is_lost=True),
+        LostGround(name='live', rests_on='the pool holds ten (T2.e8)', is_lost=False),
+        LostGround(name='retired-in-another-case', rests_on='it waits (e3)', is_lost=False),
+        LostGround(name='words-only', rests_on='the pool holds ten', is_lost=False),
+    ]
+    return pytest.mark.parametrize('ground', as_params(grounds))
 
 
 class TestFindingScribe:
@@ -84,6 +104,20 @@ class TestFindingScribe:
         caveat = f': {" ".join(phrases)}'
         assert read_markdown(line).count(caveat) == len(('rests on', 'refuted if'))
         assert '\n' not in line
+
+    @lost_ground_cases()
+    def test_a_finding_whose_ground_was_replaced_says_so(self, ground: LostGround) -> None:
+        finding = create_valid_finding('open').replace_with(rests_on=ground.rests_on)
+        scribe = FindingScribe(
+            findings={CITED: finding},
+            annotator=Annotator(head=HEAD),
+            wording=self.wording,
+            retired=frozenset({'C1.T2.e7', 'C2.e3'}),
+        )
+
+        (line,) = scribe.write_cited((f'It holds ({CITED}).',))
+
+        assert (self.wording.rests_on_retired in line) is ground.is_lost
 
     def test_a_finding_a_later_one_replaced_keeps_its_line(self) -> None:
         scribe = FindingScribe(findings={}, annotator=Annotator(head=HEAD), wording=self.wording)

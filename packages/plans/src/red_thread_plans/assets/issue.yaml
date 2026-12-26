@@ -48,6 +48,9 @@ kinds:
 # finding was recorded at.
 recorded: recorded at {head}
 
+# rests_on_retired: shown beside a finding whose rests_on names a finding a later one replaced.
+rests_on_retired: rests on a finding that a later one replaced, so verify it before you rely on it
+
 # retired: stands in for a finding a later one replaced, which only a ticket that landed may cite.
 retired: replaced by a later finding after the ticket that cites it landed
 

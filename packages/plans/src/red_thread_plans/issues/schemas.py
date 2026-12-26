@@ -5,7 +5,7 @@ from itertools import chain
 from typing import TYPE_CHECKING
 
 from red_thread_casefile.documents import FindingNodeBuilder, Note
-from red_thread_casefile.views import list_caveats
+from red_thread_casefile.views import list_caveats, list_named_finding_ids
 from red_thread_casefile.writers.markdown import write_markdown_finding
 from red_thread_core.documents import parse_line
 from red_thread_core.dto import DTO
@@ -13,6 +13,7 @@ from red_thread_core.lines import trim
 from red_thread_core.writers.markdown import write_markdown_line
 
 from red_thread_plans.domain import FINDING_ID, HEADING, Lights
+from red_thread_plans.policy.grounds import find_alias
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -98,14 +99,22 @@ class FindingScribe:
     findings: Mapping[str, CaseFinding]
     annotator: Annotator
     wording: IssueWording
+    retired: frozenset[str] = frozenset()
 
     def list_origins(self, finding: CaseFinding) -> tuple[str, ...]:
         lead = self.annotator.get_lead(finding)
         return () if lead is None else (self.wording.recorded.format(head=lead),)
 
+    def list_lost_grounds(self, finding: CaseFinding, finding_id: str) -> tuple[str, ...]:
+        alias = find_alias(finding_id)
+        named = list_named_finding_ids(finding.rests_on or '')
+        lost = self.retired.intersection(f'{alias}.{ground}' for ground in named)
+        return (self.wording.rests_on_retired,) if lost else ()
+
     def write_finding(self, finding: CaseFinding, finding_id: str) -> str:
         standing = self.wording.kinds[finding.kind]
-        remarks = (standing, *self.list_origins(finding), *list_caveats(finding))
+        origins = (*self.list_origins(finding), *self.list_lost_grounds(finding, finding_id))
+        remarks = (standing, *origins, *list_caveats(finding))
         notes = tuple(Note(kind='source', text=remark) for remark in remarks)
         node = FindingNodeBuilder(annotator=self.annotator).build(finding, notes)
         return write_markdown_finding(node.replace_with(finding_id=finding_id, lead=None))

@@ -29,6 +29,10 @@ class Grounds:
     known: frozenset[str] = frozenset()
     aliases: frozenset[str] = frozenset()
 
+    @property
+    def retired(self) -> frozenset[str]:
+        return self.known.difference(self.live)
+
     def get_finding_id_problem(self, line: int, finding_id: str) -> PlanError | None:
         alias = find_alias(finding_id)
         if alias not in self.aliases:

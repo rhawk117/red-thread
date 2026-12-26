@@ -42,6 +42,7 @@ class IssueWording(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, g
     lights: dict[Lights, str]
     kinds: dict[FindingKind, str]
     recorded: str
+    rests_on_retired: str
     retired: str
     summary: str
 

@@ -153,6 +153,21 @@ class TestPublishPlan:
         assert finished.bodies.files == {}
 
 
+class TestPublishAfterACaseChange:
+    @pytest.fixture
+    def unsettled(self, published: PublisherHarness) -> PublisherHarness:
+        published.replace_ground_of_first_finding()
+        return published
+
+    def test_a_finding_whose_ground_was_replaced_edits_the_body(
+        self, unsettled: PublisherHarness
+    ) -> None:
+        report = unsettled.publisher.publish()
+
+        assert len(report.steps) == 1
+        assert unsettled.publisher.desk.wording.rests_on_retired in unsettled.body
+
+
 class TestPublishChange:
     new_title = 'Cap the attempts of every job'
     sources = st.lists(st.sampled_from(QUEUE_LINES) | st.text()).map(tuple)

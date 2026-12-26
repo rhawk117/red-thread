@@ -58,6 +58,15 @@ class PublisherHarness:
         ledger = record.ledger.replace_with(findings=(*record.ledger.findings, later))
         self.shelf.records[CASE_ID] = record.replace_with(ledger=ledger)
 
+    def replace_ground_of_first_finding(self) -> None:
+        record = self.shelf.records[CASE_ID]
+        first, *rest = record.ledger.findings
+        lost = create_finding(finding_number=3, kind='open')
+        later = create_finding(finding_number=4, kind='known', supersedes=('e3',))
+        resting = first.replace_with(rests_on='the log of one run (e3)')
+        ledger = record.ledger.replace_with(findings=(resting, *rest, lost, later))
+        self.shelf.records[CASE_ID] = record.replace_with(ledger=ledger)
+
     def reword_first_finding(self, text: str) -> None:
         record = self.shelf.records[CASE_ID]
         first, *rest = record.ledger.findings

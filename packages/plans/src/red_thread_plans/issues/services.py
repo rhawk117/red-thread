@@ -102,10 +102,12 @@ class IssueDesk:
     codec: Codec
 
     def create_scribe(self, records: Mapping[str, CaseRecord], head: str | None) -> FindingScribe:
+        grounds = create_grounds(get_ledgers(records))
         return FindingScribe(
-            findings=create_grounds(get_ledgers(records)).live,
+            findings=grounds.live,
             annotator=Annotator(head=head),
             wording=self.wording,
+            retired=grounds.retired,
         )
 
     def get_secret_problem(self, label: str, text: str) -> SecretInIssueError | None:
