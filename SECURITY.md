@@ -71,8 +71,8 @@ A case's working files live in `.red-thread/<case-id>/` at the root of the repos
 Three commands treat a secret in a case differently:
 
 - `check` reports each finding, target or bar whose text matches a secret pattern it knows, and prints the text with the secret replaced. It changes no file, so the secret stays in the case until somebody edits it.
-- `render` prints the text of a case as it stands, and so does the board page. Run `check` and fix what it reports before you publish a board.
-- `export` replaces every secret pattern it knows in the output it writes.
+- `render` prints the text of a case in the terminal as it stands.
+- `export` and the board page (`render --html`) replace every secret pattern they know in what they write. The case keeps the secret, so run `check` and fix what it reports before you publish a board.
 
 The patterns are most of the detectors of the detect-secrets package and a few of red-thread's own. They lower the risk and do not remove it: a secret of a kind they do not know passes all three commands.
 
