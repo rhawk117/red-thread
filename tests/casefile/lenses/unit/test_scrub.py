@@ -98,8 +98,12 @@ class TestRecordScrub:
 
     def hold(self, key: str, kind: FindingKind) -> PressHarness:
         harness = create_press_harness()
-        case = create_case()
-        harness.frame(case.replace_with(target=f'why {key} leaked', bar=f'{key} is revoked'))
+        case = create_case().replace_with(
+            id=f'20261121-why-{key.lower()}-leaked',
+            target=f'why {key} leaked',
+            bar=f'{key} is revoked',
+        )
+        harness.frame(case)
         leaky = create_valid_finding(kind).replace_with(
             text=f'the log holds {key}', rests_on=f'a grep for {key}'
         )
@@ -116,7 +120,8 @@ class TestRecordScrub:
 
         written = harness.snapshot()
         assert set(written) == {f'out/{lens}.md', f'out/{lens}.html'}
-        assert all(key not in text for text in written.values())
+        assert all(key.lower() not in text.lower() for text in written.values())
+        assert all('20261121-why-redacted-leaked' in text for text in written.values())
         assert all('[REDACTED:aws-access-key]' in text for text in written.values())
 
     @given(kind=finding_kinds, key=aws_keys)
@@ -128,7 +133,7 @@ class TestRecordScrub:
         harness.press.draw()
 
         (page,) = harness.snapshot().values()
-        assert key not in page
+        assert key.lower() not in page.lower()
         assert 'the log holds [REDACTED:aws-access-key]' in page
 
     def test_a_finding_without_a_secret_is_exported_as_it_stands(

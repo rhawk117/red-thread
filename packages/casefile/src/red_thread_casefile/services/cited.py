@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from red_thread_casefile.util import is_code_file
+
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
@@ -14,6 +16,7 @@ if TYPE_CHECKING:
 class ScrubbedLines:
     lines: tuple[str, ...]
     patterns: SecretPatterns
+    is_code: bool = False
     scrubbed: dict[int, str] = field(default_factory=dict)
 
     def __len__(self) -> int:
@@ -21,7 +24,8 @@ class ScrubbedLines:
 
     def __getitem__(self, index: int, /) -> str:
         if index not in self.scrubbed:
-            self.scrubbed[index] = self.patterns.scrub_text(self.lines[index])
+            line = self.lines[index]
+            self.scrubbed[index] = self.patterns.scrub_text(line, is_code=self.is_code)
         return self.scrubbed[index]
 
     def __iter__(self) -> Iterator[str]:
@@ -38,7 +42,7 @@ class CitedFiles:
         lines = self.tree.read_lines(path)
         if lines is None:
             return None
-        return ScrubbedLines(lines=lines, patterns=self.patterns)
+        return ScrubbedLines(lines=lines, patterns=self.patterns, is_code=is_code_file(path))
 
     def is_outside(self, path: str) -> bool:
         return self.tree.is_outside(path)

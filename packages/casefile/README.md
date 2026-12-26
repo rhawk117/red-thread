@@ -35,7 +35,7 @@ A case lives in the repository under investigation:
   out/               brief.md, issue.md, handoff.md, report.md and their HTML
 ```
 
-A case id is the UTC date and a slug of the target, such as `20261121-retry-queue-slowdown`. The slug holds up to five words in the letters a to z and digits, with accents dropped. When the target has no such word, pass `--slug`. `init` adds `.red-thread/` to the repository's local git exclude file, so a case is never committed. When it cannot write that file it still creates the case, and a line on standard error says to keep `.red-thread` out of commits.
+A case id is the UTC date and a slug of the target, such as `20261121-retry-queue-slowdown`. The slug holds up to five words in the letters a to z and digits, with accents dropped. A secret in the target or in `--slug` is redacted before the slug is built from it. When the target has no such word, pass `--slug`. `init` adds `.red-thread/` to the repository's local git exclude file, so a case is never committed. When it cannot write that file it still creates the case, and a line on standard error says to keep `.red-thread` out of commits.
 
 `.red-thread` may be a symlink to a directory elsewhere. The case still belongs to the repository that holds the link: `init` prints a path under it, and the commit and the citations are read from it. The repository is the directory that holds the `.red-thread` named in the path. A link of another name that leads to a case works too, and a path with no `.red-thread` in it, before or after its links are followed, is refused.
 
@@ -52,7 +52,7 @@ A case id is the UTC date and a slug of the target, such as `20261121-retry-queu
 
 Each output has a line budget, and `export` fails when the output runs over it: 60 lines for a brief, 80 for an issue, 40 for a handoff and 200 for a report. The selection it reads is a JSON object with an optional `title`, `goal`, `include` and `blocking`, the last two as lists of finding ids such as `["e3", "T1.e2"]`.
 
-`export` and `render --html` redact what `check` faults: a secret in a finding, in the case's `target` or `bar`, or in the selection's `title` or `goal` is written as `[REDACTED:<kind>]`. The case file itself keeps the secret until you replace it.
+`export` and `render --html` redact what `check` faults: a secret in a finding, in the case's `target` or `bar`, or in the selection's `title` or `goal` is written as `[REDACTED:<kind>]`. When the case id repeats a word of a secret in the target, that word is written as `redacted`. The case file itself keeps the secret until you replace it.
 
 ## Findings and their rules
 
@@ -64,7 +64,7 @@ A finding is a `### e<n>` heading over one fenced `yaml` block, under a `## Roun
 2. A `decision` comes only from the owner.
 3. A finding is corrected where it stands until a gate or a report has shown it. After that, a later finding retires it by naming it, and it is never edited.
 4. Every file is read whole, and each fault is named with its `file:line`, its finding id and its fix, not just the first one. A value that a ` #` would cut short is named by its own line in the file.
-5. Text matching a secret pattern is a fault, in every text field of a finding and in the case's `target` and `bar`. `check` prints the text with the secret replaced, to put in its place, and the secret stays in the file until somebody does that. The `# title` line repeats the target, so a secret in the target is replaced in both.
+5. Text matching a secret pattern is a fault, in every text field of a finding and in the case's `target` and `bar`. `check` prints the text with the secret replaced, to put in its place, and the secret stays in the file until somebody does that. The `# title` line repeats the target, so a secret in the target is replaced in both. When the case id holds it too, `check` says to rename the case. A type after a colon, such as `tokenizer: Tokenizer`, is no secret in a `quote` from a code file.
 6. A finding whose round commit differs from the current HEAD is a lead to re-verify, not evidence.
 7. A `hypothesis` needs a `refute` line.
 8. A `ruled_out` finding needs a citation or the owner as its source.
@@ -82,7 +82,7 @@ It also opens every `path:line` and compares `quote` with the cited line; a `pat
 
 A citation it does not open, such as a URL, a command or an absolute path, is reported as `unchecked`.
 
-This answers the question a later session has to ask first: which of these claims can I still trust? It also catches a citation a scout invented before the owner sees it at a gate. `check` redacts the lines it reads before it compares them, so a redacted quote still matches. It reads each cited file once, however many findings cite it.
+This answers the question a later session has to ask first: which of these claims can I still trust? It also catches a citation a scout invented before the owner sees it at a gate. `check` redacts the lines it reads before it compares them, so a redacted quote still matches. A `[REDACTED:<kind>]` in a quote also matches one word on the line that is not a secret now, because an earlier version redacted more. When a reference such as `${NAME}` stands there, the citation is `changed`. It reads each cited file once, however many findings cite it.
 
 ## Pages
 

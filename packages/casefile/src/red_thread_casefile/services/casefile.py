@@ -71,10 +71,12 @@ class Inspector:
         citation = Citation(raw=finding.citation or '')
         if citation.path is None or citation.line is None:
             return None
+        lines = self.files.read(citation.path)
         return CitationReader(
             quote=finding.quote or '',
             line=citation.line,
-            lines=self.files.read(citation.path),
+            lines=lines,
+            written=() if lines is None else lines.lines,
             is_outside=self.files.is_outside(citation.path),
         )
 

@@ -2,10 +2,12 @@
 
 from collections import Counter
 from dataclasses import dataclass
+from itertools import chain
 from operator import attrgetter
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 from red_thread_core.dto import DTO
+from red_thread_core.redaction import compile_redacted
 from red_thread_core.util import squeeze
 
 from red_thread_casefile.domain import OWNER, PAGE_URL_SCHEME
@@ -188,6 +190,7 @@ class CitationReader:
     quote: str
     line: int
     lines: SourceLines | None
+    written: tuple[str, ...] = ()
     is_outside: bool = False
 
     @property
@@ -203,20 +206,31 @@ class CitationReader:
     @property
     def is_in_place(self) -> bool:
         cited = self.cited_line
-        return cited is not None and self.holds(cited)
+        if cited is None:
+            return False
+        return self.holds(cited) or self.line in self.find_fitting()
 
     @property
     def moved_to(self) -> int | None:
         if self.is_in_place or not self.wanted:
             return None
-        numbered = enumerate(self.lines or (), 1)
-        return next((number for number, text in numbered if self.holds(text)), None)
+        held = (number for number, text in enumerate(self.lines or (), 1) if self.holds(text))
+        return next(chain(held, self.find_fitting()), None)
 
     def holds(self, text: str) -> bool:
         found = squeeze(text)
         if not self.wanted:
             return not found
         return self.wanted in found
+
+    def find_fitting(self) -> Iterator[int]:
+        redacted = compile_redacted(self.wanted)
+        if redacted is None:
+            return
+
+        for number, text in enumerate(self.written, 1):
+            if redacted.search(squeeze(text)):
+                yield number
 
     def get_state(self) -> CitationState:
         if self.lines is None:

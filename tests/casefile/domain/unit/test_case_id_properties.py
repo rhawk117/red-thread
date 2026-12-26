@@ -1,4 +1,4 @@
-"""build_case_id: a day and one to five words in plain letters, or a refusal that asks for them."""
+"""The id of a case: a day and one to five words in plain letters, and no secret among them."""
 
 import re
 from typing import TYPE_CHECKING
@@ -8,8 +8,9 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_casefile.domain import build_case_id
 from red_thread_casefile.errors import UnnameableCaseError
+from red_thread_casefile.factory import CaseFiles
 
-from tests.core.timekeeping.clock import MOMENT
+from tests.core.timekeeping.clock import MOMENT, FixedClock
 from tests.core.timekeeping.strategies import moments
 
 if TYPE_CHECKING:
@@ -64,3 +65,23 @@ class TestBuildCaseId:
     def test_a_label_with_no_plain_letter_names_no_case(self, label: str) -> None:
         with pytest.raises(UnnameableCaseError, match='--slug'):
             build_case_id(MOMENT, label)
+
+
+class TestNameCase:
+    cases = CaseFiles(clock=FixedClock())
+    values = st.from_regex(r'[a-z]{5,9}[0-9][a-z]{6,9}[0-9]{1,3}', fullmatch=True)
+    plain_words = st.lists(
+        st.sampled_from(('why', 'retry', 'queue', 'stalls')), min_size=1, max_size=5
+    )
+
+    @pytest.mark.regression
+    @given(value=values)
+    @example(value='hunter2hunter2')
+    def test_a_secret_in_the_label_does_not_reach_the_id(self, value: str) -> None:
+        named = self.cases.name_case(f'DB_PASSWORD={value} leaked')
+
+        assert named == '20261121-db-password-redacted-secret-keyword'
+
+    @given(words=plain_words)
+    def test_a_label_without_a_secret_names_the_case_as_it_stands(self, words: list[str]) -> None:
+        assert self.cases.name_case(' '.join(words)) == '-'.join(('20261121', *words))

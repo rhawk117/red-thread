@@ -15,7 +15,6 @@ from red_thread_casefile.domain import (
     PROGRAM,
     STATE_DIRECTORY,
     CaseKind,
-    build_case_id,
 )
 from red_thread_casefile.errors import MalformedSelectionError, UnreadableInputError
 from red_thread_casefile.factory import CaseFiles
@@ -98,7 +97,7 @@ class InitCommand:
     summary: str = 'write case.md with its frontmatter and the round 0 heading'
 
     def run(self, arguments: InitArguments) -> int:
-        case_id = build_case_id(self.cases.clock.now(), arguments.slug or arguments.target)
+        case_id = self.cases.name_case(arguments.slug or arguments.target)
         directory = make_absolute(Path(arguments.root).joinpath(STATE_DIRECTORY, case_id))
         framing = Framing(
             id=case_id,

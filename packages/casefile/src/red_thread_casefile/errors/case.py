@@ -94,12 +94,17 @@ class InvalidPageUrlError(CaseFileError):
 
 
 class SecretInCaseError(CaseFileError):
-    def __init__(self, *, field: str, scrubbed: str) -> None:
+    def __init__(self, *, field: str, scrubbed: str, is_in_id: bool = False) -> None:
         self.field = field
         self.scrubbed = scrubbed
+        self.is_in_id = is_in_id
         places = 'target, and the # title line that repeats it,' if field == 'target' else field
+        renaming = (
+            'The case id holds it too: rename the case directory and write the new name in id. '
+        )
         super().__init__(
-            f'case.md: {places} holds what looks like a secret. Replace the value with: {scrubbed}'
+            f'case.md: {places} holds what looks like a secret. {renaming if is_in_id else ""}'
+            f'Replace the value with: {scrubbed}'
         )
 
 

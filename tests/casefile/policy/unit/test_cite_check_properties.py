@@ -3,7 +3,8 @@
 import string
 from typing import TYPE_CHECKING
 
-from hypothesis import given
+import pytest
+from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_casefile.policy import CitationReader
 
@@ -13,6 +14,7 @@ if TYPE_CHECKING:
     from red_thread_casefile.policy import CitationState
 
 NOT_FOUND = 'ABSENT'
+MARKER = '[REDACTED:secret-keyword]'
 
 
 def number_lines(texts: list[str]) -> tuple[str, ...]:
@@ -103,3 +105,48 @@ class TestCitationCheck:
         )
 
         assert (check.get_state(), check.moved_to) == expected
+
+
+class TestRedactedQuote:
+    names = st.from_regex(r'[a-z]{3,8}: ', fullmatch=True)
+    values = st.from_regex(r'[A-Za-z0-9][A-Za-z0-9().\[\]_/+-]{5,40}', fullmatch=True)
+    endings = st.sampled_from(('', ' -> int:', '"X-Token")', ', "argon2id")', ' || "word"'))
+    references = st.sampled_from(('${DB_PASSWORD}', '$DB_PASSWORD', '{{ password }}', '<password>'))
+    others = st.lists(st.just('import re'), max_size=5)
+
+    @pytest.mark.regression
+    @given(name=names, value=values, ending=endings, above=others)
+    @example(name='tokens: ', value='list[str])', ending=' -> int:', above=[])
+    @example(name='token = ', value='request.headers.get(', ending='"X-Token")', above=[])
+    def test_a_marker_stands_for_the_text_it_was_written_over(
+        self, name: str, value: str, ending: str, above: list[str]
+    ) -> None:
+        written = (*above, f'{name}{value}{ending}', *above)
+        line = len(above) + 1
+        quote = f'{name}{MARKER}{ending}'
+
+        found = CitationReader(quote=quote, line=line, lines=written, written=written)
+        astray = CitationReader(quote=quote, line=line + 1, lines=written, written=written)
+
+        assert (found.get_state(), found.moved_to) == ('ok', None)
+        assert (astray.get_state(), astray.moved_to) == ('moved', line)
+
+    @given(name=names, reference=references, ending=endings)
+    def test_a_line_whose_secret_was_taken_out_is_changed(
+        self, name: str, reference: str, ending: str
+    ) -> None:
+        written = (f'{name}{reference}{ending}',)
+
+        check = CitationReader(
+            quote=f'{name}{MARKER}{ending}', line=1, lines=written, written=written
+        )
+
+        assert (check.get_state(), check.moved_to) == ('changed', None)
+
+    @given(name=names, value=values)
+    def test_a_quote_that_is_only_a_marker_stands_for_no_line(self, name: str, value: str) -> None:
+        written = (f'{name}{value}',)
+
+        check = CitationReader(quote=MARKER, line=1, lines=written, written=written)
+
+        assert check.get_state() == 'changed'

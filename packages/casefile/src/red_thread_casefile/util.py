@@ -37,6 +37,13 @@ LANGUAGE_BY_SUFFIX: Mapping[str, str] = MappingProxyType({
     '.tf': 'Terraform',
 })
 
+SCRIPT_SUFFIXES = frozenset({'.sh', '.sql', '.tf'})
+CODE_SUFFIXES = frozenset(LANGUAGE_BY_SUFFIX) - SCRIPT_SUFFIXES
+
+
+def is_code_file(path: str) -> bool:
+    return PurePosixPath(path).suffix.lower() in CODE_SUFFIXES
+
 
 def rank_languages(files: Iterable[str]) -> tuple[str, ...]:
     suffixes = (PurePosixPath(name).suffix.lower() for name in files)

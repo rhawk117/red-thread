@@ -12,6 +12,7 @@ from red_thread_core.dto import DTO
 from red_thread_core.timekeeping import write_compact_day
 
 from red_thread_casefile.errors.case import UnnameableCaseError
+from red_thread_casefile.util import is_code_file
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -46,6 +47,7 @@ SLUG_WORDS = 5
 PATH_CITE = re.compile(r'(?P<path>[^\s:#]+):(?P<line>[1-9]\d*)(?:-\d+)?')
 THREAD_NAME = re.compile(r'T[1-9]\d*')
 SLUG_BREAK = re.compile(r'[^a-z0-9]+')
+ID_BREAK = '-'
 CASE_FILE = 'case.md'
 THREAD_HOME = 'threads'
 THREAD_SUFFIX = '.md'
@@ -91,12 +93,16 @@ def spell_plainly(text: str) -> str:
     return ''.join(char for char in folded if not unicodedata.combining(char))
 
 
+def split_words(label: str) -> list[str]:
+    return SLUG_BREAK.sub(' ', spell_plainly(label)).split()
+
+
 def build_case_id(created: datetime, label: str) -> str:
-    words = SLUG_BREAK.sub(' ', spell_plainly(label)).split()[:SLUG_WORDS]
+    words = split_words(label)[:SLUG_WORDS]
     if not words:
         raise UnnameableCaseError(label=label)
 
-    return '-'.join((write_compact_day(created.date()), *words))
+    return ID_BREAK.join((write_compact_day(created.date()), *words))
 
 
 class Citation(DTO, frozen=True, kw_only=True, gc=False):
@@ -127,6 +133,10 @@ class Citation(DTO, frozen=True, kw_only=True, gc=False):
         if not located or self.path is None:
             return None
         return int(located['line'])
+
+    @property
+    def is_code(self) -> bool:
+        return self.path is not None and is_code_file(self.path)
 
     @property
     def form(self) -> CitationForm:
