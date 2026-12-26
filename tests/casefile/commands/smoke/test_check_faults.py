@@ -168,6 +168,11 @@ class TestCheckCitationFaults:
         assert result.code == 1
         assert 'If the finding is about the current tree, read the line again' in result.out
         assert 'If it records what the line said before a later edit, leave it.' in result.out
+        assert (
+            'Leave a finding that records what a line said before a later edit as it is. '
+            'Correct any other finding where it stands'
+        ) in result.out
+        assert 'Correct a finding' not in result.out
 
     def test_a_citation_of_a_missing_line_does_not_resolve(
         self, cli: CliHarness, case: Path

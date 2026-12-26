@@ -23,8 +23,9 @@ CITE_FLAG_PREFIX = 'citation '
 RETIRED_FLAG_PREFIX = 'rests on retired '
 NAMED_FINDING_ID = re.compile(r'(?<![\w.-])(?:T[1-9]\d*\.)?e[1-9]\d*(?![\w-]|\.\w)')
 FAULT_ADVICE = (
-    'Correct a finding where it stands until a gate or a report has shown it. After that, '
-    'append a finding whose supersedes names it instead.'
+    'Leave a finding that records what a line said before a later edit as it is. Correct any other '
+    'finding where it stands until a gate or a report has shown it. After that, append a finding '
+    'whose supersedes names it instead.'
 )
 
 
