@@ -30,7 +30,7 @@ State a risk so that the person who built the plan and the person who doubts it 
 
 - **Accept**: proceed, and note the signal. Nothing changes in the plan.
 - **Mitigate**: show the change itself, so the owner judges a diff and not a promise: the criterion you would add, word for word with its finding ids, or the task you would add and where it goes in the order. The criterion rests on the decision this dialog records.
-- **You intervene**: work on the touched tasks stops when the signal appears, and the owner decides. Name which of the risk's tasks would be done again.
+- **You intervene**: work on the touched tasks stops when the signal appears, and the owner decides. Offer it only when the work on one of the risk's tasks would show the signal, and name which of those tasks would be done again. When none would, offer the check that shows it, as a mitigation.
 
 Offer only the handlings a senior engineer could pick for this risk. When only two are sensible, offer two. Do not fill the dialog with the full list: a fixed list of four is what padded the risk dialogs of mightymodels, where this rule came from (`game-plan`). Put up to four risks in one AskUserQuestion call.
 

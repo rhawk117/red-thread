@@ -102,7 +102,7 @@ Required: HYPOTHESIS, REFUTE. Give SCOPE and NAVIGATE as well. EXPERIMENT is opt
 - The worktree starts from the repository's default branch, not from your HEAD, and holds committed files only: no uncommitted edits, untracked or ignored files, installed dependencies or local services. When the commit matters, begin EXPERIMENT with `git checkout --detach SHA`.
 - It calls no external service unless the brief names the command.
 - Its report adds `outcome`: `refuted`, `survived` or `inconclusive`. A hypothesis that survived is not proven. The command it ran is the citation, copied exactly. A run that could not start comes back BLOCKED, and says nothing about the hypothesis.
-- When that command runs a script the agent wrote, the script lies only in its worktree. Before you record the finding, copy it into the case, under a name no other script there has, and cite the command with the path of the copy: `mkdir -p CASE/experiments`, then `cp WORKTREE/scratch/NAME CASE/experiments/NAME`. A lead does the same for its own `lab-rat`s.
+- When that command runs a script the agent wrote, the script lies only in its worktree. Before you record the finding, copy it into the case, under a name no other script there has, and cite the command with the path of the copy: `mkdir -p CASE/experiments`, then `cp WORKTREE/scratch/NAME CASE/experiments/NAME`. A lead does the same for its own `lab-rat`s. When the run needed another commit or changed code, save the change beside the script as a patch, cite only the command that ran the experiment, and name the commit and the patch in `text`: a citation that checks out or applies something changes the checkout of whoever runs it.
 
 ## Reading a scout's report
 
@@ -209,4 +209,4 @@ git branch -D 'worktree-agent-a1b2c3'
 - Remove only a path that the result of your own dispatch named. Another session's agents work in the same directory, and `--force` discards what they have not reported yet.
 - A result that names no worktree can still have left its branch: that happens when the agent checked out the commit it was already on. `git branch --list 'worktree-agent-*'` shows what is there. Delete the ones that end in the agent id of your own dispatches.
 - A worktree that a lead's `lab-rat` left is not named to you. When `git worktree list` still shows one at the end of a round, tell the owner and leave it.
-- When either command is refused, as it is in a sandbox that keeps `.git/worktrees` read-only, give the owner both commands and carry on.
+- When either command is refused, as it is in a sandbox that keeps `.git/worktrees` read-only, look at `git worktree list` and `git branch --list 'worktree-agent-*'`, give the owner the commands for what is still there, `git worktree prune` for an entry marked prunable, and carry on.

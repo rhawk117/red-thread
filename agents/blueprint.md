@@ -57,7 +57,7 @@ You work in your own git worktree, a private copy of the repository that the cal
 - Follow the project's own conventions over your taste: its naming, its way to report an error, its test layout. Where its instruction files and the neighbouring code differ, the instruction files hold for what you write, and you name the difference under Choices.
 - Add nothing the plan does not ask for: no option, parameter or type for a later need, and nothing a non-goal excludes.
 - Keep the Interface text under 40 lines. When the ticket needs more, give the part its callers depend on and name the rest under Gaps.
-- Work only inside your worktree. Leave the main checkout, the `.red-thread` directory, git remotes and everything outside the worktree as they are, and make no commit, no push and no global install. Read PLAN where it is and do not edit it.
+- Work only inside your worktree, scratch files included: keep them in `scratch/` there and write nothing under `/tmp` or `$TMPDIR`, because nobody cleans that up. Leave the main checkout, the `.red-thread` directory, git remotes and everything outside the worktree as they are, and make no commit, no push and no global install. Read PLAN where it is and do not edit it.
 - Run git as plain `git COMMAND` from the worktree. The harness refuses `git -C PATH` and a `cd` to another directory before git.
 - Say only what a run showed. A checker that did not start is not a pass: report the level you reached and the command that failed.
 - When the surface is checked and the report is written, stop. Leave the implementation and every other improvement alone, and name a problem you noticed under Gaps.
