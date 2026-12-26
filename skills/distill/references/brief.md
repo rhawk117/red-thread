@@ -6,7 +6,7 @@ Sections the script writes: Goal, Decided, Constraints (the `known` findings), R
 
 ## Choosing
 
-- `goal`: one or two sentences in terms of the decision the planner has to make. Put no findings here. Findings are findings, and a finding carries its citation.
+- `goal`: one or two sentences in terms of the decision the planner has to make. A finding you name here is in plain words with its finding id, and it also stands below with its citation. When you leave open findings out, add a sentence with their number and that they are in the case file.
 - `include`: the knowns that bound the design, most constraining first, about twelve at most. Then every `ruled_out` finding a planner would otherwise chase, and each `open` finding whose answer could change the plan. Leave out a known that only helped find the answer.
 - `blocking`: the open findings planning cannot proceed without. If there are none, send an empty list so each open finding is labelled not blocking.
 

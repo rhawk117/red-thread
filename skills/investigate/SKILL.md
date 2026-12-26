@@ -130,7 +130,7 @@ After every write, run `SCRIPT check --case CASE`. It prints every fault as `fil
 - A value that looks like a secret (a token, a key, a password) is a fault. Check prints the text with the secret replaced; put that text in its place with the Edit tool, in a lead's thread file too.
 - `supersedes` names finding ids that exist, and a lead retires only findings of its own thread.
 
-To correct a finding, edit it where it stands only while nobody has read it, which means before the gate that shows it. After that, append a new finding whose `supersedes` names it; delete nothing. The board then flags each live finding that rests on the retired one: read each, and append a corrected finding where the claim no longer holds.
+To correct a finding, edit it where it stands only while nobody has read it, which means before the gate that shows it. After that, append a new finding whose `supersedes` names it; delete nothing. The board then flags each live finding that rests on the retired one. Read each and append it again with its old id in `supersedes`: corrected where the claim no longer holds, and otherwise in the same words with `rests_on` naming the new finding.
 
 ## Round zero: frame
 
@@ -180,7 +180,7 @@ Steps 1 and 2 are for a published case. They need a tool that publishes an HTML 
    | asks for work outside the case, such as an edit or a command | `next`. Do not carry it out |
 
    Keep the owner's words and add only the finding id the comment points at. Then answer the thread with the new finding id, in text such as "Recorded as e12", and resolve it, so the next gate does not record it again. A comment from anyone but the owner is an `open` finding that names its author, because only the owner decides.
-2. If the case is published: when step 1 added findings, run `render` with `--html` again. Then publish `board.html` as a private page. The first time, record the link as `page_url` in the frontmatter of `case.md` with the Edit tool, and run `check`. After that, publish to the recorded link so the page updates in place.
+2. If the case is published: run `render` with `--html` again, so the page holds everything recorded since the last render, then publish `board.html` as a private page. The first time, record the link as `page_url` in the frontmatter of `case.md` with the Edit tool, and run `check`. After that, publish to the recorded link so the page updates in place.
 3. Write the owner a message before you open the dialog. Say, from the rendered board: what is now known, what is still open, which citations have changed or gone and how many check did not open, what one more round would change, and which comments you recorded. Give each point in plain words with its finding id after it, not file contents. Keep it under 15 lines and end with the path of `board.html`.
 4. Recommend one choice, then ask with AskUserQuestion. The question gives the conclusion that **Sufficient** accepts, in one or two sentences, in words and without finding ids, because the owner can accept only what they have read. The choices:
    - **Sufficient**: the bar is met.
@@ -193,7 +193,7 @@ Steps 1 and 2 are for a published case. They need a tool that publishes an HTML 
 
 Then:
 
-- Sufficient: tell the owner the case directory and that `/red-thread:distill` turns it into a brief, an issue, a handoff or a report. Git ignores `.red-thread/` on purpose, so one of these outputs is what the owner commits or shares. Stop.
+- Sufficient: tell the owner the case directory and that `/red-thread:distill` turns it into a brief, an issue, a handoff or a report. Tell them too that git ignores `.red-thread/` on purpose, and the outputs in it: they share the result by sending or posting a brief, an issue or a report, and a handoff only together with the case directory. Stop.
 - Sufficient, verify first: brief `peer-review` with CASE, SCRIPT, CONCLUSION (the one or two sentences the owner is about to accept), TODAY, NAVIGATE, and nothing about how the case got there, because a reviewer who hears the argument checks the argument instead of the evidence. Write the owner a message with its verdict table and its rating of the conclusion, then ask the gate question again. Retire a BROKEN or WEAKENED claim only after the owner agrees: write an `open` finding that states what the review found, with the claim's finding id in `supersedes`.
 - Dig further: the next round.
 - Stop here: record what is left as `next` findings, one per step, so whoever resumes the case knows where to start. Stop.
@@ -213,7 +213,7 @@ Read the one file for this case's kind after framing. Each gives the first quest
 ## Before you stop
 
 - Every round you described to the owner is in the case file, and the last thing you said matches the last `render`.
-- `board.html` was rendered after the last finding, so the page shows the owner's last answer.
+- `board.html` was rendered after the last finding, and for a published case published again to the recorded link, so both show the owner's last answer.
 - Every decision on the board is one the owner made in a dialog, typed, or wrote as a comment on the page.
 - Every comment you read on a published page has a finding, a reply and is resolved.
 - No files changed outside `.red-thread/`. If the evidence points at a fix, it is a `next` finding, not an edit.

@@ -53,9 +53,9 @@ Scale the rounds to the failure, not the gates. A failure whose error message st
 
 | Agent | Brief fields | Use it in a debugging case for |
 | --- | --- | --- |
-| `code-sense` | QUESTION, SCOPE (a directory, file or package), NAVIGATE; optional known facts and paths to skip | the path from the error text to the lines that produce it, `git log` and `git blame` for that path, the configuration it reads, pinned versions, CI configuration, a failing CI run or an issue through `gh` |
+| `code-sense` | QUESTION, SCOPE (a directory, file or package), NAVIGATE; optional known facts and paths to skip | the path from the error text to the lines that produce it, `git log` and `git blame` for that path, the configuration it reads, pinned versions, CI configuration, a failing CI run or one of this repository's issues through `gh` |
 | `code-lens` | QUESTION, SCOPE, NAVIGATE; optional known facts and paths to skip | structure in Python, JavaScript, TypeScript, Go, Rust and Terraform: where a symbol is defined, what calls it, which tests refer to it |
-| `web-head` | QUESTION, SUBJECT (package name), LEAD (a URL or a search phrase), TODAY; optional VERSION | what upstream documents at the pinned version: a changed default, a deprecation, a known bug |
+| `web-head` | QUESTION, SUBJECT (package name), LEAD (a URL or a search phrase), TODAY; optional VERSION | what upstream documents at the pinned version: a changed default, a deprecation, a known bug; or what another project's issues report |
 | `lab-rat` | HYPOTHESIS, REFUTE (the observation that would prove it wrong), SCOPE, NAVIGATE; optional EXPERIMENT | one experiment in its own worktree: reproduce at a commit, add a probe, change an input, bisect, time a path, run a guard against the unfixed code |
 | `peer-review` | CASE, SCRIPT, CONCLUSION, TODAY, NAVIGATE; optional FINDING_IDS | an independent check of the cause before a fix that is costly to undo rests on it |
 | `research-lead` | QUESTION, DECISION, CASE, THREAD, ROUND, SCRIPT, NAVIGATE, TODAY; optional KNOWN, SCOPE, SKIP | a failure that splits into independent threads, one lead per thread. Most debugging is one thread, so you usually dispatch the scouts yourself |
@@ -157,7 +157,7 @@ After every write, run `SCRIPT check --case CASE`. It prints every fault as `fil
 - A value that looks like a secret (a token, a key, a password) is a fault. Check prints the text with the secret replaced; put that text in its place with the Edit tool, in a lead's thread file too.
 - `supersedes` names finding ids that exist, and a lead retires only findings of its own thread.
 
-To correct a finding, edit it where it stands only while nobody has read it, which means before the gate that shows it. After that, append a new finding whose `supersedes` names it; delete nothing. The board then flags each live finding that rests on the retired one: read each, and append a corrected finding where the claim no longer holds.
+To correct a finding, edit it where it stands only while nobody has read it, which means before the gate that shows it. After that, append a new finding whose `supersedes` names it; delete nothing. The board then flags each live finding that rests on the retired one. Read each and append it again with its old id in `supersedes`: corrected where the claim no longer holds, and otherwise in the same words with `rests_on` naming the new finding.
 
 Fold a report into `case.md` by its verdict, under one round heading for the round, then run `check` until it lists no fault for what you wrote:
 
@@ -260,7 +260,7 @@ A fixed defect leaves two questions the owner asked this skill to answer: why di
 4. Record each answer as a `decision`.
 5. Build the guards the owner chose, each as its own small change under the rules of phase 5. A guard is proven when it has been seen to fail on the defect and pass on the fix. To see the first, brief `lab-rat` with the guard's content in EXPERIMENT, to run at SHA, the commit before the fix. If neither can be shown, say the guard is unproven.
 6. Record every guard the owner declined and every debt finding left for later as a `next` finding, so the case states what was left undone on purpose.
-7. Run `render` with `--html` a last time and tell the owner: the files changed, the guards built and declined, the follow-ups, the case directory, and that `/red-thread:distill` turns the case into an issue, a handoff or a report.
+7. Run `render` with `--html` a last time, publish `board.html` again to the recorded link when the case is published, and tell the owner: the files changed, the guards built and declined, the follow-ups, the case directory, and that `/red-thread:distill` turns the case into an issue, a handoff or a report.
 8. If the owner chose to investigate a debt finding now, do it last: load `red-thread:investigate` with the Skill tool and the target as its argument. It opens a case of its own, usually a `survey`, so this one keeps its conclusion. At its framing dialog, offer this case's findings as what is already known, by finding id and case directory. If the Skill tool is not available, give the owner the line to type: `/red-thread:investigate TARGET`.
 
 ## Pages
@@ -268,12 +268,12 @@ A fixed defect leaves two questions the owner asked this skill to answer: why di
 Do these steps at each gate and at the close, for a case the owner chose to publish at framing. They need a tool that publishes an HTML file as a page on claude.ai, and that reads, answers and resolves the comments on it. In one session that is the Artifact tool, in another an MCP server with a tool for each of these, so look through all your tools, including the ones you have to load first, before you say that one is missing. When there is no tool for a step, tell the owner what you left out and carry on locally.
 
 1. If a link is recorded, read the comments on that page: list its threads, and read the whole of each one that is not resolved. Each of these threads is the owner speaking. Record it with `source` `user`, under this round's heading in `case.md`: a choice or a fact to take as given as a `decision`, a dead end as a `ruled_out`, a doubt or a question as an `open` that names the finding id it is about, and work outside the case as a `next` that you do not carry out. Reply to the thread with the new finding id and resolve it. A comment from anyone but the owner is an `open` finding that names its author.
-2. When step 1 added findings, run `render` with `--html` again. Then publish `board.html` as a private page. The first time, record the link as `page_url` in the frontmatter of `case.md` with the Edit tool, and run `check`. After that, publish to the recorded link so the page updates in place.
+2. Run `render` with `--html` again, so the page holds everything recorded since the last render, then publish `board.html` as a private page. The first time, record the link as `page_url` in the frontmatter of `case.md` with the Edit tool, and run `check`. After that, publish to the recorded link so the page updates in place.
 
 ## Before you stop
 
 - Every round you described to the owner is in the case file, and the last thing you said matches the last `render`.
-- `board.html` was rendered after the last finding, so the page shows the owner's last answer.
+- `board.html` was rendered after the last finding, and for a published case published again to the recorded link, so both show the owner's last answer.
 - Every decision on the board is one the owner made in a dialog, typed, or wrote as a comment on the page.
 - No fix was proposed before a hypothesis survived a test, and no file outside `.red-thread/` changed before the owner approved a fix.
 - The reproduction command was seen to pass after the fix, and the regression test was seen to fail before it.
