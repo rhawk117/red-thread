@@ -1,7 +1,6 @@
 """Lens outputs: a selection picks and ranks live findings, and the ledger supplies their words."""
 
 from dataclasses import dataclass
-from itertools import filterfalse
 from typing import TYPE_CHECKING, Literal
 
 from red_thread_core.documents import Document, Paragraph, PointList, Section, parse_line
@@ -51,8 +50,8 @@ class Lens(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, gc=False)
     budget: int
     parts: tuple[Part, ...]
 
-    def is_showing(self, finding: CaseFinding) -> bool:
-        return any(part.kind == finding.kind for part in self.parts)
+    def is_showing(self, kind: FindingKind) -> bool:
+        return any(part.kind == kind for part in self.parts)
 
 
 class LensBook(DTO, frozen=True, kw_only=True, forbid_unknown_fields=True, gc=False):
@@ -77,6 +76,9 @@ class Selection(DTO, frozen=True, kw_only=True, gc=False):
     @property
     def named(self) -> tuple[str, ...]:
         return (*(self.include or ()), *(self.blocking or ()))
+
+    def list_omitted(self, lens: Lens) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(self.omit)) if lens.is_showing('decision') else ()
 
     def is_blocking(self, finding: CaseFinding) -> bool:
         return finding.finding_id in (self.blocking or ())
@@ -135,7 +137,9 @@ class Composer:
             return UnknownSelectedFindingError(finding_id=unknown)
 
         selected = (live[name] for name in named)
-        hidden = next(filterfalse(self.lens.is_showing, selected), None)
+        hidden = next(
+            (finding for finding in selected if not self.lens.is_showing(finding.kind)), None
+        )
         if hidden is not None:
             return UnshownSelectedFindingError(
                 finding_id=hidden.finding_id, kind=hidden.kind, lens=self.lens.name
@@ -147,7 +151,8 @@ class Composer:
         lines = count_lines(text)
         if lines <= self.lens.budget:
             return None
-        return LensOverBudgetError(lens=self.lens.name, lines=lines, budget=self.lens.budget)
+        decisions = self.select('decision') if self.lens.is_showing('decision') else ()
+        return LensOverBudgetError(lens=self.lens, lines=lines, decisions=len(decisions))
 
     def select(self, kind: FindingKind) -> tuple[CaseFinding, ...]:
         admitted = filter(self.selection.admits, self.edition.ledger.select(kind))

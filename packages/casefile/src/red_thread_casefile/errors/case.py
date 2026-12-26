@@ -7,6 +7,8 @@ from red_thread_casefile.errors.base import CaseFileError
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from red_thread_casefile.lenses import Lens
+
 
 class CaseNotFoundError(CaseFileError):
     def __init__(self, *, path: Path) -> None:
@@ -84,13 +86,20 @@ class UnomittableFindingError(CaseFileError):
 
 
 class LensOverBudgetError(CaseFileError):
-    def __init__(self, *, lens: str, lines: int, budget: int) -> None:
-        self.lens = lens
+    def __init__(self, *, lens: Lens, lines: int, decisions: int) -> None:
+        self.lens = lens.name
         self.lines = lines
-        self.budget = budget
+        self.budget = lens.budget
+        self.decisions = decisions
+        advice = 'Send a selection whose include lists fewer findings, most important first.'
+        if decisions:
+            advice = (
+                f'{advice} Decisions shown: {decisions}. include leaves out none of them: put the '
+                'ids of those that only steered the investigation in omit.'
+            )
         super().__init__(
-            f'the {lens} came to {lines} lines and its budget is {budget}, so nothing was '
-            'written. Send a selection whose include lists fewer findings, most important first.'
+            f'the {lens.name} came to {lines} lines and its budget is {lens.budget}, so nothing '
+            f'was written. {advice}'
         )
 
 

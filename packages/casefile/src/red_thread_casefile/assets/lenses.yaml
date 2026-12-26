@@ -1,7 +1,8 @@
 # The lenses distill writes from a case file, each a list of parts in the order they appear.
 # A part shows the live findings of one kind, or one fixed block: goal, pointers or reading.
 # A selection narrows what a part shows: include picks the findings, and omit names the decisions to
-# leave out. Every other decision is shown, also when include does not name it.
+# leave out. A lens with a part for decisions shows every other decision, also when include does not
+# name it. The issue has no such part.
 # budget is the most non-blank lines the Markdown output may have.
 
 # reading: the lines of the "How to read" part.

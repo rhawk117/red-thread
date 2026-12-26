@@ -229,6 +229,21 @@ class TestExportRefusals:
         assert stocked.joinpath('out', 'brief.md').read_bytes() == earlier
         assert not stocked.joinpath('out', 'brief.html').exists()
 
+    def test_decisions_over_budget_are_brought_under_it_by_the_key_the_error_names(
+        self, cli: CliHarness, stocked: Path
+    ) -> None:
+        cli.write(stocked, *([DECISION] * 60))
+        steering = [f'e{number}' for number in range(4, 54)]
+
+        refused = cli.export(stocked, 'brief', selection='{"include": []}')
+        fitting = JSON.encode_text({'include': [], 'omit': steering})
+        written = cli.export(stocked, 'brief', selection=fitting)
+
+        assert refused.code == 1
+        assert 'Decisions shown: 60. include leaves out none of them' in refused.err
+        assert 'only steered the investigation in omit' in refused.err
+        assert written.code == 0
+
     def test_the_same_ledger_fits_the_report_budget(self, cli: CliHarness, stocked: Path) -> None:
         cli.write(stocked, *create_open_records(70))
 

@@ -105,5 +105,5 @@ class Press:
             paths=tuple(paths),
             lines=count_lines(text),
             budget=lens.budget,
-            omitted=tuple(dict.fromkeys(request.selection.omit)),
+            omitted=request.selection.list_omitted(lens),
         )

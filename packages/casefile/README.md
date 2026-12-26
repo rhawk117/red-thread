@@ -50,12 +50,12 @@ A case id is the UTC date and a slug of the target, such as `20261121-retry-queu
 
 `--case` takes the directory `init` printed. `init` writes the frontmatter, the `# target` title and the `## Round 0` heading. Round 0 is framing, and the rounds count up from there. `render` and `export` refuse a case whose files cannot be read and point at `check`. A file the system refuses to read or write ends the command with exit code 1 and one line that names the path.
 
-Each output has a line budget, and `export` fails when the output runs over it: 60 lines for a brief, 80 for an issue, 40 for a handoff and 200 for a report. The selection it reads is a JSON object with any of these keys:
+Each output has a line budget, and `export` fails when the output runs over it: 60 lines for a brief, 80 for an issue, 40 for a handoff and 200 for a report. The decisions count too, and only `omit` makes them fewer. The selection it reads is a JSON object with any of these keys:
 
 - `title` and `goal`: the title and the goal to print in place of the case's target and bar.
 - `include`: the finding ids to show, most important first, such as `["e3", "T1.e2"]`. Without it, every live finding is shown.
 - `blocking`: the ids of the open findings that block the next step. They come first and are marked.
-- `omit`: the ids of decisions to leave out, such as one that only steered the investigation. A decision is shown unless `omit` names it, also when `include` does not. `export` prints the ids it left out in one line, and it refuses an id that is not a live decision of the case.
+- `omit`: the ids of decisions to leave out, such as one that only steered the investigation. A lens with a part for decisions shows every decision that `omit` does not name, also when `include` does not name it, and `export` prints the ids it left out in one line. An issue has no such part, so there `omit` changes nothing. An id that is not a live decision of the case is refused.
 
 An issue has no Pointers part, because its readers cannot open `.red-thread/`, which stays out of commits.
 

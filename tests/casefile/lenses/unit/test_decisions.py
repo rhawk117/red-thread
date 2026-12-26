@@ -86,3 +86,11 @@ class TestDecisions:
     def test_the_result_names_each_decision_left_out_once(self, stocked: PressHarness) -> None:
         assert export(stocked, 'brief', Selection(omit=('e2', 'e1', 'e2'))).omitted == ('e2', 'e1')
         assert export(stocked, 'brief').omitted == ()
+
+    def test_the_issue_shows_no_decision_so_the_result_names_none_as_left_out(
+        self, stocked: PressHarness
+    ) -> None:
+        exported = export(stocked, 'issue', Selection(omit=('e2',)))
+
+        assert exported.omitted == ()
+        assert list_all_finding_ids(stocked.read_markdown('issue')) == ['e3']
