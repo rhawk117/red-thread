@@ -5,7 +5,7 @@ from itertools import chain
 from typing import TYPE_CHECKING
 
 from red_thread_casefile.documents import FindingNodeBuilder, Note
-from red_thread_casefile.views import list_caveats, list_named_finding_ids
+from red_thread_casefile.views import NAMED_RANGE, list_caveats, list_named_finding_ids
 from red_thread_casefile.writers.markdown import write_markdown_finding
 from red_thread_core.documents import parse_line
 from red_thread_core.dto import DTO
@@ -94,6 +94,12 @@ def place_stamp(stamp: TicketStamp, place: TicketPlace | None) -> TicketStamp:
     )
 
 
+def name_grounds_by_case(finding: CaseFinding, alias: str) -> CaseFinding:
+    if finding.rests_on is None:
+        return finding
+    return finding.replace_with(rests_on=NAMED_RANGE.sub(rf'{alias}.\g<0>', finding.rests_on))
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class FindingScribe:
     findings: Mapping[str, CaseFinding]
@@ -114,7 +120,8 @@ class FindingScribe:
     def write_finding(self, finding: CaseFinding, finding_id: str) -> str:
         standing = self.wording.kinds[finding.kind]
         origins = (*self.list_origins(finding), *self.list_lost_grounds(finding, finding_id))
-        remarks = (standing, *origins, *list_caveats(finding))
+        aliased = name_grounds_by_case(finding, find_alias(finding_id))
+        remarks = (standing, *origins, *list_caveats(aliased))
         notes = tuple(Note(kind='source', text=remark) for remark in remarks)
         node = FindingNodeBuilder(annotator=self.annotator).build(finding, notes)
         return write_markdown_finding(node.replace_with(finding_id=finding_id, lead=None))
