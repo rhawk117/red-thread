@@ -3,6 +3,7 @@ name: distill
 argument-hint: '[brief|issue|handoff|report]'
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
+  - Read(/${CLAUDE_PLUGIN_ROOT}/skills/**)
 description: >-
   Turns a red-thread case into one output for one reader: a brief of 60 lines or fewer for a
   planning session, a GitHub issue, a handoff for whoever resumes the work, or a report. The case

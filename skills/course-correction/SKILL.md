@@ -5,6 +5,7 @@ allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-plan *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-epic *)
+  - Read(/${CLAUDE_PLUGIN_ROOT}/skills/**)
 description: >-
   Handles a fork in the road while the work of a red-thread plan runs: names what diverged from the
   plan and shows it first-hand, sends the scouts in parallel to find out why, classifies the cause,

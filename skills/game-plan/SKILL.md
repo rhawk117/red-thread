@@ -5,6 +5,7 @@ allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-plan *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-epic *)
+  - Read(/${CLAUDE_PLUGIN_ROOT}/skills/**)
 description: >-
   Turns one or more red-thread cases into the checked plan of one ticket: a Markdown file under
   .red-thread/tickets/ with frontmatter for the scripts, an intent, an approach, acceptance criteria

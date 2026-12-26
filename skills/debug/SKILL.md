@@ -3,6 +3,7 @@ name: debug
 argument-hint: '[failing test, error or symptom]'
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
+  - Read(/${CLAUDE_PLUGIN_ROOT}/skills/**)
 description: >-
   Debugs a failure to a confirmed cause, a fix the owner approves, and a decision on preventing it.
   Reproduces the failure, sends scouts for cited evidence, tests rival hypotheses by experiment in

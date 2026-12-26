@@ -3,6 +3,7 @@ name: investigate
 argument-hint: '[what to investigate]'
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
+  - Read(/${CLAUDE_PLUGIN_ROOT}/skills/**)
 description: >-
   Runs a human-gated investigation before any work is done. Frames a target with the owner,
   dispatches read-only scouts for cited facts, keeps every claim in a case file under .red-thread/,

@@ -4,6 +4,7 @@ argument-hint: '[what the work delivers, or the cases it rests on]'
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-epic *)
+  - Read(/${CLAUDE_PLUGIN_ROOT}/skills/**)
 description: >-
   Cuts work that is more than one pull request into an epic: a Markdown file under
   .red-thread/epics/ that lists the tickets, what each delivers and why, the files each owns, and
