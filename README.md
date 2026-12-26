@@ -38,6 +38,8 @@ Then, in that session:
 
 `/red-thread:investigate` also resumes a case that already exists for the target.
 
+A command you type runs at once. When Claude loads one of these skills by itself, Claude Code may ask you first; a `Skill(...)` allow rule in `/permissions` skips that question ([how to write one](https://code.claude.com/docs/en/skills)).
+
 When something is broken and you want it working, start from the failure instead:
 
 ```text

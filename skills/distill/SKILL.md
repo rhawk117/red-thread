@@ -65,7 +65,7 @@ Write the path out in full at the start of each command, one command per call. A
    - `omit`: the finding ids of decisions that only steered the investigation, such as a thread split, another round or a review. Export prints which ones it left out: tell the owner.
 
    Add `--html` to also write the output as a page.
-7. If the script says the output is over its budget, cut `include` and export again. The budget is the point: an output that grows to hold everything is a second ledger, and the reader already has the first.
+7. If the script says the output is over its budget, cut `include` and export again. A decision is shown whatever `include` says, so name each one that only steered the investigation in `omit`. The budget is the point: an output that grows to hold everything is a second ledger, and the reader already has the first.
 8. Read the written file once and go through the lens file's checklist. To change the output, change the selection and export again. Do not edit the file: an edited output no longer matches the ledger. If the ledger itself is missing something, append the finding to `case.md` under a new round heading, the way step 2 of With no case open shows, run `check`, then export again. Append only what the ledger does not hold: for a reader who needs plainer words, put them in the goal with the finding id.
 9. Deliver as the lens file says, and tell the owner the path and the line count.
 

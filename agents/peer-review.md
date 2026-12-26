@@ -72,7 +72,7 @@ A draft plan is the plan of one ticket: a Markdown file whose frontmatter maps e
 
 The checks:
 
-1. Follows: does each criterion follow from the findings it names? A finding when a finding says less than the criterion promises, says something else, is not a `decision` or a `known`, or is a `known` marked `lead` whose cited lines `SCRIPT check` calls changed or missing. A `decision` marked `lead` still stands.
+1. Follows: does each criterion follow from the findings it names? A finding when a finding says less than the criterion promises, says something else, is not a `decision` or a `known`, or is a `known` marked `lead` whose cited lines `SCRIPT check` calls changed or missing.
 2. Covered: does every `decision` on the boards that bears on the plan's intent show in the plan, as a criterion that names it, the approach, an invariant or a non-goal? A finding for each decision the plan leaves without work.
 3. Ordered: can the tasks be done in the order written, and does the last one meet every criterion? A finding when a task needs what a later task makes, when the repository could not pass after a task, or for a criterion no task moves forward.
 4. Assumes: what does the plan take for granted about the code or a dependency that no finding supports? When Interface has text, that includes the names and types it reuses, and a criterion its surface cannot meet. Check one such claim at a time against the code; a finding when the code does not bear it out, or when nothing in the cases covers a claim a criterion depends on.
