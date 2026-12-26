@@ -57,7 +57,7 @@ Each output has a line budget, and `export` fails when the output runs over it: 
 - `blocking`: the ids of the open findings that block the next step. They come first and are marked.
 - `omit`: the ids of decisions to leave out, such as one that only steered the investigation. A lens with a part for decisions shows every decision that `omit` does not name, also when `include` does not name it, and `export` prints the ids it left out in one line. An issue has no such part, so there `omit` changes nothing. An id that is not a live decision of the case is refused.
 
-An issue has no Pointers part, because its readers cannot open `.red-thread/`, which stays out of commits.
+An issue has no Pointers part, because its readers cannot open `.red-thread/`, which stays out of commits. It ends with How to read, which says what the flags beside a finding mean.
 
 `export` and `render --html` redact what `check` faults: a secret in a finding, in the case's `target` or `bar`, or in the selection's `title` or `goal` is written as `[REDACTED:<kind>]`. When the case id repeats a word of a secret in the target, that word is written as `redacted`. The case file itself keeps the secret until you replace it.
 
@@ -65,7 +65,7 @@ An issue has no Pointers part, because its readers cannot open `.red-thread/`, w
 
 A finding is a `### e<n>` heading over one fenced `yaml` block, under a `## Round N · YYYY-MM-DD · HEAD` heading that gives it its round, date and commit. Its `kind` is `known`, `open`, `decision`, `hypothesis`, `ruled_out`, `resource` or `next`. Most carry a citation in `cite` (a `path:line`, a `URL#heading` or a command) and the cited text in `quote`. Optional fields hold a symbol address, a mermaid diagram, the caveat an inference rests on, the observation that would refute a hypothesis, and the earlier findings this one retires. The design document lists every field and shows a whole case file.
 
-A live finding whose `rests_on` names a retired finding is flagged on the board, on its page and in the outputs, such as `rests on retired T2.e11`. Only the ids the note names are followed: of a range such as `T2.e3-T2.e5` those are the two ends. `check` does not fail for it. Verify such a finding again, or retire it too.
+A live finding whose `rests_on` names a retired finding is flagged on the board, on its page and in the outputs, such as `rests on retired T2.e11`. Only the ids the note names are followed: of a range such as `T2.e3-T2.e5` or `T2.e3-e5` those are the two ends. `check` does not fail for it. Verify such a finding again, or retire it too.
 
 `check` enforces these rules:
 

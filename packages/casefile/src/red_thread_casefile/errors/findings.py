@@ -111,7 +111,8 @@ class UnresolvedCitationError(CaseFileError):
         self.citation = citation
         super().__init__(
             f'{name_place(location)} {citation} does not resolve to a line in this tree. '
-            'Open the file and cite a line you read.'
+            'If the finding is about the current tree, open the file and cite a line you read. '
+            'If it records what a line said before a later edit, leave it.'
         )
 
 

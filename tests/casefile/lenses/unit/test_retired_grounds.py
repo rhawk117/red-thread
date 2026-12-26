@@ -44,6 +44,8 @@ def note_cases() -> pytest.MarkDecorator:
         NoteScenario(name='file-name', rests_on='e1.py'),
         NoteScenario(name='machine-type', rests_on='an e1-standard-4 machine'),
         NoteScenario(name='range', rests_on='T2.e3-T2.e11, no test', named=('T2.e11',)),
+        NoteScenario(name='short-range', rests_on='T2.e4-e11, no test', named=('T2.e11',)),
+        NoteScenario(name='short-range-stays-in-its-thread', rests_on='T2.e2-e3'),
         NoteScenario(name='range-in-a-longer-name', rests_on='the e1-e3-large pool'),
     ]
     return pytest.mark.parametrize('scenario', as_params(scenarios))
@@ -51,7 +53,7 @@ def note_cases() -> pytest.MarkDecorator:
 
 class TestNamedFindings:
     pooled_lists = st.lists(st.sampled_from(POOLED_REFS), unique=True)
-    separators = st.sampled_from((', ', ' and ', ' to ', '-'))
+    separators = st.sampled_from((', ', ' and ', ' to '))
 
     def list_grounds(self, rests_on: str | None, retired: frozenset[str]) -> tuple[str, ...]:
         finding = create_finding(finding_number=9, rests_on=rests_on)
@@ -63,7 +65,7 @@ class TestNamedFindings:
 
     @pytest.mark.regression
     @given(named=pooled_lists, retired=pooled_lists, separator=separators)
-    @example(named=['T2.e1', 'e3'], retired=['e3', 'T2.e1'], separator='-')
+    @example(named=['T2.e1', 'e3'], retired=['e3', 'T2.e1'], separator=' to ')
     def test_the_retired_findings_come_in_the_order_the_note_names_them(
         self, named: list[str], retired: list[str], separator: str
     ) -> None:

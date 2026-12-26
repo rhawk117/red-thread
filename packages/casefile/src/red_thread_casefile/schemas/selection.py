@@ -29,6 +29,7 @@ def read_text(record: Mapping[str, object], name: str) -> str | None:
     return None
 
 
+BYTE_ORDER_MARK = '\N{ZERO WIDTH NO-BREAK SPACE}'
 SELECTION_TEXT_FIELDS = ('title', 'goal')
 SELECTION_REF_FIELDS = ('include', 'blocking', 'omit')
 
@@ -88,10 +89,11 @@ class SelectionRecord:
 
 
 def load_selection(codec: Codec, text: str) -> SelectionRecord | MalformedSelectionError:
-    if not text.strip():
+    written = text.removeprefix(BYTE_ORDER_MARK)
+    if not written.strip():
         return SelectionRecord(record={})
 
-    loaded = codec.decode(text, object)
+    loaded = codec.decode(written, object)
     if isinstance(loaded, MalformedDocumentError):
         return MalformedSelectionError(reason=f'it is not JSON ({loaded.reason})')
 

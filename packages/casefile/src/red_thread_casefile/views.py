@@ -25,9 +25,9 @@ RANGE_MARK = '-'
 FINDING_ID = r'(?:T[1-9]\d*\.)?e[1-9]\d*'
 NAMED_RANGE = re.compile(rf'(?<![\w.-]){FINDING_ID}(?:{RANGE_MARK}{FINDING_ID})*(?![\w-]|\.\w)')
 FAULT_ADVICE = (
-    'Leave a finding that records what a line said before a later edit as it is. Correct any other '
-    'finding where it stands until a gate or a report has shown it. After that, append a finding '
-    'whose supersedes names it instead.'
+    'Replace a secret where it stands. When any other fault asks for a change, make it where the '
+    'finding stands until a gate or a report has shown it. After that, append a finding whose '
+    'supersedes names it instead.'
 )
 
 
@@ -53,9 +53,14 @@ def list_record_flags(lead: str | None, retired_grounds: tuple[str, ...]) -> tup
     return (*recorded, *resting)
 
 
+def list_range_ends(named: str) -> tuple[str, ...]:
+    first, *others = named.split(RANGE_MARK)
+    thread, dot, _ = first.rpartition('.')
+    return (first, *(end if dot in end else f'{thread}{dot}{end}' for end in others))
+
+
 def list_named_finding_ids(note: str) -> tuple[str, ...]:
-    ranges = NAMED_RANGE.findall(note)
-    return tuple(chain.from_iterable(named.split(RANGE_MARK) for named in ranges))
+    return tuple(chain.from_iterable(map(list_range_ends, NAMED_RANGE.findall(note))))
 
 
 def get_shown_verdict(finding: CaseFinding) -> Verdict | None:

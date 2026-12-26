@@ -55,6 +55,7 @@ def lens_shapes() -> list[LensShape]:
                 'Ruled out',
                 'Next steps',
                 'References',
+                'How to read',
             ),
             budget=80,
             fill_kind='known',

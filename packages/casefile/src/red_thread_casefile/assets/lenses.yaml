@@ -35,6 +35,7 @@ lenses:
       - {title: Ruled out, kind: ruled_out}
       - {title: Next steps, kind: next}
       - {title: References, kind: resource}
+      - {title: How to read, fixed: reading}
   - name: handoff
     intro: Handoff of
     budget: 40

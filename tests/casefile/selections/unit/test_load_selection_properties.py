@@ -8,6 +8,7 @@ from red_thread_casefile.schemas import SelectionRecord, load_selection
 from tests.codec import JSON
 
 NOT_AN_OBJECT = 'it is not a JSON object'
+BYTE_ORDER_MARK = '\N{ZERO WIDTH NO-BREAK SPACE}'
 scalars = st.one_of(st.none(), st.booleans(), st.integers(), st.text(max_size=20))
 json_values = st.recursive(scalars, st.lists, max_leaves=8)
 json_objects = st.dictionaries(st.text(max_size=10), json_values, max_size=5)
@@ -35,6 +36,13 @@ def test_a_blank_text_is_the_empty_selection(text: str) -> None:
 @given(value=json_objects)
 def test_a_json_object_becomes_the_selection_record_holding_it(value: dict[str, object]) -> None:
     assert load_selection(JSON, encode(value)) == SelectionRecord(record=value)
+
+
+@given(value=json_objects)
+def test_a_byte_order_mark_in_front_changes_nothing(value: dict[str, object]) -> None:
+    text = encode(value)
+
+    assert load_selection(JSON, f'{BYTE_ORDER_MARK}{text}') == load_selection(JSON, text)
 
 
 @given(value=non_objects)
