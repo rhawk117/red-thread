@@ -10,6 +10,8 @@ reading:
   - Citations are pointers. Open the cited line before relying on a summary of it.
   - A finding flagged as a lead was recorded at another commit, and one flagged as resting on a
     retired finding depends on a claim that was replaced. Verify either again first.
+  - A citation flagged as changed or missing no longer shows the claim in the tree this was written
+    from, and one flagged as moved now stands at the line it names.
   - An open finding is not established. Its rests on note names what it depends on.
   - Square brackets hold the finding id in the ledger, which has the full record.
 

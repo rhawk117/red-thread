@@ -81,13 +81,13 @@ class ExportArguments:
 
 
 def read_input(path: str | None) -> str:
-    if path is None:
-        return str(sys.stdin.read())
     try:
-        return Path(path).read_text(encoding='utf-8')
+        return str(sys.stdin.read()) if path is None else Path(path).read_text(encoding='utf-8')
     except OSError as error:
         reason = error.strerror or 'the system gave no reason'
         raise UnreadableInputError(path=path, reason=reason) from error
+    except UnicodeDecodeError as error:
+        raise UnreadableInputError(path=path, reason='it is not UTF-8 text') from error
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

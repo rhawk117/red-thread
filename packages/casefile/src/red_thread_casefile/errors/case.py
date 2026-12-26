@@ -128,10 +128,10 @@ class SecretInCaseError(CaseFileError):
 
 
 class UnreadableInputError(CaseFileError):
-    def __init__(self, *, path: str, reason: str) -> None:
+    def __init__(self, *, path: str | None, reason: str) -> None:
         self.path = path
         self.reason = reason
         super().__init__(
-            f'{path} cannot be read ({reason}). Pass a file that exists, '
-            'or leave the option out and send the text on standard input.'
+            f'{path or "standard input"} cannot be read ({reason}). Pass a file of UTF-8 text that '
+            'exists, or leave the option out and send the text on standard input.'
         )

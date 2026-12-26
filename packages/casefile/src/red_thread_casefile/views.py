@@ -3,7 +3,7 @@
 import re
 import sys
 from dataclasses import dataclass, field
-from itertools import chain
+from itertools import accumulate, chain
 from typing import TYPE_CHECKING, Self
 
 from red_thread_core.dto import DTO
@@ -53,10 +53,13 @@ def list_record_flags(lead: str | None, retired_grounds: tuple[str, ...]) -> tup
     return (*recorded, *resting)
 
 
+def name_range_end(previous: str, end: str) -> str:
+    thread, dot, _ = previous.rpartition('.')
+    return end if '.' in end else f'{thread}{dot}{end}'
+
+
 def list_range_ends(named: str) -> tuple[str, ...]:
-    first, *others = named.split(RANGE_MARK)
-    thread, dot, _ = first.rpartition('.')
-    return (first, *(end if dot in end else f'{thread}{dot}{end}' for end in others))
+    return tuple(accumulate(named.split(RANGE_MARK), name_range_end))
 
 
 def list_named_finding_ids(note: str) -> tuple[str, ...]:

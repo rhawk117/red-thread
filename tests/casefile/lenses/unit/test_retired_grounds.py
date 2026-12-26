@@ -46,6 +46,7 @@ def note_cases() -> pytest.MarkDecorator:
         NoteScenario(name='range', rests_on='T2.e3-T2.e11, no test', named=('T2.e11',)),
         NoteScenario(name='short-range', rests_on='T2.e4-e11, no test', named=('T2.e11',)),
         NoteScenario(name='short-range-stays-in-its-thread', rests_on='T2.e2-e3'),
+        NoteScenario(name='chain-that-changes-thread', rests_on='e2-T1.e3-e2', named=('T1.e2',)),
         NoteScenario(name='range-in-a-longer-name', rests_on='the e1-e3-large pool'),
     ]
     return pytest.mark.parametrize('scenario', as_params(scenarios))
