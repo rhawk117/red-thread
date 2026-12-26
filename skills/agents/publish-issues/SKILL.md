@@ -53,7 +53,7 @@ When a command fails, stop and show its output. Before you run a failed `gh issu
 
 The bodies come from the files under `.red-thread/`, so a change is made there, by the rules of the skill that loaded this one:
 
-- **In a case**, append a round with a finding that supersedes the old one, then name the new id in every plan and in the epic where the old one stood (`rg -l 'C1\.e4\b' 'MAIN/.red-thread' -g plan.md -g epic.md -g '!out'` finds them, where MAIN is the root of the main checkout). A ticket whose work has landed keeps the old id, and so does a line under Changes. A finding is never rewritten.
+- **In a case**, append a round with a finding that supersedes the old one, then name the new id in every plan and in the epic where the old one stood (`rg -l 'C1\.e4\b' 'MAIN/.red-thread' -g plan.md -g epic.md -g '!out'` finds them, with the alias each file gives the case, where MAIN is the root of the main checkout). A ticket whose work has landed keeps the old id, and so does a line under Changes. A finding is never rewritten.
 - **In a plan or an epic that was accepted**, edit it in place by its own rules for revising, which copy the accepted text aside and hold the file as a draft while you edit, and end with `status: accepted`, one more `revision` and a line under Changes. Then run its check. Show the owner the change before you publish it. Those rules also say when the owner has to accept the change at a gate. When one finding changed several files, show the changes together and ask once for all of them.
 
 ## Closing

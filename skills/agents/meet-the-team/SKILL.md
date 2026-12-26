@@ -102,7 +102,7 @@ Required: HYPOTHESIS, REFUTE. Give SCOPE and NAVIGATE as well. EXPERIMENT is opt
 - The worktree starts from the repository's default branch, not from your HEAD, and holds committed files only: no uncommitted edits, untracked or ignored files, installed dependencies or local services. When the commit matters, begin EXPERIMENT with `git checkout --detach SHA`.
 - It calls no external service unless the brief names the command.
 - Its report adds `outcome`: `refuted`, `survived` or `inconclusive`. A hypothesis that survived is not proven. The command it ran is the citation, copied exactly. A run that could not start comes back BLOCKED, and says nothing about the hypothesis.
-- When that command runs a script the agent wrote, the script lies only in its worktree. Before you record the finding, copy it into the case, under a name no other script there has, and cite the command with the path of the copy: `mkdir -p CASE/experiments`, then `cp WORKTREE/scratch/NAME CASE/experiments/NAME`. When the run changed code, save the change as a patch: `git -C WORKTREE diff HEAD > CASE/experiments/NAME.patch`. The patch leaves out a file that the run added: copy each one that lies outside `scratch/` into `CASE/experiments/` too, and say in `text` which path it belongs at. Cite only the command that ran the experiment, and name in `text` the patch and the commit it needed: a citation that checks out or applies something changes the checkout of whoever runs it. A lead does the same for its own `lab-rat`s.
+- When that command runs a script the agent wrote, the script lies only in its worktree. Before you record the finding, copy it into the case, under a name no other script there has, and cite the command with the path of the copy from the repository root, `.red-thread/CASE-ID/experiments/NAME`, because an absolute path would tell a published issue where this checkout lies: `mkdir -p CASE/experiments`, then `cp WORKTREE/scratch/NAME CASE/experiments/NAME`. When the run changed code, save the change as a patch: `git -C WORKTREE diff HEAD > CASE/experiments/NAME.patch`. The patch leaves out a file that the run added: copy each one that lies outside `scratch/` into `CASE/experiments/` too, and say in `text` which path it belongs at. Cite only the command that ran the experiment, and name in `text` the patch and the commit it needed, which `git -C WORKTREE rev-parse --short HEAD` prints: a citation that checks out or applies something changes the checkout of whoever runs it. A lead does the same for its own `lab-rat`s.
 
 ## Reading a scout's report
 
@@ -139,7 +139,7 @@ Required: QUESTION, CASE, THREAD, SCRIPT, NAVIGATE. Give DECISION, ROUND and TOD
 
 - DECISION is what you will do with the answer. The lead stops when the evidence is good enough to act on it, so a vague DECISION buys a long, unfocused round.
 - The lead cannot ask you anything during a round. It takes the likeliest reading of an unclear brief and lists it under Assumptions.
-- Its report carries `status` (ANSWERED, PARTIAL, BLOCKED or HANDOFF), the finding ids it wrote, and Answer, Evidence, Gaps, Assumptions and Next step. It has written its own findings, so write none for it. Read the findings by rendering the case.
+- Its report carries `status` (ANSWERED, PARTIAL, BLOCKED or HANDOFF), the finding ids it wrote, and Answer, Evidence, Gaps, Assumptions and Next step. It has written its own findings, so write none for it, apart from the `ruled_out` that retires a hypothesis of `case.md` it refuted: a thread can retire only its own findings. Read the findings by rendering the case.
 - It lives for two rounds. For the second, send the follow-up question and the new ROUND to the same lead with SendMessage. A third returns HANDOFF with a brief for a fresh lead.
 
 ## peer-review (primary only)
@@ -199,7 +199,7 @@ Required: PLAN, HEAD (the `head` of the plan). Give NAVIGATE every time. SCOPE, 
 
 ## Clearing up a worktree (primary only)
 
-`lab-rat` and `blueprint` each work in a git worktree that Claude Code makes under `.claude/worktrees/`, on a branch of its own. Claude Code removes it only when the agent left it as it was, and one that checked out another commit or wrote a file did not. The worktree and its branch then stay in the repository, and the result of your dispatch names the path. Once you have used the report, have copied every script and patch the case names and need no second look, remove what that result named:
+`lab-rat` and `blueprint` each work in a git worktree that Claude Code makes under `.claude/worktrees/`, on a branch of its own. Claude Code removes it only when the agent left it as it was, and one that checked out another commit or wrote a file did not. The worktree and its branch then stay in the repository, and the result of your dispatch names the path. Once you have used the report, have copied every script, patch and added file the case names and need no second look, remove what that result named:
 
 ```sh
 git worktree remove --force '.claude/worktrees/agent-a1b2c3'
