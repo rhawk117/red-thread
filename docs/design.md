@@ -195,7 +195,7 @@ Added while building. **Decided 2026-11-21:** the owner accepted the first five 
 - A field that is present must not be blank. YAML trims a plain value and keeps a quoted one as written.
 - `page_url`, when set, must be an https link.
 - Round headings in one file go up: a heading whose number repeats or falls below the one above it is a fault, because each round has one heading.
-- **Decided 2026-12-25:** a live finding whose `rests_on` names a retired finding is flagged on the board, on its page and in the outputs, such as `rests on retired T2.e11`. Only the ids the note names are followed, not what those rest on in turn, and of a range such as `T2.e3-T2.e5` only its two ends. `check` does not fail for it, because the finding may still be true. When a finding is retired, each live finding that rests on it is appended again with its old id in `supersedes`, corrected where the claim no longer holds and in the same words where it does. So the flag does not stay on a finding that was already read again.
+- **Decided 2026-12-25:** a live finding whose `rests_on` names a retired finding is flagged on the board, on its page and in the outputs, such as `rests on retired T2.e11`. Only the ids the note names are followed, not what those rest on in turn, and of a range such as `T2.e3-T2.e5` or `T2.e3-e5` only its two ends. The issue of a ticket says it too, without the id, because the issue does not show the retired finding. `check` does not fail for it, because the finding may still be true. When a finding is retired, each live finding that rests on it is appended again with its old id in `supersedes`, corrected where the claim no longer holds and in the same words where it does. So the flag does not stay on a finding that was already read again.
 
 ### The citation check
 
@@ -208,7 +208,7 @@ Added while building. **Decided 2026-11-21:** the owner accepted the first five 
 
 It runs before every export. It also catches a citation a scout invented before the owner sees it at a gate.
 
-**Decided 2026-12-25:** `check` exits 1 for a changed or missing citation also after a fix that changed the line on purpose. Its advice is to leave a finding that records what a line said before a later edit, and to correct any other where it stands until a gate or a report has shown it, and with a later finding after that.
+**Decided 2026-12-25:** `check` exits 1 for a changed or missing citation also after a fix that changed the line on purpose. The advice of a changed and of a missing citation is to leave a finding that records what a line said before a later edit. The advice for every fault, printed once, is to replace a secret where it stands, and to make any other change where the finding stands until a gate or a report has shown it, and with a later finding after that.
 
 ### Pages
 
@@ -313,7 +313,7 @@ Choices: **sufficient**, **sufficient, verify first** (runs the skeptic), **dig 
 | Lens | Reader | Notes |
 | --- | --- | --- |
 | `brief` | a planning session | 60 lines or fewer |
-| `issue` | GitHub | findings and open questions. No Pointers since 2026-12-25, because its readers cannot open `.red-thread/`, which stays out of commits |
+| `issue` | GitHub | findings and open questions, and since 2026-12-25 How to read, because the flags beside a finding mean nothing without it. No Pointers since the same day, because its readers cannot open `.red-thread/`, which stays out of commits |
 | `handoff` | a person or agent resuming the work | pointers, not narrative |
 | `report` | the owner or a team | root cause, debt survey or explainer |
 
@@ -995,7 +995,10 @@ A second agent checked each reported problem against the logs, and what held was
 | Subject | Choice and reason |
 | --- | --- |
 | What the owner sees | the owner sees neither tool output nor the model's thinking. At most gates the model went straight to the dialog, and at one it asked to accept "changes e36 to e42", which the agent in the owner's place refused. So each step that shows something names the message, its content and its place before the dialog, and each skill with a gate says this once |
-| Finding ids inside a finding | a finding says in words what another finding holds. Its `text`, `rests_on` and `refute` carry no finding ids, because a published issue quotes these fields and does not explain the ids in them. An id stands there only where a skill asks for it, such as for an owner's comment on a finding. The rule is in `artifact-authoring`, and the gates of `investigate` and `debug` repeat it for the conclusion and the cause, which the question itself gives in words |
+| Finding ids inside a finding | a finding says in words what another finding holds. Its `text` and `refute` carry no finding ids, because a published issue quotes these fields and does not explain the ids in them. `rests_on` says it in words too and puts the id after them, because the flag for a retired ground finds it only by that id. In the other two an id stands only where a skill asks for it, such as for an owner's comment on a finding. The rule is in `artifact-authoring`, and the gates of `investigate` and `debug` repeat it for the conclusion and the cause, which the question itself gives in words |
+| What the interview left open | game-plan records each open question and each assumption of the interview as an `open` finding in the case, and the owner's answer in the risk dialog retires it. Until then they were a list in the session, which a compaction or a break lost before step 8 |
+| A finding that cites a command | when a plan is made at another commit, game-plan runs the command again, and the finding stands when the output still shows its claim. Before this, every such finding went to the owner, because `check` opens no command |
+| Experiments that changed code | a patch from `git diff HEAD` leaves out a file that the run added, so the file is copied into `experiments/` as well and the finding says where it belongs |
 | A claim about several runs | when the citation is a line of code, a claim about what happens over several calls or runs is `known` only after a run, or after the value was followed to where it is stored and loaded again. A page that states the behavior is enough for a `known` |
 | Names of tickets in issues | a ticket's issue names its own slug, and the epic's issue gives the number of each published ticket beside its slug, in the form GitHub links (`#12`), when both are in the same repository. The slugs stay, because plans and risks use them. Before this, an issue told its builder to wait for a ticket by a slug that the issue of that ticket did not show |
 | Id of a plan or an epic | `init` redacts the secret patterns in the title or in `--slug` before it builds the id, as `redthread-casefile init` does, so a secret does not reach the name of a directory. `check` still refuses a title that holds a secret |
