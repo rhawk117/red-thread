@@ -111,7 +111,7 @@ Frontmatter keys (all four are required):
 Body rules:
 
 - Answer: 1 to 3 plain sentences.
-- In the Answer and in Evidence, state only what the lines you opened show. A constant shows its value, and a call shows that a function is called. Open the code behind it before you state an effect.
+- In the Answer and in Evidence, state only what the lines you opened and the output of your commands show. A constant shows its value, and a call shows that a function is called. Open the code behind it before you state an effect.
 - Evidence: 1 to 5 bullets. Each starts with its citation in backticks, followed by the text that answers in backticks. Quote at most 5 lines, and prefer 1. The citation is one of:
   - `path:line` for a line in the repository
   - the URL of the issue or pull request for `gh issue view` and `gh pr view`
