@@ -34,11 +34,12 @@ class TestReadInput:
 
         assert raised.value.path == str(tmp_path)
 
-    def test_a_file_that_is_not_utf_8_is_not_swallowed_as_unreadable_text(
-        self, tmp_path: Path
-    ) -> None:
+    def test_a_file_that_is_not_utf_8_raises_with_that_reason(self, tmp_path: Path) -> None:
         source = tmp_path.joinpath('latin.json')
         source.write_bytes(b'\xe9')
 
-        with pytest.raises(UnicodeDecodeError):
+        with pytest.raises(UnreadableInputError) as raised:
             read_input(str(source))
+
+        assert raised.value.path == str(source)
+        assert 'UTF-8' in raised.value.reason

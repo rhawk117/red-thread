@@ -5,19 +5,20 @@ from typing import TYPE_CHECKING
 import pytest
 
 from tests.plugin.frontmatter import read_flow_list, read_frontmatter_lines, read_scalar
-from tests.plugin.roster.cases import LEAD, SCOUTS, SKEPTIC
+from tests.plugin.roster.cases import DRAFTER, LEAD, SCOUTS, SKEPTIC
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
 
 def roster_agent_cases() -> pytest.MarkDecorator:
-    names = (LEAD, SKEPTIC, *SCOUTS)
+    names = (LEAD, SKEPTIC, DRAFTER, *SCOUTS)
     return pytest.mark.parametrize('agent', [pytest.param(name, id=name) for name in names])
 
 
 def primary_skill_cases() -> pytest.MarkDecorator:
-    names = ('investigate', 'debug', 'game-plan', 'course-correction')
+    names = ('investigate', 'debug', 'game-plan', 'epic', 'course-correction')
     return pytest.mark.parametrize('skill', [pytest.param(name, id=name) for name in names])
 
 
@@ -39,7 +40,7 @@ class TestMeetTheTeam:
     def test_skill_declares_the_name_meet_the_team(self, skill_file: Path) -> None:
         assert read_scalar(read_frontmatter_lines(skill_file), 'name') == 'meet-the-team'
 
-    def test_research_lead_preloads_the_skill(self, lead_frontmatter: tuple[str, ...]) -> None:
+    def test_research_lead_preloads_the_skill(self, lead_frontmatter: Sequence[str]) -> None:
         assert 'meet-the-team' in read_flow_list(lead_frontmatter, 'skills')
 
     @primary_skill_cases()

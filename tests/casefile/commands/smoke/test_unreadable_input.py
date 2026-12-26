@@ -28,6 +28,7 @@ def unreadable_file_cases() -> pytest.MarkDecorator:
         UnreadableFile(
             name='export-directory-as-selection', command='export', path_kind='directory'
         ),
+        UnreadableFile(name='export-utf-16-selection', command='export', path_kind='utf-16'),
     ]
     return pytest.mark.parametrize('scenario', as_params(scenarios))
 
@@ -37,6 +38,8 @@ class TestUnreadableInput:
         located = cli.git.root.parent.joinpath('input-under-test')
         if scenario.path_kind == 'directory':
             located.mkdir()
+        if scenario.path_kind == 'utf-16':
+            located.write_text('{}', encoding='utf-16')
         return located
 
     def run_command(self, cli: CliHarness, case: Path, path: Path) -> CliRun:
@@ -65,4 +68,4 @@ class TestUnreadableInput:
         self.run_command(cli, case, path)
 
         assert not case.joinpath('out').exists()
-        assert 'Entries: 0 live, 0 retired' in cli.render(case).out
+        assert 'Findings: 0 live, 0 retired' in cli.render(case).out

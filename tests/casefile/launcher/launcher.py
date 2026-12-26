@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING
 import pytest
 from red_thread_casefile.domain import RoundStamp
 
-from tests.casefile.entries.blocks import write_round
+from tests.casefile.findings.blocks import write_round
 from tests.casefile.launcher.children import ChildRunner
-from tests.casefile.ledger.builders import DAY
 from tests.casefile.ledger.markdown import append_text
+from tests.core.timekeeping.clock import DAY
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -63,6 +63,10 @@ class PluginCopy:
     def plan_script(self) -> Path:
         return self.root.joinpath('bin', 'redthread-plan')
 
+    @property
+    def epic_script(self) -> Path:
+        return self.root.joinpath('bin', 'redthread-epic')
+
 
 def copy_plugin(source: Path, target: Path) -> PluginCopy:
     skipped = shutil.ignore_patterns('__pycache__', '*.pyc', '*.egg-info', '.venv')
@@ -75,6 +79,7 @@ def copy_plugin(source: Path, target: Path) -> PluginCopy:
     shutil.copy2(source.joinpath('bin', 'redthread-lib'), bin_dir)
     shutil.copy2(source.joinpath('bin', 'redthread-casefile'), bin_dir)
     shutil.copy2(source.joinpath('bin', 'redthread-plan'), bin_dir)
+    shutil.copy2(source.joinpath('bin', 'redthread-epic'), bin_dir)
     return PluginCopy(root=target, files=tuple(list_tree(target)))
 
 
@@ -112,6 +117,16 @@ class Launcher:
 
     def init_plan(self, case: Path) -> Path:
         finished = self.run_plan('init', '--title', TARGET, '--case', case.name)
+        assert finished.code == 0, finished.err
+        created = finished.out.splitlines()[0].removeprefix('created ')
+        return self.git.root.joinpath(created).resolve()
+
+    def run_epic(self, *arguments: str, stdin: str = '') -> Finished:
+        runner = ChildRunner(cwd=self.git.root, env=self.environment)
+        return runner.run('bash', str(self.plugin.epic_script), *arguments, stdin=stdin)
+
+    def init_epic(self, case: Path, base: str = 'main') -> Path:
+        finished = self.run_epic('init', '--title', TARGET, '--base', base, '--case', case.name)
         assert finished.code == 0, finished.err
         created = finished.out.splitlines()[0].removeprefix('created ')
         return self.git.root.joinpath(created).resolve()

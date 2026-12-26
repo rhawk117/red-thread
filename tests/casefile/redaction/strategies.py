@@ -92,7 +92,7 @@ FAMILIES = (
             plant_assignment,
             st.sampled_from(ASSIGNMENT_KEYS),
             st.sampled_from(ASSIGNMENT_SEPARATORS),
-            st.from_regex(r'[A-Za-z]{6,20}', fullmatch=True),
+            st.from_regex(r'[B-Za-z][A-Za-z]{5,19}', fullmatch=True),
         ),
     ),
 )

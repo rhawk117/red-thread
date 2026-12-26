@@ -7,8 +7,6 @@ from red_thread_casefile.domain import CASE_FILE, LedgerSource
 from red_thread_casefile.errors import CaseExistsError, CaseNotFoundError
 from red_thread_casefile.store import order_thread_file
 
-MOMENT = '2026-11-21T09:30:00+00:00'
-DAY = '2026-11-21'
 HEAD = '1111111111111111111111111111111111111111'
 SHORT_HEAD = HEAD[:7]
 NEXT_HEAD = '2222222222222222222222222222222222222222'
@@ -58,12 +56,16 @@ class MemorySourceTree:
     heads: list[str | None] = field(default_factory=start_heads)
     reads: list[str] = field(default_factory=list)
     exclusions: list[str] = field(default_factory=list)
+    outside: set[str] = field(default_factory=set)
 
     def get_head(self) -> str | None:
         return self.heads[-1]
 
     def list_files(self) -> tuple[str, ...]:
         return tuple(self.files)
+
+    def is_outside(self, path: str) -> bool:
+        return path in self.outside
 
     def read_lines(self, path: str) -> tuple[str, ...] | None:
         self.reads.append(path)
@@ -93,11 +95,3 @@ class MemoryPageStore:
 
     def read(self, name: str) -> str | None:
         return self.files.get(name)
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class FixedClock:
-    moment: str = MOMENT
-
-    def now(self) -> str:
-        return self.moment

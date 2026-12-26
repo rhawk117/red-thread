@@ -22,6 +22,11 @@ def hostile_uv_config_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('config', hostile_uv_config_params())
 
 
+def hostile_module_cases() -> pytest.MarkDecorator:
+    modules = ('yaml', 'queue', 'red_thread_casefile')
+    return pytest.mark.parametrize('module', [pytest.param(name, id=name) for name in modules])
+
+
 class TestCasefileScript:
     @hostile_uv_config_cases()
     def test_the_uv_config_of_the_repository_is_ignored(
@@ -35,6 +40,14 @@ class TestCasefileScript:
 
         assert checked.code == 0, checked.err
         assert snapshot(launcher.git.root) == before
+
+    @hostile_module_cases()
+    def test_a_module_of_the_repository_is_never_run(self, launcher: Launcher, module: str) -> None:
+        launcher.git.root.joinpath(f'{module}.py').write_text('raise SystemExit(7)\n')
+
+        checked = launcher.on_case('check', launcher.init())
+
+        assert checked.code == 0, checked.err
 
     def test_a_case_goes_from_init_to_a_board_page_and_a_brief(self, launcher: Launcher) -> None:
         case = launcher.init()
@@ -54,7 +67,7 @@ class TestCasefileScript:
         self, launcher: Launcher
     ) -> None:
         case = launcher.init()
-        append_text(case, 'a line outside any entry\n')
+        append_text(case, 'a line outside any finding\n')
 
         rejected = launcher.on_case('render', case)
 

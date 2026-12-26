@@ -68,6 +68,11 @@ class TestInit:
 
         assert re.fullmatch(r'\d{8}-cache-miss-storm', case.name)
 
+    def test_a_secret_in_the_target_does_not_name_the_case(self, cli: CliHarness) -> None:
+        case = cli.init('AKIAIOSFODNN7EXAMPLE is in the log')
+
+        assert re.fullmatch(r'\d{8}-redacted-aws-access-key-is', case.name)
+
     def test_init_keeps_the_case_out_of_git(self, cli: CliHarness) -> None:
         cli.init()
 

@@ -37,7 +37,7 @@ Record each verdict that explains the escape as a `known` with its citation. A v
 
 ## Class each finding
 
-Every finding from the two sections above gets one class. Give your reason in a sentence at the close.
+Every finding from the two sections above gets one class. The class is your judgment, so it goes into the message that opens phase 7, with your reason in a sentence, and not into the finding's `text`.
 
 - **Slip.** A one-off mistake. A careful author with the regression test in place would not repeat it, and no guard short of the regression test is clearly worth its cost.
 - **Gap.** A guard that could reasonably exist is absent, not run, blind or ignored, and adding or repairing it is a contained piece of work. Gaps become the guard candidates in phase 7.
@@ -62,6 +62,6 @@ For each debt finding, prepare what phase 7 asks the owner:
 
 - The target, as one line the owner can disagree with, and its kind: `survey` for "how widespread is this and where", `research` for "how should this work", `root-cause` for "why does this keep happening".
 - What the investigation would establish, and what decision that would serve.
-- The entries of this case that it starts from, by ref.
+- The findings of this case that it starts from, by finding id.
 
 Do not estimate the size of the debt or propose its remedy here. One instance and one lookup are not a survey, and a plan built on them would rest on facts nobody has checked.

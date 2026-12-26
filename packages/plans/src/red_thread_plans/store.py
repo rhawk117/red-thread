@@ -1,27 +1,42 @@
-"""Where a plan lives: one plan.md per ticket, and the cases beside it that it reads."""
+"""Where a plan or an epic lives: one Markdown file each, and the cases beside it."""
 
 from dataclasses import dataclass
 from pathlib import PurePath
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+from red_thread_casefile.domain import STATE_DIRECTORY
 from red_thread_casefile.errors import MalformedCaseError
-from red_thread_casefile.schemas import load_record, read_case_file
+from red_thread_casefile.schemas import CaseFileSchema, load_record
 from red_thread_casefile.store import DirectoryCaseRepository
-from red_thread_core.store import create_exclusive
+from red_thread_core.store import create_exclusive, read_document
 
-from red_thread_plans.domain import TICKET_HOME
-from red_thread_plans.errors import MissingPlanError, PlanExistsError
+from red_thread_plans.domain import EPIC_HOME, TICKET_HOME
+from red_thread_plans.errors import (
+    MissingPlanError,
+    PlanExistsError,
+    UnreadableCaseError,
+    UnreadableTextError,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from red_thread_casefile.domain import CaseRecord
+    from red_thread_core.codec import Codec
 
-NOT_CASES = frozenset({'.', '..', TICKET_HOME, 'plans'})
+NOT_CASES = frozenset({'.', '..', EPIC_HOME, TICKET_HOME, 'plans'})
+PLACES = (f'{STATE_DIRECTORY}/{TICKET_HOME}/*/*', f'{STATE_DIRECTORY}/{EPIC_HOME}/*/*')
+
+
+def is_placed(path: Path) -> bool:
+    return any(map(path.match, PLACES))
 
 
 @runtime_checkable
 class PlanRepository(Protocol):
+    @property
+    def path(self) -> Path: ...
+
     def exists(self) -> bool: ...
 
     def read(self) -> str: ...
@@ -44,7 +59,11 @@ class FilePlanRepository:
     def read(self) -> str:
         if not self.exists():
             raise MissingPlanError(path=self.path)
-        return self.path.read_text(encoding='utf-8')
+
+        try:
+            return read_document(self.path)
+        except UnicodeDecodeError as error:
+            raise UnreadableTextError(path=self.path) from error
 
     def create(self, text: str) -> Path:
         if (error := create_exclusive(self.path, text)) is not None:
@@ -59,17 +78,19 @@ def is_case_name(case_id: str) -> bool:
 @dataclass(slots=True, kw_only=True, frozen=True)
 class DirectoryCaseShelf:
     state: Path
+    codec: Codec
 
     def find(self, case_id: str) -> CaseRecord | None:
         if not is_case_name(case_id):
             return None
 
-        repository = DirectoryCaseRepository(directory=self.state.joinpath(case_id))
+        directory = self.state.joinpath(case_id)
+        repository = DirectoryCaseRepository(directory=directory)
         if not repository.exists():
             return None
 
-        record = load_record(read_case_file(repository.read()))
+        record = load_record(CaseFileSchema(codec=self.codec).read(repository.read()))
         if isinstance(record, MalformedCaseError):
-            raise record
+            raise UnreadableCaseError(directory=directory, problems=record.problems) from record
 
         return record

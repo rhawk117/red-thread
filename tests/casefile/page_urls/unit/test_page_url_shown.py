@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.casefile.ledger.builders import PAGE_URL, create_case, create_entry
-from tests.casefile.lenses.cases import lens_name_params
+from tests.casefile.ledger.builders import PAGE_URL, create_case, create_finding
+from tests.casefile.lenses.cases import lens_with_pointers_params
 from tests.casefile.lenses.reading import list_section_lines
 from tests.casefile.pages.html_reading import list_facts
 
@@ -15,12 +15,12 @@ if TYPE_CHECKING:
     from tests.casefile.lenses.builders import PressHarness
 
 
-def lens_name_cases() -> pytest.MarkDecorator:
-    return pytest.mark.parametrize('lens', lens_name_params())
+def lens_with_pointers_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize('lens', lens_with_pointers_params())
 
 
 def seed_question(harness: PressHarness) -> PressHarness:
-    harness.seed(create_entry(seq=1, kind='open', text='who owns the queue'))
+    harness.seed(create_finding(finding_number=1, kind='open', text='who owns the queue'))
     return harness
 
 
@@ -40,7 +40,7 @@ class TestPageUrlIsShown:
     def test_the_board_has_no_page_line_without_a_link(self, unpublished: PressHarness) -> None:
         assert 'Page:' not in unpublished.case.casefile.show()
 
-    @lens_name_cases()
+    @lens_with_pointers_cases()
     def test_the_pointers_show_the_board_link(
         self, published: PressHarness, lens: LensName
     ) -> None:
@@ -48,7 +48,7 @@ class TestPageUrlIsShown:
 
         assert f'- Board: {PAGE_URL}' in list_section_lines(text, 'Pointers')
 
-    @lens_name_cases()
+    @lens_with_pointers_cases()
     def test_the_pointers_have_no_board_line_without_a_link(
         self, unpublished: PressHarness, lens: LensName
     ) -> None:

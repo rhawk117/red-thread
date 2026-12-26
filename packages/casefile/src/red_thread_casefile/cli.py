@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING, Annotated
 from cyclopts import Parameter
 from red_thread_core.cli import EXIT_OK, run_app
 from red_thread_core.cli import create_app as create_shared_app
+from red_thread_core.places import make_absolute
 
 from red_thread_casefile.domain import (
     CASE_FILE,
     PROGRAM,
     STATE_DIRECTORY,
     CaseKind,
-    build_case_id,
 )
 from red_thread_casefile.errors import MalformedSelectionError, UnreadableInputError
 from red_thread_casefile.factory import CaseFiles
@@ -37,7 +37,7 @@ type SlugOption = Annotated[
     str | None, Parameter(help='words for the case id, by default taken from the target')
 ]
 type PublishFlag = Annotated[bool, Parameter(help='the owner chose a published page')]
-type FullFlag = Annotated[bool, Parameter(help='show every live entry')]
+type FullFlag = Annotated[bool, Parameter(help='show every live finding')]
 type BoardFlag = Annotated[bool, Parameter(help='also write board.html in the case')]
 type LensOption = Annotated[LensName, Parameter(help='the output to write')]
 type SelectionOption = Annotated[
@@ -81,13 +81,13 @@ class ExportArguments:
 
 
 def read_input(path: str | None) -> str:
-    if path is None:
-        return str(sys.stdin.read())
     try:
-        return Path(path).read_text(encoding='utf-8')
+        return str(sys.stdin.read()) if path is None else Path(path).read_text(encoding='utf-8')
     except OSError as error:
         reason = error.strerror or 'the system gave no reason'
         raise UnreadableInputError(path=path, reason=reason) from error
+    except UnicodeDecodeError as error:
+        raise UnreadableInputError(path=path, reason='it is not UTF-8 text') from error
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -97,8 +97,8 @@ class InitCommand:
     summary: str = 'write case.md with its frontmatter and the round 0 heading'
 
     def run(self, arguments: InitArguments) -> int:
-        case_id = build_case_id(self.cases.clock.now(), arguments.slug or arguments.target)
-        directory = Path(arguments.root).joinpath(STATE_DIRECTORY, case_id)
+        case_id = self.cases.name_case(arguments.slug or arguments.target)
+        directory = make_absolute(Path(arguments.root).joinpath(STATE_DIRECTORY, case_id))
         framing = Framing(
             id=case_id,
             target=arguments.target,
@@ -108,9 +108,9 @@ class InitCommand:
         )
         case = self.cases.bind(directory).frame(framing)
         languages = ', '.join(case.capabilities.languages) or 'none detected'
-        print(f'created {directory.resolve()}')
+        print(f'created {directory}')
         print(f'languages: {languages}')
-        print(f'write entries in {directory.resolve().joinpath(CASE_FILE)}, then run check')
+        print(f'write findings in {directory.joinpath(CASE_FILE)}, then run check')
         return EXIT_OK
 
 
@@ -137,7 +137,7 @@ class CheckCommand:
 
     def run(self, arguments: CaseArguments) -> int:
         checked = self.cases.bind(arguments.case).check()
-        report = CheckReport(findings=checked.findings, problems=checked.problems)
+        report = CheckReport(citation_checks=checked.citation_checks, problems=checked.problems)
         print(report.render())
         return int(report.has_failures)
 
@@ -150,7 +150,9 @@ class ExportCommand:
 
     def run(self, arguments: ExportArguments) -> int:
         unselected = arguments.selection is None and sys.stdin.isatty()
-        loaded = load_selection('' if unselected else read_input(arguments.selection))
+        loaded = load_selection(
+            self.cases.json, '' if unselected else read_input(arguments.selection)
+        )
         if isinstance(loaded, MalformedSelectionError):
             raise loaded
 
@@ -162,6 +164,8 @@ class ExportCommand:
         written = '\n'.join(f'wrote {path}' for path in exported.paths)
         print(written)
         print(f'{exported.lines} of {exported.budget} lines')
+        if exported.omitted:
+            print(f'decisions left out by omit: {", ".join(exported.omitted)}')
         return EXIT_OK
 
 

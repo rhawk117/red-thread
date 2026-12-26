@@ -1,25 +1,26 @@
 """The rendered page's promise: two pinned CDN scripts, its own inline script and styles."""
 
 import re
-from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import pytest
-from red_thread_casefile.documents import Citation, EntryList, EntryNode
+from red_thread_casefile.documents import CitationNode, FindingList, FindingNode
 from red_thread_casefile.packaged import load_wording, read_asset
-from red_thread_casefile.policy import Finding
+from red_thread_casefile.policy import CitationCheck
 from red_thread_core.documents import Document, Flowchart, Paragraph, Section, parse_line
 
 from tests.casefile.pages.html_reading import (
     MERMAID_URL,
     TAILWIND_URL,
+    find_tags,
     list_scripts,
     list_styles,
     list_tag_names,
 )
 from tests.casefile.pages.promises import TAILWIND_STYLE, assert_page_holds_only_its_own_markup
-from tests.casefile.writers.builders import create_entry_node
+from tests.casefile.writers.builders import create_finding_node
 from tests.casefile.writers.reading import render_page
+from tests.core.timekeeping.clock import DAY
 
 if TYPE_CHECKING:
     from tests.casefile.pages.html_reading import Element
@@ -30,26 +31,43 @@ CDN_SCRIPT = re.compile(
 INTEGRITY = re.compile(r'sha512-[A-Za-z0-9+/]+={0,2}')
 OUTSIDE_URL = re.compile(r'https?://[^\s"\'<>)]+')
 PLACEHOLDER = re.compile(r'\$\w+')
+POLICY = {
+    'img-src': 'data:',
+    'media-src': "'none'",
+    'font-src': "'none'",
+    'style-src': "'unsafe-inline'",
+    'object-src': "'none'",
+    'frame-src': "'none'",
+}
+
+
+def read_policy(page: str) -> dict[str, str]:
+    [meta] = [tag for tag in find_tags(page, 'meta') if 'http-equiv' in tag]
+    assert meta['http-equiv'] == 'Content-Security-Policy'
+    directives = (directive.strip() for directive in meta['content'].split(';'))
+    return {name: allowed for name, _, allowed in (part.partition(' ') for part in directives)}
 
 
 def create_rich_document() -> Document:
-    entry = EntryNode(
-        ref='e1',
+    finding = FindingNode(
+        finding_id='e1',
         kind='known',
         claim=parse_line('a claim with `code`'),
         round=1,
-        at='2026-11-21T10:00:00Z',
+        at=DAY,
         thread='T1',
-        citation=Citation(
+        citation_node=CitationNode(
             target='src/queue.py:3',
-            finding=Finding(ref='e1', cite='src/queue.py:3', state='changed'),
+            citation_check=CitationCheck(
+                finding_id='e1', citation='src/queue.py:3', state='changed'
+            ),
         ),
         notes=(load_wording().write_note('rests_on', 'a page'),),
         lead='1111111',
         diagram='flowchart TD\n  A --> B',
     )
-    other = replace(create_entry_node('a question', 'e2'), kind='open')
-    blocks = (Paragraph(line=parse_line('a line of prose')), EntryList(entries=(entry, other)))
+    other = create_finding_node('a question', 'e2').replace_with(kind='open')
+    blocks = (Paragraph(line=parse_line('a line of prose')), FindingList(findings=(finding, other)))
     map_lines = ('  subgraph main["main ledger"]', '    n0["e1 known: a claim"]:::k_known', '  end')
     chart = Flowchart(lines=(read_asset('map.mmd').rstrip(), *map_lines))
     return Document(
@@ -69,7 +87,7 @@ def render_empty_page() -> str:
 
 
 def page_cases() -> pytest.MarkDecorator:
-    pages = {'with-entries-and-a-map': render_rich_page(), 'with-nothing': render_empty_page()}
+    pages = {'with-findings-and-a-map': render_rich_page(), 'with-nothing': render_empty_page()}
     return pytest.mark.parametrize(
         'page', [pytest.param(page, id=name) for name, page in pages.items()]
     )
@@ -127,6 +145,13 @@ class TestPagePromise:
         assert 'link' not in list_tag_names(page)
         assert 'url(' not in page.lower()
         assert sorted(OUTSIDE_URL.findall(page)) == sorted([TAILWIND_URL, MERMAID_URL])
+
+    @page_cases()
+    def test_the_browser_may_not_fetch_a_picture_a_font_or_a_style_a_diagram_names(
+        self, page: str
+    ) -> None:
+        assert read_policy(page) == POLICY
+        assert page.index('Content-Security-Policy') < page.index('<style')
 
     @page_cases()
     def test_no_placeholder_of_the_skeleton_survives(self, page: str) -> None:

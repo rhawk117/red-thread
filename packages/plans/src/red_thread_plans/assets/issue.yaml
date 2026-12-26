@@ -1,0 +1,58 @@
+# The words publish puts in the body of a GitHub issue.
+# budget: the most non-blank lines a body may have.
+budget: 120
+
+# provenance: under the intent of every body. {id}, {revision} and {head} come from the file.
+provenance: >-
+  Written by red-thread from `{id}`, revision {revision}, planned at commit {head}. It is replaced
+  when that file or a finding it rests on changes, so leave a comment instead of editing this text, and read the comments
+  before you build: one of them can put this on hold. A path under `.red-thread/` in this text is a
+  file in the planner's checkout and is not in the repository.
+
+# parts: the sections of a plan a ticket's body shows, each under the title the issue gives it.
+parts:
+  - {title: Done when, section: Acceptance}
+  - {title: Approach, section: Approach}
+  - {title: Interface, section: Interface}
+  - {title: Invariants, section: Invariants}
+  - {title: Non-goals, section: Non-goals}
+  - {title: Tasks, section: Tasks}
+
+place: Where it sits
+stops: Stop and ask the owner when
+grounds: What this rests on
+non_goals: Non-goals
+tickets: Tickets
+
+# lights: how the session that builds the ticket treats a fork in the road.
+lights:
+  "on": >-
+    The owner is in the loop while this is built. Ask them at each fork in the road.
+  "off": >-
+    The owner is away while this is built. Adapt how the work is done, but stop and leave a comment
+    here before changing what this ticket promises: its intent, approach, interface, criteria,
+    invariants or non-goals.
+
+# kinds: how a finding of each kind stands, shown beside it under "What this rests on".
+kinds:
+  known: verified
+  decision: the owner's decision
+  open: an open question, not established
+  hypothesis: a hypothesis, not established
+  ruled_out: ruled out
+  resource: a reference
+  next: a next step
+
+# recorded: shown beside a finding another commit than the plan's was read for. A decision and a
+# finding that cites a URL hold at every commit, so they never show this. {head} is the commit the
+# finding was recorded at.
+recorded: recorded at {head}
+
+# rests_on_retired: shown beside a finding whose rests_on names a finding a later one replaced.
+rests_on_retired: rests on a finding that a later one replaced, so verify it before you rely on it
+
+# retired: stands in for a finding a later one replaced, which only a ticket that landed may cite.
+retired: replaced by a later finding after the ticket that cites it landed
+
+# summary: the fold that holds the block a program reads.
+summary: red-thread ticket v1

@@ -1,38 +1,38 @@
 """The press: writes the board page and the lens outputs of a case file."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+import msgspec
+from red_thread_core.dto import DTO
 from red_thread_core.places import BOARD_PAGE
 from red_thread_core.writers.markdown import MarkdownWriter
 
 from red_thread_casefile.boards import BoardPage
-from red_thread_casefile.lenses import Composer, Edition, Selection, count_lines
+from red_thread_casefile.lenses import Composer, Edition, LensName, Selection, count_lines
 from red_thread_casefile.views import Board
 from red_thread_casefile.writers.page import render_case_page
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from red_thread_core.documents import Document
     from red_thread_core.store import PageStore
 
-    from red_thread_casefile.lenses import Lens, LensBook, LensName
+    from red_thread_casefile.lenses import Lens, LensBook
     from red_thread_casefile.services.casefile import CaseFile
 
 
-@dataclass(slots=True, kw_only=True, frozen=True)
-class ExportRequest:
+class ExportRequest(DTO, frozen=True, kw_only=True, gc=False):
     lens: LensName
-    selection: Selection = field(default_factory=Selection)
+    selection: Selection = msgspec.field(default_factory=Selection)
     html: bool = False
 
 
-@dataclass(slots=True, kw_only=True, frozen=True)
-class Exported:
+class Exported(DTO, frozen=True, kw_only=True, gc=False):
     paths: tuple[Path, ...]
     lines: int
     budget: int
+    omitted: tuple[str, ...] = ()
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -43,11 +43,12 @@ class Press:
 
     def gather(self) -> Edition:
         record = self.record.load()
+        cleaned = self.record.scrubber.clean_record(record)
         return Edition(
-            case=record.case,
-            ledger=record.ledger,
+            case=cleaned.case,
+            ledger=cleaned.ledger,
             head=self.record.tree.get_head(),
-            findings=self.record.find_citations(record.ledger),
+            citation_checks=self.record.find_citations(record.ledger),
         )
 
     def scrub(self, text: str | None) -> str | None:
@@ -63,7 +64,7 @@ class Press:
             ledger=edition.ledger,
             headings=wording.headings,
             head=edition.head,
-            findings=edition.findings,
+            citation_checks=edition.citation_checks,
         )
         document = BoardPage(board=board, wording=wording).compose()
         return self.write_page(BOARD_PAGE, document)
@@ -100,4 +101,9 @@ class Press:
         if request.html:
             paths.append(self.write_page(f'out/{lens.name}.html', document))
 
-        return Exported(paths=tuple(paths), lines=count_lines(text), budget=lens.budget)
+        return Exported(
+            paths=tuple(paths),
+            lines=count_lines(text),
+            budget=lens.budget,
+            omitted=request.selection.list_omitted(lens),
+        )

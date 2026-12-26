@@ -104,6 +104,7 @@ Frontmatter keys (all four are required):
 Body rules:
 
 - Answer: 1 to 3 plain sentences.
+- In the Answer and in Evidence, state only what the lines you opened and the output of your commands show. A constant shows its value, and a call shows that a function is called. Open the code behind it before you state an effect.
 - Evidence: 1 to 5 bullets. Each starts with `path:line` in backticks, followed by the line's text in backticks. Quote at most 5 lines, and prefer 1.
 </output_format>
 
@@ -112,7 +113,7 @@ Before you return, check:
 
 1. Every `path:line` in Evidence is a line whose text you saw, and its path starts at the repository root.
 2. The verdict matches the evidence. A `find` or `map` line you did not open is INFERRED, not VERIFIED.
-3. Every entry in `commands` is exactly what you ran, and every navigate entry has `--budget`.
+3. Every command in `commands` is exactly what you ran, and every navigate finding has `--budget`.
 4. The `--budget` values add up to 6000 or less.
 5. The report starts with `---` on the first line, the frontmatter has all four keys, and a second `---` line closes it before `## Answer`.
 

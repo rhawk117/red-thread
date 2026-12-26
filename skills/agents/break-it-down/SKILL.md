@@ -3,9 +3,9 @@ name: break-it-down
 user-invocable: false
 description: >-
   How to size planned work and cut it: whether it is one ticket a reviewer can hold in their head,
-  where to cut it when it is not, the ordered tasks inside one ticket, each leaving the repository
-  passing, and how to put a split to the owner. Loaded by name from game-plan and
-  course-correction; not a command you run.
+  where to cut it when it is not, which tickets share a worktree, the ordered tasks inside one
+  ticket, each leaving the repository passing, and how to put a split to the owner. Loaded by name
+  from game-plan, epic and course-correction; not a command you run.
 ---
 
 # Break it down
@@ -22,7 +22,17 @@ One ticket is one pull request a reviewer can hold in their head, and one plan c
 - The repository passes after each ticket, not only after the last. A ticket that cannot be checked alone is not a ticket yet.
 - Some work does not cut: one rename across thirty files is one change. Keep it whole and say why.
 
-An epic holds the tickets of a cut, and the skill that writes one is not built yet. Until it is, a plan covers the ticket the owner picks, and names each other ticket of the cut under Non-goals with the reason "a ticket of its own".
+An epic holds the tickets of a cut: `/red-thread:epic` writes it, and each of its tickets gets a plan of its own. When the owner wants only one ticket of the cut, the plan covers that one and names each other ticket under Non-goals with the reason "a ticket of its own".
+
+## Worktrees and stacks
+
+For the tickets of an epic. A worktree is one git worktree and one stack of pull requests, one per ticket, built bottom up. Worktrees run at the same time, so they must not touch the same files.
+
+- Each ticket owns the paths it may change, tests included. List them as narrowly as the work allows, and look each one up in the tree: a guessed path either blocks the work or hides a collision.
+- Tickets that depend on each other share a worktree, and the one that comes first sits lower in the stack.
+- Tickets in different worktrees own disjoint files. A ticket that cannot keep its files apart from another worktree joins that worktree.
+- A file many tickets add to, such as a registry, an index of exports or a changelog, belongs to one ticket. Give it to the lowest one that needs it, or put the tickets in one worktree.
+- Two or three worktrees are usually enough. Each one more is another session the owner has to watch, so a cut that saves no waiting is not worth its worktree.
 
 ## Tasks
 
@@ -38,6 +48,6 @@ The tasks of a ticket are the order its work is done in.
 When the owner asks to split a ticket or a task, or one fails the sizes above:
 
 1. Find the cuts by the rules above. Every criterion of the original lands in exactly one piece, in its own words. A criterion that two pieces each need half of is two criteria: write both and say it was divided, because that changes what is promised.
-2. Write the pieces out in full in your message: for tickets, each one's title, criteria with their refs and tasks; for tasks, each one's words and place in the order. Below them, list what the split changes outside them: each criterion that was divided, each task that moves.
+2. Write the pieces out in full in your message: for tickets, each one's title, criteria with their finding ids and tasks; for tasks, each one's words and place in the order. Below them, list what the split changes outside them: each criterion that was divided, each task that moves.
 3. Ask with AskUserQuestion: split as shown, keep it whole, or change the split (the owner says what through the free text). Nothing changes until the owner answers. A dialog that came back empty is not an answer: ask again.
-4. On "split as shown", change the plan: the pieces of a task replace it in the order; of a ticket, this plan keeps the piece the owner picks and names the others under Non-goals. On "keep it", change nothing. On "change the split", go back to step 1 with what the owner said.
+4. On "split as shown", change the plan: the pieces of a task replace it in the order. Of a ticket in an epic, each piece is a ticket of `epic.md`, and the one that keeps the slug keeps the plan and the issue. An epic the owner has accepted changes only as "Revising an epic" in the `red-thread:epic` skill says, with one more `revision`, a line under Changes and the epic's own gate: load that skill when it is not loaded, and take the epic through it before you go on with a plan. Of a ticket on its own, this plan keeps the piece the owner picks and names the others under Non-goals. On "keep it", change nothing. On "change the split", go back to step 1 with what the owner said.

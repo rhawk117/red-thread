@@ -18,7 +18,7 @@ Read this once after framing. Pick the one shape that fits the failure and use i
 
 ## It fails in CI and passes here
 
-- Reproduce: get the failing log through `code-sense` (`gh run view --log-failed`), then try to fail locally with what CI does differently: its command, its environment variables, its random seed, a clean clone.
+- Reproduce: get the id of the failing run first, from the address the owner gave or with `gh run list --branch BRANCH --status failure --limit 1 --json databaseId`. Run that yourself: `gh run view` needs the id, and `code-sense` runs only the one command its brief names. Then get the failing log through `code-sense`, with `gh run view ID --log-failed` as that command, and try to fail locally with what CI does differently: its command, its environment variables, its random seed, a clean clone.
 - First questions: `code-sense` for the workflow file and the exact command CI runs; versions of the runtime and tools in CI against local ones; what CI caches; whether the test order differs.
 - Usual rivals: a version difference; state that exists locally and not in a clean clone (an ignored file, an installed package, a cache); order dependence; a timing limit CI hits and a fast machine does not.
 - Trap: pushing commits to see what CI does. Each push is a slow experiment that tests several things at once. If nothing fails locally, the owner can choose a bar where the cause stays a hypothesis with a CI run as its test, and that run is the owner's to start.
@@ -63,7 +63,7 @@ Read this once after framing. Pick the one shape that fits the failure and use i
 ## The build, the tools or the environment fail
 
 - Reproduce: the failing command from a clean state where that is cheap (a fresh environment, a cleared cache).
-- First questions: `code-sense` for the manifest and lockfile entries of the tool or package named in the error; `web-head` for its changelog at the pinned version and the one before; what changed on the machine with no commit.
+- First questions: `code-sense` for the manifest and lockfile findings of the tool or package named in the error; `web-head` for its changelog at the pinned version and the one before; what changed on the machine with no commit.
 - Usual rivals: an upstream release that changed a default; a lockfile out of step with the manifest; a stale cache; the agent harness itself.
 - Trap: a failure caused by the harness you run in. A sandbox that refuses a path, a network host or a nested session produces errors that look like the project's. If the error names a path or a host the sandbox restricts, say so to the owner and do not change code to get past it.
 

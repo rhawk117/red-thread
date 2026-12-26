@@ -8,15 +8,23 @@ redthread::plugin_root() {
   printf '%s\n' "${CLAUDE_PLUGIN_ROOT:-${lib_dir%/*}}"
 }
 
-# Runs packages/<name> as the module red_thread_<name> with Python 3.14 from uv.
+# Runs the module <module> of packages/<name> with Python 3.14 from uv.
 # uv installs the package from this plugin, editable, with the dependencies its pyproject.toml
 # declares. The environment lives in uv's cache, so nothing is installed into the project under
 # investigation and nothing is written into the plugin. --no-config keeps a uv setting in the
-# investigated repository from changing what gets installed.
-redthread::run_package() {
-  local name=$1 root
-  shift
+# investigated repository from changing what gets installed, and -P keeps the directory the caller
+# stands in off Python's import path, so a yaml.py there is not run in place of the dependency.
+redthread::run_module() {
+  local name=$1 module=$2 root
+  shift 2
   root=$(redthread::plugin_root)
   exec env PYTHONDONTWRITEBYTECODE=1 uv run --no-config --no-project --python 3.14 \
-    --with-editable "${root}/packages/${name}" -- python -m "red_thread_${name}" "$@"
+    --with-editable "${root}/packages/${name}" -- python -P -m "${module}" "$@"
+}
+
+# Runs packages/<name> as its main module, red_thread_<name>.
+redthread::run_package() {
+  local name=$1
+  shift
+  redthread::run_module "${name}" "red_thread_${name}" "$@"
 }

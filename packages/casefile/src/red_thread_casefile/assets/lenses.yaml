@@ -1,13 +1,19 @@
 # The lenses distill writes from a case file, each a list of parts in the order they appear.
-# A part shows the live entries of one kind, or one fixed block: goal, pointers or reading.
+# A part shows the live findings of one kind, or one fixed block: goal, pointers or reading.
+# A selection narrows what a part shows: include picks the findings, and omit names the decisions to
+# leave out. A lens with a part for decisions shows every other decision, also when include does not
+# name it. The issue has no such part.
 # budget is the most non-blank lines the Markdown output may have.
 
 # reading: the lines of the "How to read" part.
 reading:
   - Citations are pointers. Open the cited line before relying on a summary of it.
-  - An entry flagged as a lead was recorded at another commit. Verify it again first.
-  - An open entry is not established. Its rests on note names what it depends on.
-  - Square brackets hold the entry ref in the ledger, which has the full record.
+  - A finding flagged as a lead was recorded at another commit, and one flagged as resting on a
+    retired finding depends on a claim that was replaced. Verify either again first.
+  - A citation flagged as changed or missing no longer shows the claim in the tree this was written
+    from, and one flagged as moved now stands at the line it names.
+  - An open finding is not established. Its rests on note names what it depends on.
+  - Square brackets hold the finding id in the ledger, which has the full record.
 
 lenses:
   - name: brief
@@ -31,7 +37,7 @@ lenses:
       - {title: Ruled out, kind: ruled_out}
       - {title: Next steps, kind: next}
       - {title: References, kind: resource}
-      - {title: Pointers, fixed: pointers}
+      - {title: How to read, fixed: reading}
   - name: handoff
     intro: Handoff of
     budget: 40

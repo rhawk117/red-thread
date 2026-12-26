@@ -2,12 +2,37 @@
 
 from typing import TYPE_CHECKING
 
+import pytest
+from red_thread_core.errors import SymlinkedPageError
 from red_thread_core.store import DirectoryPageStore
 
 from tests.casefile.pagestore.page_store_suite import PageStoreContract
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+
+@pytest.fixture
+def case(tmp_path: Path) -> Path:
+    case = tmp_path.joinpath('case')
+    case.mkdir()
+    return case
+
+
+@pytest.fixture
+def outside(tmp_path: Path) -> Path:
+    outside = tmp_path.joinpath('outside')
+    outside.mkdir()
+    outside.joinpath('brief.md').write_text('precious', encoding='utf-8')
+    return outside
+
+
+def assert_refused_by_its_link(store: DirectoryPageStore, name: str, link: Path) -> None:
+    with pytest.raises(SymlinkedPageError) as raised:
+        store.write(name, 'x')
+
+    assert raised.value.link == link
+    assert str(link) in str(raised.value)
 
 
 class TestDirectoryPageStore(PageStoreContract):
@@ -47,3 +72,61 @@ class TestOnDisk:
         DirectoryPageStore(directory=tmp_path).write('out/brief.md', 'x')
 
         assert tmp_path.joinpath('case.md').read_text(encoding='utf-8') == '{}'
+
+
+class TestLinkedPages:
+    @pytest.fixture
+    def linked_board(self, case: Path, outside: Path) -> Path:
+        link = case.joinpath('board.html')
+        link.symlink_to(outside.joinpath('brief.md'))
+        return link
+
+    @pytest.fixture
+    def dangling_board(self, case: Path, outside: Path) -> Path:
+        link = case.joinpath('board.html')
+        link.symlink_to(outside.joinpath('gone.html'))
+        return link
+
+    def test_a_page_that_is_a_link_is_refused_and_its_target_kept(
+        self, case: Path, outside: Path, linked_board: Path
+    ) -> None:
+        assert_refused_by_its_link(DirectoryPageStore(directory=case), 'board.html', linked_board)
+
+        assert outside.joinpath('brief.md').read_text(encoding='utf-8') == 'precious'
+
+    def test_a_link_to_nothing_is_refused_and_nothing_is_made(
+        self, case: Path, outside: Path, dangling_board: Path
+    ) -> None:
+        assert_refused_by_its_link(DirectoryPageStore(directory=case), 'board.html', dangling_board)
+
+        assert not outside.joinpath('gone.html').exists()
+
+
+class TestLinkedDirectories:
+    @pytest.fixture
+    def linked_out(self, case: Path, outside: Path) -> Path:
+        link = case.joinpath('out')
+        link.symlink_to(outside, target_is_directory=True)
+        return link
+
+    @pytest.fixture
+    def linked_case(self, tmp_path: Path, case: Path) -> Path:
+        link = tmp_path.joinpath('linked')
+        link.symlink_to(case, target_is_directory=True)
+        return link
+
+    def test_a_folder_that_is_a_link_is_refused_and_its_files_kept(
+        self, case: Path, outside: Path, linked_out: Path
+    ) -> None:
+        at_the_case = DirectoryPageStore(directory=case)
+        at_its_home = DirectoryPageStore(directory=case, home='out')
+
+        assert_refused_by_its_link(at_the_case, 'out/brief.md', linked_out)
+        assert_refused_by_its_link(at_its_home, 'brief.md', linked_out)
+
+        assert outside.joinpath('brief.md').read_text(encoding='utf-8') == 'precious'
+
+    def test_a_case_reached_through_a_link_is_written(self, case: Path, linked_case: Path) -> None:
+        DirectoryPageStore(directory=linked_case).write('out/brief.md', 'x')
+
+        assert case.joinpath('out', 'brief.md').read_text(encoding='utf-8') == 'x'

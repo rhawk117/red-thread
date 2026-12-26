@@ -4,12 +4,14 @@ from typing import TYPE_CHECKING
 
 import pytest
 from red_thread_casefile.errors import LensOverBudgetError
-from red_thread_casefile.lenses import count_lines
+from red_thread_casefile.lenses import Selection, count_lines
 
-from tests.casefile.lenses.builders import create_numbered_entries, create_press_harness, export
-from tests.casefile.lenses.cases import lens_shape_params
+from tests.casefile.lenses.builders import create_numbered_findings, create_press_harness, export
+from tests.casefile.lenses.cases import lens_shape_params, lens_with_decisions_params
 
 if TYPE_CHECKING:
+    from red_thread_casefile.lenses import LensName
+
     from tests.casefile.lenses.builders import PressHarness
     from tests.casefile.lenses.cases import LensShape
 
@@ -25,6 +27,10 @@ def lens_shape_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('shape', lens_shape_params())
 
 
+def lens_with_decisions_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize('lens', lens_with_decisions_params())
+
+
 class TestBudgetBoundary:
     @pytest.fixture
     def harness(self, press_harness: PressHarness) -> PressHarness:
@@ -32,7 +38,7 @@ class TestBudgetBoundary:
 
     def fill_to(self, harness: PressHarness, shape: LensShape, lines: int) -> None:
         count = lines - measure_empty_output(shape) - SECTION_HEADING_LINES
-        harness.seed(*create_numbered_entries(shape.fill_kind, count))
+        harness.seed(*create_numbered_findings(shape.fill_kind, count))
 
     @lens_shape_cases()
     def test_output_exactly_at_the_budget_is_written(
@@ -79,13 +85,62 @@ class TestBudgetBoundary:
     def test_the_same_ledger_fits_the_report_budget_but_not_the_brief_budget(
         self, harness: PressHarness
     ) -> None:
-        harness.seed(*create_numbered_entries('known', 50))
+        harness.seed(*create_numbered_findings('known', 50))
 
         report = export(harness, 'report')
 
         assert report.budget == 200
         with pytest.raises(LensOverBudgetError):
             export(harness, 'brief')
+
+
+class TestBudgetAdvice:
+    count = 200
+    include_nothing = Selection(include=())
+
+    @pytest.fixture
+    def decided(self, press_harness: PressHarness) -> PressHarness:
+        press_harness.seed(*create_numbered_findings('decision', self.count))
+        return press_harness
+
+    @pytest.fixture
+    def established(self, press_harness: PressHarness) -> PressHarness:
+        press_harness.seed(
+            *create_numbered_findings('decision', 1),
+            *create_numbered_findings('known', self.count, start=2),
+        )
+        return press_harness
+
+    def refuse(
+        self, harness: PressHarness, lens: LensName, selection: Selection
+    ) -> LensOverBudgetError:
+        with pytest.raises(LensOverBudgetError) as raised:
+            export(harness, lens, selection)
+        return raised.value
+
+    @lens_with_decisions_cases()
+    def test_decisions_that_alone_exceed_the_budget_are_counted_and_omit_is_named(
+        self, decided: PressHarness, lens: LensName
+    ) -> None:
+        error = self.refuse(decided, lens, self.include_nothing)
+
+        assert error.decisions == self.count
+        assert f'Decisions shown: {self.count}. include leaves out none of them' in str(error)
+        assert 'in omit' in str(error)
+
+    def test_only_the_decisions_still_shown_are_counted(self, decided: PressHarness) -> None:
+        error = self.refuse(decided, 'brief', Selection(include=(), omit=('e1', 'e2')))
+
+        assert error.decisions == self.count - 2
+
+    def test_the_issue_shows_no_decision_so_omit_is_not_named(
+        self, established: PressHarness
+    ) -> None:
+        error = self.refuse(established, 'issue', Selection())
+
+        assert error.decisions == 0
+        assert 'include lists fewer findings' in str(error)
+        assert 'omit' not in str(error)
 
 
 class TestCountLines:

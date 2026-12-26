@@ -7,6 +7,7 @@ from red_thread_casefile.errors import MalformedSelectionError
 from red_thread_casefile.lenses import Selection
 from red_thread_casefile.schemas import SelectionRecord, load_selection
 
+from tests.codec import JSON
 from tests.params import as_params
 
 
@@ -48,12 +49,14 @@ def malformed_selection_cases() -> pytest.MarkDecorator:
         MalformedSelection(
             name='blocking-holds-null', text='{"blocking": [null]}', reason_names='blocking'
         ),
+        MalformedSelection(name='omit-a-bare-string', text='{"omit": "e1"}', reason_names='omit'),
+        MalformedSelection(name='omit-holds-a-number', text='{"omit": [1]}', reason_names='omit'),
     ]
     return pytest.mark.parametrize('scenario', as_params(scenarios))
 
 
 def find_selection_problem(text: str) -> MalformedSelectionError | None:
-    loaded = load_selection(text)
+    loaded = load_selection(JSON, text)
     if isinstance(loaded, MalformedSelectionError):
         return loaded
 
@@ -61,7 +64,7 @@ def find_selection_problem(text: str) -> MalformedSelectionError | None:
 
 
 def read_selection(text: str) -> Selection:
-    loaded = load_selection(text)
+    loaded = load_selection(JSON, text)
     assert isinstance(loaded, SelectionRecord)
     return loaded.parse()
 
@@ -86,7 +89,7 @@ class TestUsableSelections:
             pytest.param('{}', id='empty-object'),
             pytest.param('{"title": "T", "goal": "G"}', id='title-and-goal'),
             pytest.param('{"include": [], "blocking": []}', id='empty-lists'),
-            pytest.param('{"include": ["e1", "T1.e2"], "blocking": ["e1"]}', id='refs'),
+            pytest.param('{"include": ["e1", "T1.e2"], "blocking": ["e1"]}', id='finding_ids'),
         ],
     )
     def test_selection_has_no_problem(self, text: str) -> None:
@@ -99,10 +102,13 @@ class TestUsableSelections:
 
     def test_every_key_is_read_into_the_selection(self) -> None:
         selection = read_selection(
-            '{"title": " T ", "goal": "G", "include": ["e2", "e1"], "blocking": ["e1"]}'
+            '{"title": " T ", "goal": "G", "include": ["e2", "e1"], "blocking": ["e1"], '
+            '"omit": ["e4"]}'
         )
 
-        assert selection == Selection(title='T', goal='G', include=('e2', 'e1'), blocking=('e1',))
+        assert selection == Selection(
+            title='T', goal='G', include=('e2', 'e1'), blocking=('e1',), omit=('e4',)
+        )
 
     def test_an_absent_list_is_not_the_same_as_an_empty_list(self) -> None:
         assert read_selection('{}').blocking is None

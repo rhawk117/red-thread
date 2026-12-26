@@ -9,7 +9,8 @@ from red_thread_casefile.store import DirectoryCaseRepository
 from red_thread_core.store import GitSourceTree
 
 from tests.casefile.ledger.directory import create_directory_harness
-from tests.casefile.ledger.memory import FixedClock
+from tests.codec import YAML
+from tests.core.timekeeping.clock import FixedClock
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -74,6 +75,20 @@ class TestWithoutGit:
 
 
 class TestExclusion:
+    @pytest.fixture
+    def linked(self, git_repository: GitRepository) -> GitRepository:
+        elsewhere = git_repository.root.parent.joinpath('elsewhere')
+        elsewhere.mkdir()
+        link = git_repository.root.joinpath('.red-thread')
+        link.symlink_to(elsewhere, target_is_directory=True)
+        return git_repository
+
+    @pytest.fixture
+    def latin_exclude(self, git_repository: GitRepository) -> Path:
+        exclude = git_repository.root.joinpath('.git', 'info', 'exclude')
+        exclude.write_bytes(b'# caf\xe9\n')
+        return exclude
+
     def test_excluded_once_however_often_it_is_asked(self, git_repository: GitRepository) -> None:
         tree = git_repository.tree
 
@@ -93,6 +108,7 @@ class TestExclusion:
             tree=GitSourceTree(root=directory_harness.git.root),
             clock=FixedClock(),
             wording=load_wording(),
+            codec=YAML,
         )
 
         second.frame(FRAMING)
@@ -119,6 +135,18 @@ class TestExclusion:
         git_repository.tree.exclude(EXCLUDED)
 
         assert read_exclusions(git_repository) == ['build/', EXCLUDED]
+
+    def test_a_linked_directory_is_hidden_from_git_status(self, linked: GitRepository) -> None:
+        linked.tree.exclude(EXCLUDED)
+
+        assert linked.run('status', '--porcelain') == ''
+
+    def test_an_exclude_file_that_is_not_utf_8_is_extended(
+        self, git_repository: GitRepository, latin_exclude: Path
+    ) -> None:
+        git_repository.tree.exclude(EXCLUDED)
+
+        assert latin_exclude.read_bytes() == b'# caf\xe9\n.red-thread/\n'
 
     def test_directory_outside_any_repository_is_left_alone(self, tmp_path: Path) -> None:
         plain = tmp_path.joinpath('plain')

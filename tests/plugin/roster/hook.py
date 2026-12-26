@@ -1,13 +1,14 @@
 """Runs the roster hook as Claude Code does: one JSON payload on standard input."""
 
-import json
 import sys
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from tests.casefile.launcher.children import ChildRunner
+from tests.codec import JSON, decode_json
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
     from tests.casefile.launcher.children import Finished
@@ -37,8 +38,7 @@ class RosterHook:
     @property
     def wiring(self) -> dict[str, Any]:
         text = self.root.joinpath('hooks', 'hooks.json').read_text(encoding='utf-8')
-        wiring: dict[str, Any] = json.loads(text)
-        return wiring
+        return decode_json(text, dict[str, Any])
 
     @property
     def wired_command(self) -> tuple[str, ...]:
@@ -50,13 +50,12 @@ class RosterHook:
     def send(self, text: str) -> Finished:
         return ChildRunner(cwd=self.root).run(sys.executable, str(self.script), stdin=text)
 
-    def send_as_wired(self, text: str) -> Finished:
-        return ChildRunner(cwd=self.root).run(*self.wired_command, stdin=text)
+    def send_as_wired(self, text: str, env: Mapping[str, str] | None = None) -> Finished:
+        return ChildRunner(cwd=self.root, env=env).run(*self.wired_command, stdin=text)
 
     def dispatch(self, caller: str | None, callee: object) -> Finished:
-        return self.send(json.dumps(create_payload(caller, callee)))
+        return self.send(JSON.encode_text(create_payload(caller, callee)))
 
 
 def read_decision(finished: Finished) -> dict[str, str]:
-    decision: dict[str, str] = json.loads(finished.out)['hookSpecificOutput']
-    return decision
+    return decode_json(finished.out, dict[str, dict[str, str]])['hookSpecificOutput']

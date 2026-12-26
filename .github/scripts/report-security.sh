@@ -39,8 +39,11 @@ find_existing_issue() {
     --state open \
     --search '"Weekly supply chain audit failed" in:title' \
     --limit 100 \
-    --json number,title,author \
-    --jq '[.[] | select(.title == "Weekly supply chain audit failed" and .author.login == "github-actions[bot]") | .number][0] // empty')
+    --json number,title,author |
+    jq -r --arg title "$ISSUE_TITLE" '
+      ["app/github-actions", "github-actions[bot]"] as $authors |
+      [.[] | select(.title == $title and (.author.login | IN($authors[]))) | .number][0] // empty
+    ')
 
   log::step_end
 }

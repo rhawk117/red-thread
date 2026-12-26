@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import unicodedata
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
@@ -19,9 +20,13 @@ from red_thread_navigate.walk.domain import (
 from red_thread_navigate.walk.errors import PathMissingError
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
     from red_thread_navigate.walk.domain import SkipKind, SkipTally
+
+
+ESCAPED_CATEGORIES = frozenset({'Cc', 'Cf', 'Cs', 'Zl', 'Zp'})
 
 
 def run_git(git: str, root: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
@@ -72,11 +77,21 @@ def read_limited(target: Path) -> bytes | SkipKind:
         return 'unreadable'
 
 
+def escape_character(character: str) -> str:
+    if unicodedata.category(character) not in ESCAPED_CATEGORIES:
+        return character
+    return character.encode('unicode_escape').decode('ascii')
+
+
+def escape_name(name: PurePosixPath) -> PurePosixPath:
+    return PurePosixPath(''.join(map(escape_character, str(name))))
+
+
 def decode_source(name: PurePosixPath, data: bytes) -> SourceFile | SkipKind:
     if b'\0' in data[:SNIFF_BYTES]:
         return 'binary'
     try:
-        return SourceFile(path=name, text=data.decode('utf-8'))
+        return SourceFile(path=escape_name(name), text=data.decode('utf-8'))
     except UnicodeDecodeError:
         return 'not_utf8'
 
@@ -102,11 +117,13 @@ def list_names(base: Path) -> tuple[tuple[str, ...], int, bool]:
 
 
 def split_reads(
-    base: Path, names: tuple[str, ...], unreadable: int
+    base: Path, names: Sequence[str], unreadable: int
 ) -> tuple[tuple[SourceFile, ...], SkipTally]:
     reads = [read_source(base, base.joinpath(name), PurePosixPath(name)) for name in sorted(names)]
     files = tuple(read for read in reads if isinstance(read, SourceFile))
-    kinds = tuple(read for read in reads if isinstance(read, str) and read != 'not_a_file')
+    kinds = tuple(
+        read for read in reads if not isinstance(read, SourceFile) and read != 'not_a_file'
+    )
     return files, tally_skips((*kinds, *('unreadable',) * unreadable))
 
 

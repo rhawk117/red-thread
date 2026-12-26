@@ -11,12 +11,17 @@ if TYPE_CHECKING:
 
 
 def loaded_skill_cases() -> pytest.MarkDecorator:
-    names = ('cross-examine', 'agents/risk-register', 'agents/break-it-down')
+    names = (
+        'cross-examine',
+        'agents/risk-register',
+        'agents/break-it-down',
+        'agents/publish-issues',
+    )
     return pytest.mark.parametrize('skill', [pytest.param(name, id=name) for name in names])
 
 
 def agent_skill_cases() -> pytest.MarkDecorator:
-    names = ('agents/risk-register', 'agents/break-it-down')
+    names = ('agents/risk-register', 'agents/break-it-down', 'agents/publish-issues')
     return pytest.mark.parametrize('skill', [pytest.param(name, id=name) for name in names])
 
 

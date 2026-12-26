@@ -1,39 +1,47 @@
-"""PlanPolicy: a sound plan has its sections written and its criteria on live entries."""
+"""PlanPolicy: a sound plan has its sections written and its criteria on live findings."""
 
 from dataclasses import dataclass
 from types import NoneType
 
 import pytest
-from red_thread_casefile.domain import Ledger
-from red_thread_plans.domain import PlanDocument
 from red_thread_plans.errors import (
+    EmptyCasesError,
     EmptySectionError,
     GroundlessCriterionError,
+    InvalidBranchError,
+    InvalidTitleError,
+    MalformedIssueError,
+    MismatchedIdError,
     MissingSectionError,
-    NoCasesError,
+    MisspelledFindingIdError,
     NoCriteriaError,
-    RetiredRefError,
-    UnfitRefError,
-    UnknownCaseError,
-    UnknownRefError,
+    RetiredFindingError,
+    ShorthandError,
+    UnknownFindingError,
+    UnlistedCaseError,
     UnsetLightsError,
+    WrongFindingKindError,
 )
-from red_thread_plans.packaged import load_outline
-from red_thread_plans.policy import PlanPolicy, create_grounds
-from red_thread_plans.schemas import read_plan
 
-from tests.casefile.ledger.builders import create_entry
 from tests.params import as_params
 from tests.plans.document.builders import (
     CRITERION,
+    PLAN_ID,
     SOUND_SECTIONS,
+    TITLE,
     edit_plan,
     find_line_number,
     write_sound_plan,
 )
+from tests.plans.document.harness import (
+    CASE_ID,
+    create_policy,
+)
 
-CASE_ID = '20261121-retry-queue-slowdown'
-REFS = '(C1.e1, C1.e2)'
+FINDING_IDS = '(C1.e1, C1.e2)'
+ISSUE = 'https://github.com/example/project/issues/7'
+CODE_OPENING = '- ```sh'
+CODE_ITEM = f'{CODE_OPENING}\n  make test\n  ```\n  passes on a clean clone.'
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -53,14 +61,54 @@ def plan_policy_fault_cases() -> pytest.MarkDecorator:
     intent = SOUND_SECTIONS['Intent']
     faults = (
         create_fault('sound'),
-        create_fault('groundless', (REFS, ''), issue=GroundlessCriterionError),
-        create_fault('unknown-ref', (REFS, '(C1.e9)'), issue=UnknownRefError),
-        create_fault('retired-ref', (REFS, '(C1.e4)'), issue=RetiredRefError),
-        create_fault('open-ref', (REFS, '(C1.e3)'), issue=UnfitRefError),
+        create_fault('groundless', (FINDING_IDS, ''), issue=GroundlessCriterionError),
+        create_fault('unknown-finding-id', (FINDING_IDS, '(C1.e9)'), issue=UnknownFindingError),
+        create_fault('unlisted-case', (FINDING_IDS, '(C3.e1)'), issue=UnlistedCaseError),
+        create_fault('id-of-another-plan', (PLAN_ID, f'{PLAN_ID}-2'), issue=MismatchedIdError),
+        create_fault('empty-id', (f'id: {PLAN_ID}', "id: ''"), issue=MismatchedIdError),
+        create_fault('retired-finding-id', (FINDING_IDS, '(C1.e4)'), issue=RetiredFindingError),
         create_fault(
-            'unknown-ref-in-approach', ('C1.e1 says', 'C1.e9 says'), issue=UnknownRefError
+            'retired-finding-id-of-a-done-plan',
+            ('status: draft', 'status: done'),
+            ('lights: null', "lights: 'on'"),
+            (FINDING_IDS, '(C1.e4)'),
         ),
-        create_fault('open-ref-in-approach', ('C1.e1 says', 'C1.e3 says')),
+        create_fault(
+            'retired-finding-id-in-changes',
+            ('## Changes\n', '## Changes\n\n- 2026-11-28: the cap was four (C1.e4).\n'),
+        ),
+        create_fault(
+            'unknown-finding-id-in-changes',
+            ('## Changes\n', '## Changes\n\n- 2026-11-28: the cap was four (C1.e9).\n'),
+            issue=UnknownFindingError,
+        ),
+        create_fault('open-finding-id', (FINDING_IDS, '(C1.e3)'), issue=WrongFindingKindError),
+        create_fault(
+            'unknown-finding-id-in-approach',
+            ('C1.e1 says', 'C1.e9 says'),
+            issue=UnknownFindingError,
+        ),
+        create_fault('open-finding-id-in-approach', ('C1.e1 says', 'C1.e3 says')),
+        create_fault('short-word-in-approach', ('C1.e1 says', 'C1.e1 says of the e2 pool')),
+        create_fault(
+            'short-id-apart-from-the-whole-one',
+            (FINDING_IDS, '(C1.e1 known, e3 decision)'),
+            issue=ShorthandError,
+        ),
+        create_fault(
+            'misspelled-finding-id', (FINDING_IDS, '(C1.e1, c1.e3)'), issue=MisspelledFindingIdError
+        ),
+        create_fault(
+            'misspelled-finding-id-in-approach',
+            ('C1.e1 says', 'C1.e01 says'),
+            issue=MisspelledFindingIdError,
+        ),
+        create_fault(
+            'unknown-finding-id-in-interface',
+            ('## Interface\n', '## Interface\n\nThe queue calls it (C1.e9).\n'),
+            issue=UnknownFindingError,
+        ),
+        create_fault('no-interface-heading', ('## Interface\n', ''), issue=MissingSectionError),
         create_fault('missing-section', ('## Risks\n', ''), issue=MissingSectionError),
         create_fault('empty-intent', (intent, ''), issue=EmptySectionError),
         create_fault(
@@ -74,36 +122,90 @@ def plan_policy_fault_cases() -> pytest.MarkDecorator:
             ('status: draft', 'status: accepted'),
             ('lights: null', "lights: 'on'"),
         ),
+        create_fault(
+            'branch-git-refuses', ('branch: null', 'branch: cap retries'), issue=InvalidBranchError
+        ),
     )
     return pytest.mark.parametrize('fault', as_params(faults))
 
 
-def create_ledger() -> Ledger:
-    return Ledger(
-        entries=(
-            create_entry(seq=1, kind='known'),
-            create_entry(seq=2, kind='decision', source='user'),
-            create_entry(seq=3, kind='open'),
-            create_entry(seq=4, kind='known'),
-            create_entry(seq=5, kind='known', supersedes=('e4',)),
-        )
+def plan_criterion_shape_cases() -> pytest.MarkDecorator:
+    claim = CRITERION.removesuffix(FINDING_IDS).rstrip()
+    faults = (
+        create_fault('id-on-the-next-line', (CRITERION, f'{claim}\n  {FINDING_IDS}')),
+        create_fault('id-in-a-sub-list', (CRITERION, f'{claim}\n\n  - as asked {FINDING_IDS}')),
+        create_fault(
+            'open-question-on-the-next-line',
+            (CRITERION, f'{CRITERION}\n  and the page loads (C1.e3)'),
+            issue=WrongFindingKindError,
+        ),
+        create_fault(
+            'id-in-the-paragraph-below',
+            (CRITERION, f'{claim}\n\nThe owner said so {FINDING_IDS}.'),
+            issue=GroundlessCriterionError,
+        ),
+        create_fault(
+            'open-question-in-the-paragraph-below',
+            (CRITERION, f'{CRITERION}\n\nThis leaves C1.e3 open.'),
+        ),
+        create_fault('list-in-a-code-block', (CRITERION, f'{CRITERION}\n\n~~~\n- a job\n~~~')),
+        create_fault(
+            'ids-below-a-comment-in-a-code-block',
+            (CRITERION, f'{claim}\n~~~sh\n# show the cap\njob cap\n~~~\n{FINDING_IDS}'),
+        ),
+        create_fault(
+            'ids-below-a-blank-line-in-a-code-block',
+            (CRITERION, f'{claim}\n~~~sh\njob list\n\njob cap\n~~~\n{FINDING_IDS}'),
+        ),
+        create_fault(
+            'ids-below-a-heading',
+            (CRITERION, f'{claim}\n### Why\n{FINDING_IDS}'),
+            issue=GroundlessCriterionError,
+        ),
+        create_fault('opens-with-a-code-block', (CRITERION, f'{CODE_ITEM} {FINDING_IDS}')),
+        create_fault(
+            'second-one-opens-with-a-code-block',
+            (CRITERION, f'{CRITERION}\n{CODE_ITEM}'),
+            issue=GroundlessCriterionError,
+        ),
+        create_fault(
+            'nothing-but-a-code-block',
+            (CRITERION, f'- ~~~\n  make test {FINDING_IDS}\n  ~~~'),
+            issue=GroundlessCriterionError,
+        ),
     )
+    return pytest.mark.parametrize('fault', as_params(faults))
 
 
-def read_document(text: str) -> PlanDocument:
-    document = read_plan(text)
-    assert isinstance(document, PlanDocument), document
-    return document
+def plan_title_fault_cases() -> pytest.MarkDecorator:
+    titles = {'empty': "''", 'blank': "' '", 'two-lines': r'"Cap the attempts\nof each job"'}
+    faults = (
+        create_fault(name, (f'title: {TITLE}', f'title: {written}'), issue=InvalidTitleError)
+        for name, written in titles.items()
+    )
+    return pytest.mark.parametrize('fault', as_params(faults))
+
+
+def plan_issue_link_cases() -> pytest.MarkDecorator:
+    refused = (MalformedIssueError,)
+    links = {
+        'issue': (ISSUE, ()),
+        'enterprise-host': ('https://git.example.com/team/project/issues/12', ()),
+        'pull-request': ('https://github.com/example/project/pull/7', refused),
+        'comment': (f'{ISSUE}#issuecomment-1', refused),
+        'bare-number': ("'7'", refused),
+        'empty': ("''", refused),
+    }
+    faults = (
+        PlanFault(name=name, edits=(('issue: null', f'issue: {written}'),), issue_types=found)
+        for name, (written, found) in links.items()
+    )
+    return pytest.mark.parametrize('fault', as_params(faults))
 
 
 class TestPlanPolicy:
-    grounds = create_grounds({'C1': create_ledger()})
-
     def find_issue_types(self, text: str) -> tuple[type[object], ...]:
-        policy = PlanPolicy(
-            document=read_document(text), grounds=self.grounds, outline=load_outline()
-        )
-        return tuple(map(type, policy.get_plan_issues()))
+        return tuple(map(type, create_policy(text).get_plan_issues()))
 
     @plan_policy_fault_cases()
     def test_each_fault_is_named_and_a_sound_plan_has_none(self, fault: PlanFault) -> None:
@@ -111,30 +213,41 @@ class TestPlanPolicy:
 
         assert self.find_issue_types(text) == fault.issue_types
 
-    def test_an_unfit_ref_names_the_line_of_its_criterion(self) -> None:
-        text = edit_plan(write_sound_plan(CASE_ID), ((REFS, '(C1.e3)'),))
-        policy = PlanPolicy(
-            document=read_document(text), grounds=self.grounds, outline=load_outline()
-        )
+    @plan_criterion_shape_cases()
+    def test_a_criterion_is_the_whole_of_its_list_item(self, fault: PlanFault) -> None:
+        text = edit_plan(write_sound_plan(CASE_ID), fault.edits)
 
-        issues = policy.get_plan_issues()
+        assert self.find_issue_types(text) == fault.issue_types
 
-        assert [issue.line for issue in issues if isinstance(issue, UnfitRefError)] == [
-            find_line_number(text, CRITERION.replace(REFS, '(C1.e3)'))
+    @plan_title_fault_cases()
+    def test_a_title_no_issue_could_take_is_refused(self, fault: PlanFault) -> None:
+        text = edit_plan(write_sound_plan(CASE_ID), fault.edits)
+
+        assert self.find_issue_types(text) == fault.issue_types
+
+    @plan_issue_link_cases()
+    def test_only_the_link_of_an_issue_is_taken_as_one(self, fault: PlanFault) -> None:
+        text = edit_plan(write_sound_plan(CASE_ID), fault.edits)
+
+        assert self.find_issue_types(text) == fault.issue_types
+
+    def test_an_unfit_finding_id_names_the_line_of_its_criterion(self) -> None:
+        text = edit_plan(write_sound_plan(CASE_ID), ((FINDING_IDS, '(C1.e3)'),))
+
+        issues = create_policy(text).get_plan_issues()
+
+        assert [issue.line for issue in issues if isinstance(issue, WrongFindingKindError)] == [
+            find_line_number(text, CRITERION.replace(FINDING_IDS, '(C1.e3)'))
+        ]
+
+    def test_a_criterion_that_opens_with_a_code_block_is_named_by_its_first_line(self) -> None:
+        text = edit_plan(write_sound_plan(CASE_ID), ((CRITERION, CODE_ITEM),))
+
+        issues = create_policy(text).get_plan_issues()
+
+        assert [issue.line for issue in issues if isinstance(issue, GroundlessCriterionError)] == [
+            find_line_number(text, CODE_OPENING)
         ]
 
     def test_a_plan_with_no_case_is_refused_for_that_alone(self) -> None:
-        assert self.find_issue_types(write_sound_plan()) == (NoCasesError,)
-
-    def test_a_missing_case_is_named_and_its_refs_are_not_checked(self) -> None:
-        document = read_document(write_sound_plan(CASE_ID))
-        policy = PlanPolicy(
-            document=document,
-            grounds=create_grounds({}),
-            missing={'C1': CASE_ID},
-            outline=load_outline(),
-        )
-
-        issues = policy.get_plan_issues()
-
-        assert tuple(map(type, issues)) == (UnknownCaseError,)
+        assert self.find_issue_types(write_sound_plan()) == (EmptyCasesError,)
