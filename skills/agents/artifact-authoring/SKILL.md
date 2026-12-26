@@ -35,6 +35,7 @@ The reader acts on what you wrote, usually without checking with you. So an arti
 A finding is read on the board, alone, by a later round or another session. Once a gate or a report has shown a finding it stays as written, so a vague one stays vague until someone spends a finding retiring it.
 
 - `text` is one claim or one question in one sentence, with its subject named in full. Keep one claim to a finding, so that a later finding can retire it without taking a true neighbour along.
+- Say in words what another finding holds, and leave its id out of `text`, `rests_on` and `refute`. This is the exception to "Point at the record": a published issue quotes these fields and does not explain the ids in them. Write an id there only where your instructions ask for one, as they do for an owner's comment on a finding.
 - State the fact and leave who found it to `source`. "The pool is sized from WORKERS, default 4" is a fact; "code-sense found the pool size setting" names a search.
 - Cite the narrowest thing that shows the claim: the line, the heading, the command. A reader who opens the citation should see the claim without scrolling.
 - `rests_on` names the specific thing that would take the claim with it if it proved false: "a docs page for 4.x, and the lockfile pins 5.1". "The docs may be outdated" gives the next round nothing to check.
@@ -88,7 +89,7 @@ Done when the title would let the reader pick this output out of a list, and the
 
 A follow-up brief, the brief a lead returns with HANDOFF, a `next` finding and a handoff output all pass unfinished work to a reader who starts cold and should start where you stopped. meet-the-team covers the brief's fields and rules. A handoff adds:
 
-- What is established goes in as known facts with their finding ids or `path:line`, so the reader builds on it instead of looking it up again.
+- What is established goes in as known facts with their finding ids or `path:line`, so the reader builds on it instead of looking it up again. A `next` finding states them in words, without the ids.
 - What was tried and failed goes in when the reader would otherwise try it.
 - The first step is concrete enough to do without asking anyone.
 - What the owner decided is stated as decided, so that nobody reopens it by accident.

@@ -223,7 +223,7 @@ If the case is published, do the page steps under Pages first. Then tell the own
 - **Dig further**: another round on the questions you named.
 - **Stop at the cause**: no fix here. Record what is left as `next` findings and tell the owner that `/red-thread:distill` writes the case up.
 
-A typed answer redirects: the owner changes the symptom, the bar or the next question. Record the answer as a `decision` before acting on it. For a confirmed cause, the decision text is the cause the owner accepted.
+A typed answer redirects: the owner changes the symptom, the bar or the next question. Record the answer as a `decision` before acting on it. For a confirmed cause, the decision text is the cause the owner accepted, in words and without finding ids: a published issue quotes this text and does not explain them.
 
 ## 5. Fix
 

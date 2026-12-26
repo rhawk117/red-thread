@@ -182,14 +182,14 @@ Steps 1 and 2 are for a published case. They need a tool that publishes an HTML 
    Keep the owner's words and add only the finding id the comment points at. Then answer the thread with the new finding id, in text such as "Recorded as e12", and resolve it, so the next gate does not record it again. A comment from anyone but the owner is an `open` finding that names its author, because only the owner decides.
 2. If the case is published: run `render` with `--html` and publish `board.html` as a private page. The first time, record the link as `page_url` in the frontmatter of `case.md` with the Edit tool, and run `check`. After that, publish to the recorded link so the page updates in place.
 3. Tell the owner, from the rendered board: what is now known, what is still open, what one more round would change, and which comments you recorded, by finding id. Keep it under 15 lines and cite finding ids, not file contents.
-4. Recommend one choice, then ask with AskUserQuestion:
+4. Recommend one choice, then ask with AskUserQuestion. The question gives the conclusion that **Sufficient** accepts, in one or two sentences, in words and without finding ids, because the owner can accept only what they have read. The choices:
    - **Sufficient**: the bar is met.
    - **Sufficient, verify first**: dispatch `peer-review` before accepting.
    - **Dig further**: run another round on the questions you named.
    - **Stop here**: end without meeting the bar.
 
    A typed answer redirects: the owner changes the target, the bar or the next question. With threads, add a second question asking which threads advance.
-5. Record the owner's answer as a `decision` before acting on it. For "sufficient", the decision text is the conclusion the owner accepted, in one or two sentences, so the case states its own result. Say it in words, without finding ids: a published issue quotes this text and does not explain them.
+5. Record the owner's answer as a `decision` before acting on it. For "sufficient", the decision text is the conclusion the owner accepted, as the question worded it, so the case states its own result. Add no finding ids to it: a published issue quotes this text and does not explain them.
 
 Then:
 
