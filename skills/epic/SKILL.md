@@ -13,10 +13,11 @@ description: >-
   requests have merged.
 when_to_use: >-
   Use when investigated work is too big for one ticket: "make an epic", "break this into tickets",
-  "cut this up", "what can run in parallel", "plan the whole thing", "publish the epic", "add a
-  ticket to the epic", "drop that ticket", "close the epic". Not for one ticket (that is game-plan),
-  not for a ticket whose work went wrong (that is course-correction), not for finding out more (that
-  is investigate), and not for building the tickets.
+  "cut this up", "what can run in parallel", "who can work on what", "how do we divide the work",
+  "plan the whole thing", "publish the epic", "add a ticket to the epic", "drop that ticket", "close
+  the epic". Not for one ticket (that is game-plan), not for a ticket whose work went wrong (that is
+  course-correction), not for finding out more (that is investigate), and not for building the
+  tickets.
 ---
 
 # Epic

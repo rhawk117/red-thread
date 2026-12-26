@@ -1,7 +1,8 @@
 ---
 name: debug
 argument-hint: '[failing test, error or symptom]'
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
+allowed-tools:
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
 description: >-
   Debugs a failure to a confirmed cause, a fix the owner approves, and a decision on preventing it.
   Reproduces the failure, sends scouts for cited evidence, tests rival hypotheses by experiment in
@@ -10,11 +11,12 @@ description: >-
   the guards that would have, and offers a full investigation of any technical debt behind it.
   Keeps the trail in a case file under .red-thread/.
 when_to_use: >-
-  Use when something is broken now and the user wants it working: "this test keeps failing", "CI
-  is red", "why is this crashing", "it worked yesterday", "this is flaky", "the output is wrong",
-  "this got slow", "debug this", or a fix that has already failed. Also use to resume a debugging
-  case under .red-thread/. Not for understanding a failure that nobody will fix yet, or for
-  research (that is investigate), and not for writing up a finished case (that is distill).
+  Use when something is broken now and the user wants it working, also when the error already names
+  its cause: "this test keeps failing", "CI is red", "why is this crashing", "it worked yesterday",
+  "this is flaky", "the output is wrong", "this got slow", "debug this", "get it working again", or a
+  fix that has already failed. Also use to resume a debugging case under .red-thread/. Not for
+  understanding a failure that nobody will fix yet, or for research (that is investigate), and not
+  for writing up a finished case (that is distill).
 ---
 
 # Debug

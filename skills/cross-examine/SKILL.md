@@ -9,8 +9,9 @@ description: >-
   answer as a decision in a red-thread case so later work can rest on it. Also holds the rules for
   putting any question to the owner.
 when_to_use: >-
-  Use for "cross-examine this design", "stress-test my plan", "interview me about the approach",
-  "poke holes in this before I build it". The game-plan skill invokes it on every run, before
+  Use when the user wants a plan or an idea of theirs tested before it is built: "cross-examine this
+  design", "stress-test my plan", "poke holes in this", "does this plan hold up", "what am I
+  missing", "interview me about the approach". The game-plan skill invokes it on every run, before
   drafting. Not for finding facts (that is investigate) and not for drafting the plan (that is
   game-plan).
 ---
