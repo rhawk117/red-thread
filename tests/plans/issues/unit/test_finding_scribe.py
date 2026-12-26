@@ -99,6 +99,7 @@ class TestFindingScribe:
     @given(phrases=phrases)
     @example(phrases=['a page of', '- another release'])
     @example(phrases=['t', 't'])
+    @example(phrases=['0', 'e1'])
     def test_a_caveat_over_several_lines_stays_on_the_line_of_its_finding(
         self, phrases: list[str]
     ) -> None:
@@ -112,7 +113,8 @@ class TestFindingScribe:
         (line,) = scribe.write_cited((f'It holds ({CITED}).',))
 
         caveat = f': {" ".join(phrases)}'
-        assert read_markdown(line).count(caveat) == len(('rests on', 'refuted if'))
+        shown = read_markdown(line).replace('C1.', '')
+        assert shown.count(caveat.replace('C1.', '')) == len(('rests on', 'refuted if'))
         assert '\n' not in line
 
     @lost_ground_cases()

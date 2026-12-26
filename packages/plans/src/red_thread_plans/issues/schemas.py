@@ -94,10 +94,9 @@ def place_stamp(stamp: TicketStamp, place: TicketPlace | None) -> TicketStamp:
     )
 
 
-def name_grounds_by_case(finding: CaseFinding, alias: str) -> CaseFinding:
-    if finding.rests_on is None:
-        return finding
-    return finding.replace_with(rests_on=NAMED_RANGE.sub(rf'{alias}.\g<0>', finding.rests_on))
+def list_aliased_caveats(finding: CaseFinding, alias: str) -> tuple[str, ...]:
+    aliased = rf'{alias}.\g<0>'
+    return tuple(NAMED_RANGE.sub(aliased, caveat) for caveat in list_caveats(finding))
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -120,8 +119,8 @@ class FindingScribe:
     def write_finding(self, finding: CaseFinding, finding_id: str) -> str:
         standing = self.wording.kinds[finding.kind]
         origins = (*self.list_origins(finding), *self.list_lost_grounds(finding, finding_id))
-        aliased = name_grounds_by_case(finding, find_alias(finding_id))
-        remarks = (standing, *origins, *list_caveats(aliased))
+        caveats = list_aliased_caveats(finding, find_alias(finding_id))
+        remarks = (standing, *origins, *caveats)
         notes = tuple(Note(kind='source', text=remark) for remark in remarks)
         node = FindingNodeBuilder(annotator=self.annotator).build(finding, notes)
         return write_markdown_finding(node.replace_with(finding_id=finding_id, lead=None))
