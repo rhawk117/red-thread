@@ -33,6 +33,6 @@ Fold the result:
 
 ## At the gate
 
-Show the hypotheses as three groups: survived a test, ruled out, not yet tested. Recommend "sufficient" only when one survived and no rival is untested. Recommend "sufficient, verify first" when a fix that is costly to undo will rest on the answer.
+Show the hypotheses as three groups: survived a test, ruled out, not yet tested. Recommend "sufficient" only when one survived and the "not yet tested" group is empty: an untested hypothesis may be a second cause, and the symptom would outlive a fix of the first. Recommend "sufficient, verify first" when a fix that is costly to undo will rest on the answer.
 
 Record a fix the evidence points at as a `next` finding. This kind ends at the cause.

@@ -2,7 +2,7 @@
 
 Reader: maintainers on GitHub. They do not have the case file, so the issue has to stand without it.
 
-Sections the script writes: Summary, Findings (the `known` findings), Open questions, Ruled out, Next steps, References (the `resource` findings), Pointers. Budget: 80 lines.
+Sections the script writes: Summary, Findings (the `known` findings), Open questions, Ruled out, Next steps, References (the `resource` findings). Budget: 80 lines.
 
 ## Choosing
 
@@ -19,7 +19,7 @@ Sections the script writes: Summary, Findings (the `known` findings), Open quest
 
 ## Delivering
 
-Creating an issue is public and hard to take back. Ask the owner first with AskUserQuestion, naming the repository, the title and any labels. Take TITLE from the first line of the exported file, where a secret the script knows is already replaced. Then:
+Creating an issue is public and hard to take back. Write the owner a message before you open the dialog, with the path of the exported file and what the issue will say in two or three sentences. Then ask with AskUserQuestion, naming the repository, the title and any labels. Take TITLE from the first line of the exported file, where a secret the script knows is already replaced. Then:
 
 ```sh
 tail -n +3 CASE/out/issue.md | gh issue create --title 'TITLE' --body-file -

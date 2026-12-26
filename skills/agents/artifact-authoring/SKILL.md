@@ -38,6 +38,7 @@ A finding is read on the board, alone, by a later round or another session. Once
 - Say in words what another finding holds, and leave its id out of `text`, `rests_on` and `refute`. This is the exception to "Point at the record": a published issue quotes these fields and does not explain the ids in them. Write an id there only where your instructions ask for one, as they do for an owner's comment on a finding.
 - State the fact and leave who found it to `source`. "The pool is sized from WORKERS, default 4" is a fact; "code-sense found the pool size setting" names a search.
 - Cite the narrowest thing that shows the claim: the line, the heading, the command. A reader who opens the citation should see the claim without scrolling.
+- Claim no more than the citation shows. `MAX_ATTEMPTS = 5` shows a constant, not that a job stops after five attempts. What happens over several calls or runs is `known` only when somebody ran it, or followed the value to where it is stored and loaded again. Until then it is `open`.
 - `rests_on` names the specific thing that would take the claim with it if it proved false: "a docs page for 4.x, and the lockfile pins 5.1". "The docs may be outdated" gives the next round nothing to check.
 - `refute` is an observation one run can show happening or not: "queue depth keeps growing with retries disabled".
 - An `open` finding is an unverified claim or a question. Write a question as the one the next lookup would answer, and say where the answer probably lives when you know.
@@ -65,10 +66,10 @@ Done when a reader who stops after the answer could act on the decision, and eve
 
 ## A gate summary for the owner
 
-The owner steers the case from this and has not read the reports. It is the primary's artifact.
+The owner steers the case from this message, which the primary sends before the dialog opens. They have seen neither the reports nor the board that render printed.
 
 - Open with where the case stands against its bar, in one sentence.
-- Then give what is known, what is open and what one more round would change, each by finding id. The board holds the rest.
+- Then give what is known, what is open and what one more round would change, each in plain words with its finding id after it. An id alone tells the owner nothing. The board holds the rest.
 - Say which open item you would chase next and what answer would change your recommendation. That is what the owner needs to choose between digging further and stopping.
 - Write for a person: full sentences, in the owner's own terms for the problem.
 - Each choice you offer says what it costs: another round, a claim accepted unverified, a question left open.

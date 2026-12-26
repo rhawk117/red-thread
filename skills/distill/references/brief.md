@@ -7,7 +7,7 @@ Sections the script writes: Goal, Decided, Constraints (the `known` findings), R
 ## Choosing
 
 - `goal`: one or two sentences in terms of the decision the planner has to make. Put no findings here. Findings are findings, and a finding carries its citation.
-- `include`: the knowns that bound the design, most constraining first, about twelve at most. Then every `ruled_out` finding a planner would otherwise chase, and every `open` finding. Leave out a known that only helped find the answer.
+- `include`: the knowns that bound the design, most constraining first, about twelve at most. Then every `ruled_out` finding a planner would otherwise chase, and each `open` finding whose answer could change the plan. Leave out a known that only helped find the answer.
 - `blocking`: the open findings planning cannot proceed without. If there are none, send an empty list so each open finding is labelled not blocking.
 
 ## Checklist
@@ -15,8 +15,8 @@ Sections the script writes: Goal, Decided, Constraints (the `known` findings), R
 - A planner could start from this page without the conversation.
 - The result of the investigation appears under Decided. If it does not, the owner has not accepted a conclusion yet: go back to the gate in investigate instead of writing the conclusion into the goal.
 - Nothing in Goal claims more than the findings below it.
-- No finding is flagged as a lead or as a changed citation without the owner knowing.
+- No finding is flagged as a lead, as a changed citation or as resting on a retired finding without the owner knowing.
 
 ## Delivering
 
-Give the owner the path. The next session starts by reading that file, then opens the citations it needs.
+Give the owner the path, and tell them how many open findings you left out. The next session starts by reading that file, then opens the citations it needs.

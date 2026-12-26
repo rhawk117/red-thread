@@ -37,7 +37,7 @@ Record each verdict that explains the escape as a `known` with its citation. A v
 
 ## Class each finding
 
-Every finding from the two sections above gets one class. Give your reason in a sentence at the close.
+Every finding from the two sections above gets one class. The class is your judgment, so it goes into the message that opens phase 7, with your reason in a sentence, and not into the finding's `text`.
 
 - **Slip.** A one-off mistake. A careful author with the regression test in place would not repeat it, and no guard short of the regression test is clearly worth its cost.
 - **Gap.** A guard that could reasonably exist is absent, not run, blind or ignored, and adding or repairing it is a contained piece of work. Gaps become the guard candidates in phase 7.

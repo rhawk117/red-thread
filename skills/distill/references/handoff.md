@@ -15,7 +15,7 @@ If the case has no `next` finding, add them before exporting (`kind` `next`, `so
 ## Checklist
 
 - Start here is not empty, and its first step can be done without asking anyone.
-- Every decision the owner made is under Decided, so nobody reopens it by accident.
+- Every decision that binds the work is under Decided, so nobody reopens it by accident. `omit` names only the ones that steered the investigation.
 - Findings flagged as leads are expected: the reader verifies them again.
 
 ## Delivering
