@@ -12,7 +12,10 @@ if TYPE_CHECKING:
     from red_thread_plans.epics.domain import EpicFrontmatter, EpicTicket
 
 NO_PLAN = 'has no plan yet: take it through game-plan'
-DRAFT_PLAN = 'has a draft plan: take it to its gate'
+DRAFT_PLAN = (
+    'has a draft plan: when a plan.md.accepted lies beside it, ask the owner whether to go on with'
+    ' that revision or to put the accepted text back, and otherwise take it to its gate'
+)
 OUT_OF_DATE = 'is not up to date: nobody should build from it'
 
 

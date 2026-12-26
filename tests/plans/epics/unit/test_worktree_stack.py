@@ -127,12 +127,12 @@ def stack_wait_cases() -> pytest.MarkDecorator:
         WaitCase(
             name='draft-plan-of-its-own',
             statuses={**ACCEPTED, 'log': 'draft'},
-            words=('ticket log has a draft plan',),
+            words=('ticket log has a draft plan', 'when a plan.md.accepted lies beside it'),
         ),
         WaitCase(
             name='draft-plan-below',
             statuses={**ACCEPTED, 'cap': 'draft'},
-            words=('ticket log', 'stacked on cap', 'draft plan'),
+            words=('ticket log', 'stacked on cap', 'draft plan', 'plan.md.accepted lies beside'),
         ),
         WaitCase(
             name='no-plan-below',
