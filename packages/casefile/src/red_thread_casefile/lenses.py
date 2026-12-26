@@ -183,11 +183,13 @@ class Composer:
             pointers.append(f'Board: {case.page_url}')
         return PointList(points=tuple(map(parse_line, pointers)))
 
-    def write_goal(self) -> Paragraph:
+    def write_goal(self) -> Paragraph | PointList:
         case = self.edition.case
         if self.selection.goal is not None:
             return Paragraph(line=parse_line(squeeze(self.selection.goal)))
-        return Paragraph(line=parse_line(f'{case.target} The bar for an answer: {case.bar}'))
+
+        points = (f'Target: {case.target}', f'The bar for an answer: {case.bar}')
+        return PointList(points=tuple(map(parse_line, points)))
 
     def compose_part(self, part: Part) -> Section:
         if part.kind:

@@ -209,9 +209,10 @@ class TestTitleAndGoal:
         text = press_harness.export_markdown('brief')
 
         assert text.splitlines()[0] == '# why the retry queue stalls'
-        goal = ' '.join(list_section_lines(text, 'Goal'))
-        assert 'why the retry queue stalls' in goal
-        assert 'name the line that stalls it' in goal
+        assert list_section_lines(text, 'Goal') == [
+            '- Target: why the retry queue stalls',
+            '- The bar for an answer: name the line that stalls it',
+        ]
 
     def test_selection_title_replaces_the_target_as_title(
         self, press_harness: PressHarness
