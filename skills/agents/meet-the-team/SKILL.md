@@ -102,7 +102,7 @@ Required: HYPOTHESIS, REFUTE. Give SCOPE and NAVIGATE as well. EXPERIMENT is opt
 - The worktree starts from the repository's default branch, not from your HEAD, and holds committed files only: no uncommitted edits, untracked or ignored files, installed dependencies or local services. When the commit matters, begin EXPERIMENT with `git checkout --detach SHA`.
 - It calls no external service unless the brief names the command.
 - Its report adds `outcome`: `refuted`, `survived` or `inconclusive`. A hypothesis that survived is not proven. The command it ran is the citation, copied exactly. A run that could not start comes back BLOCKED, and says nothing about the hypothesis.
-- When that command runs a script the agent wrote, the script lies only in its worktree. Before you record the finding, copy it into the case, under a name no other script there has, and cite the command with the path of the copy: `mkdir -p CASE/experiments`, then `cp WORKTREE/scratch/NAME CASE/experiments/NAME`. A lead does the same for its own `lab-rat`s. When the run needed another commit or changed code, save the change beside the script as a patch, cite only the command that ran the experiment, and name the commit and the patch in `text`: a citation that checks out or applies something changes the checkout of whoever runs it.
+- When that command runs a script the agent wrote, the script lies only in its worktree. Before you record the finding, copy it into the case, under a name no other script there has, and cite the command with the path of the copy: `mkdir -p CASE/experiments`, then `cp WORKTREE/scratch/NAME CASE/experiments/NAME`. When the run changed code, save the change as a patch: `git -C WORKTREE diff HEAD > CASE/experiments/NAME.patch`. Cite only the command that ran the experiment, and name in `text` the patch and the commit it needed: a citation that checks out or applies something changes the checkout of whoever runs it. A lead does the same for its own `lab-rat`s.
 
 ## Reading a scout's report
 
@@ -199,7 +199,7 @@ Required: PLAN, HEAD (the `head` of the plan). Give NAVIGATE every time. SCOPE, 
 
 ## Clearing up a worktree (primary only)
 
-`lab-rat` and `blueprint` each work in a git worktree that Claude Code makes under `.claude/worktrees/`, on a branch of its own. Claude Code removes it only when the agent left it as it was, and one that checked out another commit or wrote a file did not. The worktree and its branch then stay in the repository, and the result of your dispatch names the path. Once you have used the report, have copied every script the case cites and need no second look, remove what that result named:
+`lab-rat` and `blueprint` each work in a git worktree that Claude Code makes under `.claude/worktrees/`, on a branch of its own. Claude Code removes it only when the agent left it as it was, and one that checked out another commit or wrote a file did not. The worktree and its branch then stay in the repository, and the result of your dispatch names the path. Once you have used the report, have copied every script and patch the case names and need no second look, remove what that result named:
 
 ```sh
 git worktree remove --force '.claude/worktrees/agent-a1b2c3'
