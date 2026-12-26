@@ -189,7 +189,7 @@ Steps 1 and 2 are for a published case. They need a tool that publishes an HTML 
    - **Stop here**: end without meeting the bar.
 
    A typed answer redirects: the owner changes the target, the bar or the next question. With threads, add a second question asking which threads advance.
-5. Record the owner's answer as a `decision` before acting on it. For "sufficient", the decision text is the conclusion the owner accepted, in one or two sentences, so the case states its own result.
+5. Record the owner's answer as a `decision` before acting on it. For "sufficient", the decision text is the conclusion the owner accepted, in one or two sentences, so the case states its own result. Say it in words, without finding ids: a published issue quotes this text and does not explain them.
 
 Then:
 
