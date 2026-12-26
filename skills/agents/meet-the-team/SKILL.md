@@ -28,8 +28,8 @@ The primary also dispatches `red-thread:research-lead`, `red-thread:peer-review`
 | The question | Agent |
 | --- | --- |
 | structure of code in Python, JavaScript, TypeScript, Go, Rust or Terraform: where a symbol is defined, what refers to it, what a file or package holds, the body of one definition | `code-lens` |
-| anything else about this repository: what the code does at run time, text and config, other languages, a pinned version, git history, a GitHub issue or pull request | `code-sense` |
-| what a dependency, API, protocol or tool documents: a default, a signature, a deprecation, a change between versions | `web-head` |
+| anything else about this repository: what the code does at run time, text and config, other languages, a pinned version, git history, one of its GitHub issues or pull requests | `code-sense` |
+| what a dependency, API, protocol or tool documents: a default, a signature, a deprecation, a change between versions; or what another project's issues report | `web-head` |
 | a claim that only running something can settle | `lab-rat` |
 | an independent thread that needs several lookups, when you want only its conclusion (primary only) | `research-lead` |
 | whether a conclusion follows from the case, before the owner accepts it, or whether a draft plan follows from its cases (primary only) | `peer-review` |
@@ -82,7 +82,7 @@ VERSION: 0.27.2
 TODAY: 2026-11-21
 ```
 
-Required: QUESTION, SUBJECT (the package name), LEAD (a URL to start from, or a search phrase). Give TODAY every time: without it the scout cannot tell a current page from a stale one. Give VERSION when you know it; otherwise the scout spends a call reading the lockfile. A URL in LEAD saves the search. It returns cited URLs with the quoted sentence, plus `version` and `version_source`. A page for another version comes back INFERRED. It returns BLOCKED for questions about this repository's code and for GitHub issues and pull requests, which belong to `code-sense`.
+Required: QUESTION, SUBJECT (the package name), LEAD (a URL to start from, or a search phrase). Give TODAY every time: without it the scout cannot tell a current page from a stale one. Give VERSION when you know it; otherwise the scout spends a call reading the lockfile. A URL in LEAD saves the search. It returns cited URLs with the quoted sentence, plus `version` and `version_source`. A page for another version comes back INFERRED. It returns BLOCKED for questions about this repository's code, issues and pull requests, which belong to `code-sense`.
 
 ### lab-rat
 
