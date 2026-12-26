@@ -21,7 +21,9 @@ NO_COMMIT = 'no commit'
 LEAD_FLAG_PREFIX = 'lead, '
 CITE_FLAG_PREFIX = 'citation '
 RETIRED_FLAG_PREFIX = 'rests on retired '
-NAMED_FINDING_ID = re.compile(r'(?<![\w.-])(?:T[1-9]\d*\.)?e[1-9]\d*(?![\w-]|\.\w)')
+RANGE_MARK = '-'
+FINDING_ID = r'(?:T[1-9]\d*\.)?e[1-9]\d*'
+NAMED_RANGE = re.compile(rf'(?<![\w.-]){FINDING_ID}(?:{RANGE_MARK}{FINDING_ID})*(?![\w-]|\.\w)')
 FAULT_ADVICE = (
     'Leave a finding that records what a line said before a later edit as it is. Correct any other '
     'finding where it stands until a gate or a report has shown it. After that, append a finding '
@@ -49,6 +51,11 @@ def list_record_flags(lead: str | None, retired_grounds: tuple[str, ...]) -> tup
     named = ', '.join(retired_grounds)
     resting = (f'{RETIRED_FLAG_PREFIX}{named}',) if named else ()
     return (*recorded, *resting)
+
+
+def list_named_finding_ids(note: str) -> tuple[str, ...]:
+    ranges = NAMED_RANGE.findall(note)
+    return tuple(chain.from_iterable(named.split(RANGE_MARK) for named in ranges))
 
 
 def get_shown_verdict(finding: CaseFinding) -> Verdict | None:
@@ -101,7 +108,7 @@ class Annotator:
     def list_retired_grounds(self, finding: CaseFinding) -> tuple[str, ...]:
         if finding.finding_id in self.retired:
             return ()
-        named = NAMED_FINDING_ID.findall(finding.rests_on or '')
+        named = list_named_finding_ids(finding.rests_on or '')
         return tuple(sorted(self.retired.intersection(named), key=named.index))
 
     def list_flags(self, finding: CaseFinding) -> list[str]:

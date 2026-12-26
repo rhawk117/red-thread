@@ -65,7 +65,7 @@ An issue has no Pointers part, because its readers cannot open `.red-thread/`, w
 
 A finding is a `### e<n>` heading over one fenced `yaml` block, under a `## Round N · YYYY-MM-DD · HEAD` heading that gives it its round, date and commit. Its `kind` is `known`, `open`, `decision`, `hypothesis`, `ruled_out`, `resource` or `next`. Most carry a citation in `cite` (a `path:line`, a `URL#heading` or a command) and the cited text in `quote`. Optional fields hold a symbol address, a mermaid diagram, the caveat an inference rests on, the observation that would refute a hypothesis, and the earlier findings this one retires. The design document lists every field and shows a whole case file.
 
-A live finding whose `rests_on` names a retired finding is flagged on the board, on its page and in the outputs, such as `rests on retired T2.e11`. Only the ids the note names are followed, and `check` does not fail for it. Verify such a finding again, or retire it too.
+A live finding whose `rests_on` names a retired finding is flagged on the board, on its page and in the outputs, such as `rests on retired T2.e11`. Only the ids the note names are followed: of a range such as `T2.e3-T2.e5` those are the two ends. `check` does not fail for it. Verify such a finding again, or retire it too.
 
 `check` enforces these rules:
 

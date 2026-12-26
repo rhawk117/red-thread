@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_casefile.views import Annotator
 
@@ -43,12 +43,15 @@ def note_cases() -> pytest.MarkDecorator:
         NoteScenario(name='another-case', rests_on='C1.e3'),
         NoteScenario(name='file-name', rests_on='e1.py'),
         NoteScenario(name='machine-type', rests_on='an e1-standard-4 machine'),
+        NoteScenario(name='range', rests_on='T2.e3-T2.e11, no test', named=('T2.e11',)),
+        NoteScenario(name='range-in-a-longer-name', rests_on='the e1-e3-large pool'),
     ]
     return pytest.mark.parametrize('scenario', as_params(scenarios))
 
 
 class TestNamedFindings:
     pooled_lists = st.lists(st.sampled_from(POOLED_REFS), unique=True)
+    separators = st.sampled_from((', ', ' and ', ' to ', '-'))
 
     def list_grounds(self, rests_on: str | None, retired: frozenset[str]) -> tuple[str, ...]:
         finding = create_finding(finding_number=9, rests_on=rests_on)
@@ -58,11 +61,13 @@ class TestNamedFindings:
     def test_only_an_id_the_note_names_counts(self, scenario: NoteScenario) -> None:
         assert self.list_grounds(scenario.rests_on, RETIRED) == scenario.named
 
-    @given(named=pooled_lists, retired=pooled_lists)
+    @pytest.mark.regression
+    @given(named=pooled_lists, retired=pooled_lists, separator=separators)
+    @example(named=['T2.e1', 'e3'], retired=['e3', 'T2.e1'], separator='-')
     def test_the_retired_findings_come_in_the_order_the_note_names_them(
-        self, named: list[str], retired: list[str]
+        self, named: list[str], retired: list[str], separator: str
     ) -> None:
-        grounds = self.list_grounds(', '.join(named), frozenset(retired))
+        grounds = self.list_grounds(separator.join(named), frozenset(retired))
 
         assert list(grounds) == [finding_id for finding_id in named if finding_id in retired]
 
