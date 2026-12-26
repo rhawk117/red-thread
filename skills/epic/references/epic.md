@@ -27,7 +27,7 @@ Add no key: check refuses one it does not know.
 | Tickets | one block per ticket |
 | Changes | one line per revision after the first, with the decision behind it |
 
-Intent and Tickets must have text. A finding id has to be a finding of its case, and outside Changes a live one. Write each id in full, as `(C1.e1, C1.e3)`. A line under Changes keeps the id it was written with, also when a later decision replaces that finding.
+Intent and Tickets must have text, and only the title stands above the first `##` heading. A finding id has to be a finding of its case, and outside Changes a live one. Write each id in full, in a ticket's block as well: `(C1.e1, C1.e3)` and not `(C1.e1, e3)`, which check refuses. Put an HTML tag or a type such as `List<Job>` in backticks that open and close on one line, with the whole web address when the tag is part of one, and put a sample in a fence instead of an indent: check refuses a tag outside code, because GitHub drops it or acts on it. A line under Changes keeps the id it was written with, also when a later decision replaces that finding.
 
 ## A ticket
 
@@ -123,4 +123,4 @@ Run it before the owner sees the epic, together with `EPICS check`. Each item is
 
 ## Showing the epic
 
-At the gate, give the path of EPIC, then the intent, then one group per worktree with its tickets in the order check printed: the slug, what it delivers, why, and the paths it owns, each finding id followed by its kind. Say which worktrees can run at the same time and what each ticket waits for. End with the non-goals. When the epic was accepted before, open with what changed since that revision.
+Write the owner a message before you open the gate's dialog. It gives the path of EPIC, then the intent, then one group per worktree with its tickets in the order check printed: the slug, what it delivers, why, and the paths it owns, each finding id followed by its kind. Say which worktrees can run at the same time and what each ticket waits for. End with the non-goals. When the epic was accepted before, open with what changed since that revision.
