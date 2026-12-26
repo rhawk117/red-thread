@@ -13,11 +13,13 @@ KEY_END = rf'-----END {KEY_NAME}'
 BREAK = r'[ \t]*+(?:\r?\n|\\r\\n|\\n)[ \t>]*+'
 HEADER = r'(?:Proc-Type|DEK-Info|Version|Comment|Hash|Charset|MessageID):[^\r\n\\]{0,200}'
 ROW_END = r'(?=[ \t]*(?:$|\r?\n|\\[rn]|["\'`]))'
-ROW = rf'[A-Za-z0-9+/=]++{ROW_END}'
+DOTS = r'(?:\.{3,}|\N{HORIZONTAL ELLIPSIS})'
+CUT_ROW = rf'(?=[A-Za-z0-9+/=]{{8}})[A-Za-z0-9+/=]++[ \t]*+{DOTS}[A-Za-z0-9+/=]*+'
+ROW = rf'(?:{CUT_ROW}|[A-Za-z0-9+/=]++{ROW_END})'
 LONG_ROW = rf'(?=[A-Za-z0-9+/=]{{16}}){ROW}'
 
 MORE_ROWS = rf'(?:{BREAK}{ROW})*+'
-MORE_PARTS = rf'(?:(?:{BREAK})++{LONG_ROW}{MORE_ROWS})*+'
+MORE_PARTS = rf'(?:(?:{BREAK})++(?:{DOTS}(?:{BREAK})++)?{LONG_ROW}{MORE_ROWS})*+'
 ROWS_ABOVE = rf'(?:{HEADER}(?:{BREAK})++|{LONG_ROW}(?:{BREAK})++|{ROW}{BREAK})++'
 
 PRIVATE_KEYS = Detector(
@@ -26,7 +28,7 @@ PRIVATE_KEYS = Detector(
         re.compile(rf'{KEY_BEGIN}(?:[^-]++|-(?!----(?:BEGIN|END) {KEY_NAME}))*+{KEY_END}'),
         re.compile(rf'{KEY_BEGIN}(?:(?:{BREAK})++{HEADER})*+{MORE_ROWS}{MORE_PARTS}'),
         re.compile(
-            rf'{KEY_MARKER}{BREAK}'
+            rf'{KEY_MARKER}(?:{BREAK})++'
             rf'(?P<secret>(?:{HEADER}(?:{BREAK})++)*+{LONG_ROW}{MORE_ROWS}{MORE_PARTS})'
         ),
         re.compile(

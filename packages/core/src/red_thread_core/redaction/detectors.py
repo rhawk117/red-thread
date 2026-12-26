@@ -2,7 +2,6 @@
 
 import re
 from dataclasses import dataclass
-from itertools import chain
 from typing import TYPE_CHECKING
 
 from red_thread_core.redaction.hits import Hit
@@ -29,11 +28,14 @@ class Detector:
     hint: re.Pattern[str] = ANYTHING
 
     def find(self, text: str) -> Iterator[Hit]:
-        patterns = self.patterns if self.hint.search(text) else ()
-        for match in chain.from_iterable(pattern.finditer(text) for pattern in patterns):
-            start, end = match.span(choose_group(match.re))
-            if start >= 0:
-                yield Hit(start=start, end=end, label=self.label)
+        if not self.hint.search(text):
+            return
+
+        for pattern in self.patterns:
+            for match in pattern.finditer(text):
+                start, end = match.span(choose_group(pattern))
+                if start >= 0:
+                    yield Hit(start=start, end=end, label=self.label)
 
 
 FIXED_PREFIXES = (
@@ -55,7 +57,7 @@ HEADERS = (
             re.compile(
                 r'(?i)\bauthorization["\']?[ \t]*[:=][ \t]*\\?["\']?'
                 r'(?:basic|token|bearer|apikey)[ \t]+'
-                r'(?P<secret>(?=[\w.~+/-]{0,200}[\d=])[\w.~+/-]{8,}=*)'
+                r'(?P<secret>(?!base64)(?=[\w.~+/-]{0,200}[\d=])[\w.~+/-]{8,}=*)'
             ),
         ),
     ),

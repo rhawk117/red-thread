@@ -5,16 +5,22 @@ import re
 from detect_secrets.plugins.keyword import DENYLIST
 
 from red_thread_core.redaction.detectors import MIXED, Detector
-from red_thread_core.redaction.syntax import CALL, CODE, REFERENCE, SURE_TYPE, TYPE
+from red_thread_core.redaction.syntax import CALL_START, CODE, REFERENCE, STATEMENT, SURE_TYPE, TYPE
 
 KEYWORD_LABEL = 'secret-keyword'
 HINT = re.compile(r'(?i)contrase|key|pass|pwd|secret|token')
 
 NAME = r'(?i:token|secret|password|passwd|api_?key)\w{0,60}'
-LAST_NAME = r'(?i:token|secret|password|passwd|pwd|api[_-]?key|db_?pass|(?-i:_PASS))'
+SERVICE = (
+    r'(?:ADMIN|AMQP|AUTH|DATABASE|DB|DOCKER|EMAIL|FTP|HTTP|JENKINS|KEYSTORE|LDAP|LOGIN|MAIL'
+    r'|MARIADB|MONGO|MQTT|MYSQL|NEXUS|PG|POSTGRES|PROXY|RABBITMQ(?:_DEFAULT)?|REDIS|ROOT|SERVICE|SMTP|SSH'
+    r'|SUDO|USER|VPN)'
+)
+SERVICE_PASS = rf'(?:{SERVICE}_|DB)PASS'
+LAST_NAME = rf'(?i:token|secret|password|passwd|pwd|(?:api|secret)[_-]?key|{SERVICE_PASS})'
 LIBRARY_WORD = rf'(?i:{"|".join(DENYLIST)})'
 LIBRARY_NAME = rf'{LIBRARY_WORD}\w{{0,60}}'
-SHORT_NAME = r'(?:(?i:pwd|db_?pass)|_PASS)'
+SHORT_NAME = rf'(?i:pwd|{SERVICE_PASS})'
 KEY_NAME = r'(?i:api-key|(?:access|account|auth|encryption|master|private|shared|signing)[_-]?key)'
 
 CLOSE = r'\\?["\']?[ \t]*+'
@@ -22,7 +28,11 @@ SET_TO = r'(?:[ \t]*+[:=][ \t]*+\\?["\']?|\\?["\'][ \t]*+[:=][ \t]*+\\?["\'])'
 PREFIX = r'(?:[bBrRuU@]{1,2}(?=["\']))?'
 QUOTE = r'(?:(?P<slash>\\)|(?<!\\))(?P<quote>["\'`])'
 UNQUOTE = r'(?(slash)\\)(?P=quote)'
-WORDS = r'(?(slash)(?![\\"\'])[^\n]|(?:\\[^\n]|(?!(?P=quote))[^\n\\"\']))'
+APOSTROPHE = r'(?<=[A-Za-z])\'(?=[A-Za-z])'
+WORDS = (
+    r'(?(slash)(?![\\"\'])[^\n]'
+    rf'|(?:\\[^\n]|(?!(?P=quote))(?:[^\n\\"\']|{APOSTROPHE})))'
+)
 SOLID = r'(?(slash)(?!\\?(?P=quote))\S|(?:\\\S|(?!(?P=quote))[^\s\\]))'
 WHOLE_STRING = (
     rf'{QUOTE}(?!{REFERENCE}|[^\n`]{{0,200}}\$\{{)(?P<secret>{WORDS}{{6,}}|{SOLID}{{6,}}){UNQUOTE}'
@@ -35,9 +45,15 @@ RANDOM_STRING = (
 NOT_A_NUMBER = r'(?!\d+(?:[\s,;"\')\]}]|$))'
 WORD = r'(?:[^\s,;"\'\\]|\\(?!["\']))'
 LONE_WORD = rf'(?!{CODE}|[/~.$<{{#*-]){MIXED}[^\s"\'`,;]{{7,}}[^\s"\'`,;:]'
-PASS_WORD = rf'(?!{CODE}|[/~.$<{{%*\\]|[A-Za-z]:[\\/]){MIXED}{WORD}{{6,}}'
-NAMED_PARTS = r'(?:[A-Za-z]*+\d{0,3}[-_./:]){0,20}[A-Za-z]*+\d{0,3}(?![\w+/=-])'
-KEY_WORD = rf'(?!{CODE}|[/~.$]|{NAMED_PARTS}){MIXED}(?=\D*\d+[A-Za-z+/=_-]+\d)[\w+/=-]{{12,}}'
+WORD_END = r'(?=\s|$|(?<![(\[])\\?["\']|[,;][A-Z])'
+NAMED_PART = r'(?:\d{4}|[A-Za-z]*+\d{0,3})'
+NAMED_PARTS = rf'(?:{NAMED_PART}[-_./:]){{0,20}}{NAMED_PART}(?![\w+/=-])'
+SNAKE_CASE = r'(?<!["\'])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?![\w+/=-])'
+PLACE = rf'(?:[/~.$<{{%*\\]|[A-Za-z]:[\\/]|(?=[^\s/"\']{{1,60}}/){NAMED_PARTS})'
+PASS_WORD = rf'{MIXED}{WORD}{{6,}}'
+KEY_WORD = (
+    rf'(?!{CODE}|[/~.$]|{NAMED_PARTS}|{SNAKE_CASE}){MIXED}(?=\D*\d+[A-Za-z+/=_-]+\d)[\w+/=-]{{12,}}'
+)
 
 WRAPPER = (
     r'(?:(?:[\w.]{0,40}Secret(?:Str|Bytes|String)|Some|String::from|Buffer\.from|[Ss]tr|[Bb]ytes'
@@ -49,7 +65,7 @@ ASSIGNMENTS = Detector(
     hint=HINT,
     patterns=(
         re.compile(
-            rf'{NAME}{CLOSE}(?::[ \t]*+(?!{SURE_TYPE}|{CODE})|=[ \t]*+(?!{CODE})'
+            rf'{NAME}{CLOSE}(?::[ \t]*+(?!{SURE_TYPE}|{STATEMENT}|{CODE})|=[ \t]*+(?!{CODE})'
             rf'|[:=][ \t]*+\\?["\'](?!{REFERENCE}))(?P<secret>{NOT_A_NUMBER}{WORD}{{6,}})'
         ),
         re.compile(
@@ -61,9 +77,20 @@ ASSIGNMENTS = Detector(
             rf'[ \t]*{PREFIX}(?=["\'`]{MIXED}){WHOLE_STRING}'
         ),
         re.compile(
-            rf'{NAME}[ \t]*(?::[ \t]*{TYPE}[ \t]*)?:?=[ \t]*{CALL}[^"\'`\n]{{0,60}}{RANDOM_STRING}'
+            rf'{NAME}[ \t]*(?::[ \t]*{TYPE}[ \t]*)?:?=[ \t]*{CALL_START}'
+            rf'[^"\'`\n]{{0,60}}{RANDOM_STRING}'
         ),
-        re.compile(rf'{SHORT_NAME}{SET_TO}(?P<secret>{PASS_WORD})'),
+        re.compile(
+            r'://[^/\s:@]{1,256}:[^@\s]{1,512}@'
+            rf'|{SHORT_NAME}{SET_TO}(?!{CODE}|{PLACE})(?P<secret>{PASS_WORD})'
+        ),
+        re.compile(
+            rf'(?:TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY)[A-Z0-9_]{{0,60}}=(?!{REFERENCE})'
+            rf'(?P<secret>{NOT_A_NUMBER}{WORD}{{6,}}+{WORD_END})'
+        ),
+        re.compile(
+            rf'(?:PWD|{SERVICE_PASS})=(?!{REFERENCE}|{PLACE})(?P<secret>{PASS_WORD}+{WORD_END})'
+        ),
         re.compile(rf'{KEY_NAME}{SET_TO}(?P<secret>{KEY_WORD})'),
     ),
 )
@@ -87,7 +114,7 @@ NEXT_LINES = Detector(
     hint=HINT,
     patterns=(
         re.compile(
-            rf'(?m){LAST_NAME}["\']?[ \t]*:[ \t]*(?:[|>][+-]?\d?)?[ \t]*\r?\n'
+            rf'(?m){LAST_NAME}["\']?[ \t]*+:[ \t]*+(?:[|>][+-]?\d?)?[ \t]*+\r?\n'
             rf'(?P<indent>[ \t]*+)["\']?(?P<secret>{LONE_WORD}(?:\r?\n(?P=indent){LONE_WORD}'
             r'(?=[ \t]*\r?$))*)["\']?,?[ \t]*\r?$'
         ),

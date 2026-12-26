@@ -41,6 +41,10 @@ class TestHalfAKey:
     row = st.from_regex(r'[A-Za-z0-9+/]{16,64}={0,2}', fullmatch=True)
     rows = st.lists(row, max_size=5)
     held_rows = st.lists(row, min_size=1, max_size=5)
+    cut_rows = st.from_regex(
+        r'[A-Za-z0-9+/]{8,40}[ ]?(\.{3}|\N{HORIZONTAL ELLIPSIS})', fullmatch=True
+    )
+    gaps = st.sampled_from(((), ('',), ('', '')))
     margins = st.sampled_from(('', '    ', '> '))
     headers = st.sampled_from(((), ('',), ENCRYPTED, VERSIONED, ('Comment: work laptop', '')))
     line_ends = st.sampled_from(('\n', '\r\n', r'\n', r'\r\n'))
@@ -71,14 +75,37 @@ class TestHalfAKey:
         assert self.patterns.scrub_text(f'"key": "{half}"') == f'"key": "{MARKER}"'
 
     @pytest.mark.regression
-    @given(margin=margins, rows=rows)
-    @example(margin='', rows=[ROW])
-    def test_a_key_with_only_its_first_line_replaced_is_scrubbed_to_its_end(
-        self, margin: str, rows: list[str]
+    @given(rows=rows, cut_row=cut_rows, line_end=line_ends)
+    @example(rows=[], cut_row='MIIEvQ/IBADANBgkqh+kiG9w0BAQEFAASCBKcwggSj...', line_end='\n')
+    @example(rows=[], cut_row='MIIEvQ/IBADANBgkqh...', line_end=r'\n')
+    def test_a_key_whose_last_row_is_cut_with_dots_is_scrubbed_whole(
+        self, rows: list[str], cut_row: str, line_end: str
     ) -> None:
-        scrubbed = self.scrub_lines(margin, MARKER, *rows, END)
+        half = line_end.join((BEGIN, *rows, cut_row))
 
-        assert scrubbed == f'{margin}{MARKER}\n{margin}{MARKER}'
+        assert self.patterns.scrub_text(f'"key": "{half}"') == f'"key": "{MARKER}"'
+        assert self.patterns.scrub_text(f'The key is {half}') == f'The key is {MARKER}'
+
+    @pytest.mark.regression
+    @given(margin=margins, gap=gaps, rows=rows)
+    @example(margin='', gap=(), rows=[ROW])
+    @example(margin='', gap=('',), rows=[ROW, ROW])
+    def test_a_key_with_only_its_first_line_replaced_is_scrubbed_to_its_end(
+        self, margin: str, gap: tuple[str, ...], rows: list[str]
+    ) -> None:
+        scrubbed = self.scrub_lines(margin, MARKER, *gap, *rows, END)
+
+        assert scrubbed == '\n'.join(f'{margin}{line}' for line in (MARKER, *gap, MARKER))
+
+    @pytest.mark.regression
+    @given(margin=margins, gap=gaps, rows=held_rows)
+    @example(margin='', gap=('',), rows=[ROW, ROW])
+    def test_the_rows_below_a_marker_are_scrubbed_when_the_end_is_missing(
+        self, margin: str, gap: tuple[str, ...], rows: list[str]
+    ) -> None:
+        scrubbed = self.scrub_lines(margin, MARKER, *gap, *rows)
+
+        assert scrubbed == '\n'.join(f'{margin}{line}' for line in (MARKER, *gap, MARKER))
 
 
 class TestTypedDefault:

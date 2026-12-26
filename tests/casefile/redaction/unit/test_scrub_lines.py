@@ -49,6 +49,10 @@ class TestScrubLines:
     words = st.from_regex(r'[a-z]{2,12}', fullmatch=True)
     known_names = st.one_of([st.from_regex(word, fullmatch=True) for word in DENYLIST])
     tails = st.text('abcXYZ0189', min_size=36, max_size=36)
+    type_names = st.from_regex(r'([A-Z][a-z]{3,9}){1,3}', fullmatch=True)
+    joints = st.sampled_from(('-', ' ', ' use ', " or it's "))
+    env_names = st.sampled_from(('DB_PASSWORD', 'API_TOKEN', 'CLIENT_SECRET', 'STRIPE_API_KEY'))
+    env_values = st.from_regex(r'[A-Za-z][A-Za-z0-9(){}.!@#^*+_-]{7,24}', fullmatch=True)
 
     @pytest.mark.regression
     @leak_shape_cases()
@@ -67,6 +71,19 @@ class TestScrubLines:
 
         assert self.patterns.scrub_text(line) == line
 
+    @pytest.mark.regression
+    @given(name=type_names)
+    @example(name='Tokenizer')
+    @example(name='TokenType')
+    def test_a_class_name_behind_a_colon_is_a_type_in_code(self, name: str) -> None:
+        line = f'def parse(tokenizer: {name}) -> None:'
+
+        assert self.patterns.scrub_text(line, is_code=True) == line
+
+    @given(value=values)
+    def test_a_value_behind_a_colon_is_a_secret_in_code_too(self, value: str) -> None:
+        assert self.patterns.scrub(f'password: {value}', is_code=True).hits == 1
+
     @given(name=known_names, value=values)
     def test_every_name_the_library_knows_has_its_value_replaced(
         self, name: str, value: str
@@ -84,11 +101,26 @@ class TestScrubLines:
 
         assert self.patterns.scrub_text(f'found {token} here') == f'found [REDACTED:{label}] here'
 
-    @given(value=values)
-    def test_a_quoted_value_that_holds_an_apostrophe_is_replaced_whole(self, value: str) -> None:
-        line = f'password: str = "it\'s-{value}"'
+    @pytest.mark.regression
+    @given(joint=joints, value=values)
+    @example(joint=' ', value='hunter2hunter2')
+    @example(joint='-', value='hunter2hunter2')
+    def test_a_quoted_value_that_holds_an_apostrophe_is_replaced_whole(
+        self, joint: str, value: str
+    ) -> None:
+        line = f'password: str = "it\'s{joint}{value}"'
 
         assert self.patterns.scrub_text(line) == 'password: str = "[REDACTED:secret-keyword]"'
+
+    @pytest.mark.regression
+    @given(name=env_names, value=env_values)
+    @example(name='DB_PASSWORD', value='Xk29(fjeo2lmQ')
+    @example(name='DB_PASSWORD', value='correct.horse.battery.staple')
+    @example(name='DB_PASSWORD', value='summer.rain42')
+    def test_an_environment_line_has_its_value_replaced_even_when_it_reads_as_code(
+        self, name: str, value: str
+    ) -> None:
+        assert self.patterns.scrub_text(f'{name}={value}') == f'{name}=[REDACTED:secret-keyword]'
 
     @given(value=values)
     def test_a_value_named_once_is_replaced_wherever_it_stands_again(self, value: str) -> None:
