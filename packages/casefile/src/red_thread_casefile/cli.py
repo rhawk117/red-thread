@@ -164,6 +164,8 @@ class ExportCommand:
         written = '\n'.join(f'wrote {path}' for path in exported.paths)
         print(written)
         print(f'{exported.lines} of {exported.budget} lines')
+        if exported.omitted:
+            print(f'decisions left out by omit: {", ".join(exported.omitted)}')
         return EXIT_OK
 
 

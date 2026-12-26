@@ -49,7 +49,7 @@ class MalformedSelectionError(CaseFileError):
         self.reason = reason
         super().__init__(
             f'the selection cannot be read: {reason}. Send one JSON object with any of the keys '
-            'title, goal, include and blocking, or send nothing.'
+            'title, goal, include, blocking and omit, or send nothing.'
         )
 
 
@@ -70,6 +70,16 @@ class UnshownSelectedFindingError(CaseFileError):
         super().__init__(
             f'the selection names {finding_id}, and the {lens} has no section for a finding of '
             f'kind {kind}. Leave it out of the selection, or export a lens that shows that kind.'
+        )
+
+
+class UnomittableFindingError(CaseFileError):
+    def __init__(self, *, finding_id: str) -> None:
+        self.finding_id = finding_id
+        super().__init__(
+            f'omit in the selection names {finding_id}, which is not a live decision of this case. '
+            'omit is for decisions to leave out, such as one that only steered the investigation. '
+            'To leave out another finding, list the ones to show in include.'
         )
 
 

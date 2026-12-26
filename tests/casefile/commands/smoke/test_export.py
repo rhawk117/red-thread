@@ -102,6 +102,19 @@ class TestExport:
         assert result.code == 0
         assert list_finding_ids(read_brief(case), 'Open') == ['e4']
 
+    def test_the_decisions_omit_leaves_out_are_printed_in_one_line(
+        self, cli: CliHarness, stocked: Path
+    ) -> None:
+        cli.write(stocked, {**DECISION, 'text': 'look at the scheduler next'})
+
+        shown = cli.export(stocked, 'brief', selection='{"include": []}')
+        omitted = cli.export(stocked, 'brief', selection='{"include": [], "omit": ["e5"]}')
+
+        assert 'left out' not in shown.out
+        assert omitted.code == 0
+        assert omitted.out.splitlines()[2:] == ['decisions left out by omit: e5']
+        assert list_finding_ids(read_brief(stocked), 'Decided') == ['e2']
+
     def test_no_selection_exports_every_live_finding(self, cli: CliHarness, case: Path) -> None:
         cli.write(case, *create_open_records(3))
 
@@ -182,6 +195,14 @@ class TestExportRefusals:
         error = self.assert_refused_without_writing(cli, stocked, '{"include": ["e9"]}')
 
         assert 'e9' in error
+
+    def test_an_omitted_id_that_is_no_decision_is_refused_with_what_omit_is_for(
+        self, cli: CliHarness, stocked: Path
+    ) -> None:
+        error = self.assert_refused_without_writing(cli, stocked, '{"omit": ["e2"]}')
+
+        assert 'omit in the selection names e2, which is not a live decision' in error
+        assert 'omit is for decisions to leave out' in error
 
     def test_a_retired_finding_id_is_reported_and_nothing_is_written(
         self, cli: CliHarness, stocked: Path

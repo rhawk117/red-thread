@@ -55,7 +55,6 @@ def lens_shapes() -> list[LensShape]:
                 'Ruled out',
                 'Next steps',
                 'References',
-                'Pointers',
             ),
             budget=80,
             fill_kind='known',
@@ -100,6 +99,11 @@ def lens_shape_params() -> list[ParameterSet]:
 
 def lens_name_params() -> list[ParameterSet]:
     return [pytest.param(shape.name, id=shape.name) for shape in lens_shapes()]
+
+
+def lens_with_pointers_params() -> list[ParameterSet]:
+    shapes = (shape for shape in lens_shapes() if 'Pointers' in shape.headings)
+    return [pytest.param(shape.name, id=shape.name) for shape in shapes]
 
 
 def lens_with_decisions_params() -> list[ParameterSet]:

@@ -11,6 +11,7 @@ from red_thread_casefile.errors.case import (
     SecretInCaseError,
     UnknownSelectedFindingError,
     UnnameableCaseError,
+    UnomittableFindingError,
     UnreadableInputError,
     UnshownSelectedFindingError,
 )
@@ -82,6 +83,7 @@ __all__ = [
     'UnknownSelectedFindingError',
     'UnknownSupersededError',
     'UnnameableCaseError',
+    'UnomittableFindingError',
     'UnreadableInputError',
     'UnresolvedCitationError',
     'UnshownSelectedFindingError',

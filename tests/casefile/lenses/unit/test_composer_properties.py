@@ -38,7 +38,10 @@ class TestCountLines:
 class TestSelectionAdmits:
     pooled_finding_ids = pick_finding_ids(POOLED_REFS)
     selections = st.builds(
-        Selection, include=optional(pooled_finding_ids), blocking=optional(pooled_finding_ids)
+        Selection,
+        include=optional(pooled_finding_ids),
+        blocking=optional(pooled_finding_ids),
+        omit=pooled_finding_ids,
     )
     open_selections = st.builds(Selection, include=st.none(), blocking=optional(pooled_finding_ids))
     decisions = st.builds(CaseFinding.replace_with, pooled_findings, kind=st.just('decision'))
@@ -49,10 +52,10 @@ class TestSelectionAdmits:
     )
 
     @given(selection=selections, finding=decisions)
-    def test_a_decision_is_always_admitted(
+    def test_a_decision_is_admitted_unless_omit_names_it(
         self, selection: Selection, finding: CaseFinding
     ) -> None:
-        assert selection.admits(finding)
+        assert selection.admits(finding) == (finding.finding_id not in selection.omit)
 
     @given(selection=open_selections, finding=pooled_findings)
     def test_a_selection_without_an_include_list_admits_everything(

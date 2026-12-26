@@ -20,6 +20,7 @@ from red_thread_casefile.domain import (
 from red_thread_casefile.errors import (
     LensOverBudgetError,
     UnknownSelectedFindingError,
+    UnomittableFindingError,
     UnshownSelectedFindingError,
 )
 from red_thread_casefile.views import Annotator, CheckReport
@@ -31,7 +32,9 @@ if TYPE_CHECKING:
 
 type LensName = Literal['brief', 'issue', 'handoff', 'report']
 type FixedPart = Literal['goal', 'pointers', 'reading']
-type SelectionIssue = UnknownSelectedFindingError | UnshownSelectedFindingError
+type SelectionIssue = (
+    UnknownSelectedFindingError | UnshownSelectedFindingError | UnomittableFindingError
+)
 
 LENS_NAMES: tuple[LensName, ...] = ('brief', 'issue', 'handoff', 'report')
 
@@ -69,6 +72,7 @@ class Selection(DTO, frozen=True, kw_only=True, gc=False):
     goal: str | None = None
     include: tuple[str, ...] | None = None
     blocking: tuple[str, ...] | None = None
+    omit: tuple[str, ...] = ()
 
     @property
     def named(self) -> tuple[str, ...]:
@@ -78,8 +82,12 @@ class Selection(DTO, frozen=True, kw_only=True, gc=False):
         return finding.finding_id in (self.blocking or ())
 
     def admits(self, finding: CaseFinding) -> bool:
-        if self.include is None or finding.kind == 'decision':
+        if finding.kind == 'decision':
+            return finding.finding_id not in self.omit
+
+        if self.include is None:
             return True
+
         return finding.finding_id in self.include or self.is_blocking(finding)
 
     def rank(self, finding: CaseFinding) -> tuple[bool, int]:
@@ -114,6 +122,11 @@ class Composer:
     wording: Wording
     reading: tuple[str, ...]
 
+    def get_omission_problem(self) -> UnomittableFindingError | None:
+        decisions = {finding.finding_id for finding in self.edition.ledger.select('decision')}
+        stray = next((name for name in self.selection.omit if name not in decisions), None)
+        return None if stray is None else UnomittableFindingError(finding_id=stray)
+
     def get_selection_problem(self) -> SelectionIssue | None:
         live = {finding.finding_id: finding for finding in self.edition.ledger.live}
         named = self.selection.named
@@ -123,11 +136,12 @@ class Composer:
 
         selected = (live[name] for name in named)
         hidden = next(filterfalse(self.lens.is_showing, selected), None)
-        if hidden is None:
-            return None
-        return UnshownSelectedFindingError(
-            finding_id=hidden.finding_id, kind=hidden.kind, lens=self.lens.name
-        )
+        if hidden is not None:
+            return UnshownSelectedFindingError(
+                finding_id=hidden.finding_id, kind=hidden.kind, lens=self.lens.name
+            )
+
+        return self.get_omission_problem()
 
     def get_budget_problem(self, text: str) -> LensOverBudgetError | None:
         lines = count_lines(text)

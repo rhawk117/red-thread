@@ -9,7 +9,7 @@ from red_thread_casefile.lenses import Selection
 
 from tests.casefile.ledger.builders import create_finding
 from tests.casefile.lenses.builders import create_numbered_findings, create_press_harness
-from tests.casefile.lenses.cases import QUEUE_CITE, QUEUE_QUOTE, lens_with_decisions_params
+from tests.casefile.lenses.cases import QUEUE_CITE, QUEUE_QUOTE
 from tests.casefile.lenses.reading import (
     find_item,
     list_finding_ids,
@@ -19,8 +19,6 @@ from tests.casefile.lenses.reading import (
 )
 
 if TYPE_CHECKING:
-    from red_thread_casefile.lenses import LensName
-
     from tests.casefile.lenses.builders import PressHarness
 
 URGENCY_LABELS = ('blocking', 'not blocking')
@@ -31,10 +29,6 @@ def read_urgency(text: str, finding_id: str) -> str | None:
         remark for remark in list_remarks(find_item(text, finding_id)) if remark in URGENCY_LABELS
     ]
     return next(iter(labels), None)
-
-
-def lens_with_decisions_cases() -> pytest.MarkDecorator:
-    return pytest.mark.parametrize('lens', lens_with_decisions_params())
 
 
 class TestWithoutASelection:
@@ -165,45 +159,6 @@ class TestIncludeProperty:
         text = self.export_with_include(picks)
 
         assert list_finding_ids(text, 'Constraints') == [f'e{pick}' for pick in picks]
-
-
-class TestDecisions:
-    @pytest.fixture
-    def stocked(self, press_harness: PressHarness) -> PressHarness:
-        press_harness.seed(
-            create_finding(finding_number=1, kind='decision', text='keep retries', source='user'),
-            create_finding(finding_number=2, kind='decision', text='ship on friday', source='user'),
-            create_finding(
-                finding_number=3,
-                kind='open',
-                text='a finding',
-                citation=QUEUE_CITE,
-                quote=QUEUE_QUOTE,
-            ),
-        )
-        return press_harness
-
-    @lens_with_decisions_cases()
-    def test_decisions_appear_even_when_include_names_none_of_them(
-        self, stocked: PressHarness, lens: LensName
-    ) -> None:
-        text = stocked.export_markdown(lens, Selection(include=('e3',)))
-
-        assert sorted(list_finding_ids(text, 'Decided')) == ['e1', 'e2']
-
-    def test_a_decision_the_include_names_is_ordered_by_it(self, stocked: PressHarness) -> None:
-        text = stocked.export_markdown('brief', Selection(include=('e2', 'e1')))
-
-        assert list_finding_ids(text, 'Decided') == ['e2', 'e1']
-
-    def test_a_decision_stays_when_the_selection_blocks_other_findings(
-        self, stocked: PressHarness
-    ) -> None:
-        stocked.seed(create_finding(finding_number=4, kind='open', text='a question'))
-
-        text = stocked.export_markdown('brief', Selection(include=(), blocking=('e4',)))
-
-        assert sorted(list_finding_ids(text, 'Decided')) == ['e1', 'e2']
 
 
 class TestBlocking:

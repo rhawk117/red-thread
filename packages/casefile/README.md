@@ -46,11 +46,18 @@ A case id is the UTC date and a slug of the target, such as `20261121-retry-queu
 | `init --target T --kind K --bar B [--slug S] [--publish] [--root R]` | creates the case, records HEAD and detects the repository's languages once; `--kind` is `root-cause`, `claim`, `research` or `survey` |
 | `render --case DIR [--full] [--html]` | opens every citation again and prints the board with a changed, moved or missing citation flagged beside its finding; `--full` shows every live finding, `--html` also writes `board.html`. It shows the text of the case as it stands, a secret included, so run `check` first |
 | `check --case DIR` | reads every file of the case and reports each fault as `file:line finding id: problem` with its fix, then resolves every live citation against the current tree; it changes no file and exits 1 on a fault |
-| `export --case DIR --lens L [--selection F] [--html]` | writes one output to `out/` from the findings, with every secret pattern it knows replaced; `--lens` is `brief`, `issue`, `handoff` or `report` |
+| `export --case DIR --lens L [--selection F] [--html]` | writes one output to `out/` from the findings, with every secret pattern it knows replaced, and prints the decisions the selection left out; `--lens` is `brief`, `issue`, `handoff` or `report` |
 
 `--case` takes the directory `init` printed. `init` writes the frontmatter, the `# target` title and the `## Round 0` heading. Round 0 is framing, and the rounds count up from there. `render` and `export` refuse a case whose files cannot be read and point at `check`. A file the system refuses to read or write ends the command with exit code 1 and one line that names the path.
 
-Each output has a line budget, and `export` fails when the output runs over it: 60 lines for a brief, 80 for an issue, 40 for a handoff and 200 for a report. The selection it reads is a JSON object with an optional `title`, `goal`, `include` and `blocking`, the last two as lists of finding ids such as `["e3", "T1.e2"]`.
+Each output has a line budget, and `export` fails when the output runs over it: 60 lines for a brief, 80 for an issue, 40 for a handoff and 200 for a report. The selection it reads is a JSON object with any of these keys:
+
+- `title` and `goal`: the title and the goal to print in place of the case's target and bar.
+- `include`: the finding ids to show, most important first, such as `["e3", "T1.e2"]`. Without it, every live finding is shown.
+- `blocking`: the ids of the open findings that block the next step. They come first and are marked.
+- `omit`: the ids of decisions to leave out, such as one that only steered the investigation. A decision is shown unless `omit` names it, also when `include` does not. `export` prints the ids it left out in one line, and it refuses an id that is not a live decision of the case.
+
+An issue has no Pointers part, because its readers cannot open `.red-thread/`, which stays out of commits.
 
 `export` and `render --html` redact what `check` faults: a secret in a finding, in the case's `target` or `bar`, or in the selection's `title` or `goal` is written as `[REDACTED:<kind>]`. When the case id repeats a word of a secret in the target, that word is written as `redacted`. The case file itself keeps the secret until you replace it.
 

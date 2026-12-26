@@ -49,6 +49,8 @@ def malformed_selection_cases() -> pytest.MarkDecorator:
         MalformedSelection(
             name='blocking-holds-null', text='{"blocking": [null]}', reason_names='blocking'
         ),
+        MalformedSelection(name='omit-a-bare-string', text='{"omit": "e1"}', reason_names='omit'),
+        MalformedSelection(name='omit-holds-a-number', text='{"omit": [1]}', reason_names='omit'),
     ]
     return pytest.mark.parametrize('scenario', as_params(scenarios))
 
@@ -100,10 +102,13 @@ class TestUsableSelections:
 
     def test_every_key_is_read_into_the_selection(self) -> None:
         selection = read_selection(
-            '{"title": " T ", "goal": "G", "include": ["e2", "e1"], "blocking": ["e1"]}'
+            '{"title": " T ", "goal": "G", "include": ["e2", "e1"], "blocking": ["e1"], '
+            '"omit": ["e4"]}'
         )
 
-        assert selection == Selection(title='T', goal='G', include=('e2', 'e1'), blocking=('e1',))
+        assert selection == Selection(
+            title='T', goal='G', include=('e2', 'e1'), blocking=('e1',), omit=('e4',)
+        )
 
     def test_an_absent_list_is_not_the_same_as_an_empty_list(self) -> None:
         assert read_selection('{}').blocking is None

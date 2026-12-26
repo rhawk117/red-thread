@@ -4,7 +4,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
-from red_thread_casefile.errors import UnknownSelectedFindingError, UnshownSelectedFindingError
+from red_thread_casefile.errors import (
+    UnknownSelectedFindingError,
+    UnomittableFindingError,
+    UnshownSelectedFindingError,
+)
 from red_thread_casefile.lenses import Selection
 
 from tests.casefile.ledger.builders import create_finding
@@ -154,3 +158,46 @@ class TestUnshownSelectedFinding:
         export(harness, scenario.lens)
 
         assert f'{scenario.kind} number 2' not in harness.read_markdown(scenario.lens)
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class UnomittableFindingScenario:
+    name: str
+    omit: tuple[str, ...]
+    refused: str
+    marks: tuple[pytest.MarkDecorator, ...] = ()
+
+
+def unomittable_finding_cases() -> pytest.MarkDecorator:
+    scenarios = [
+        UnomittableFindingScenario(name='never-existed', omit=('e99',), refused='e99'),
+        UnomittableFindingScenario(name='retired-decision', omit=('e1',), refused='e1'),
+        UnomittableFindingScenario(name='another-kind', omit=('e3',), refused='e3'),
+        UnomittableFindingScenario(
+            name='live-decision-then-another-kind', omit=('e2', 'e3'), refused='e3'
+        ),
+    ]
+    return pytest.mark.parametrize('scenario', as_params(scenarios))
+
+
+class TestUnomittableFinding:
+    @pytest.fixture
+    def harness(self, press_harness: PressHarness) -> PressHarness:
+        press_harness.seed(
+            *create_numbered_findings('decision', 1),
+            create_finding(
+                finding_number=2, kind='decision', text='the later decision', supersedes=('e1',)
+            ),
+            *create_numbered_findings('open', 1, start=3),
+        )
+        return press_harness
+
+    @unomittable_finding_cases()
+    def test_omit_refuses_what_is_not_a_live_decision_and_writes_nothing(
+        self, harness: PressHarness, scenario: UnomittableFindingScenario
+    ) -> None:
+        with pytest.raises(UnomittableFindingError) as raised:
+            export(harness, 'brief', Selection(omit=scenario.omit), html=True)
+
+        assert raised.value.finding_id == scenario.refused
+        assert harness.pages.files == {}

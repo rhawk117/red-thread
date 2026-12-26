@@ -30,7 +30,7 @@ def read_text(record: Mapping[str, object], name: str) -> str | None:
 
 
 SELECTION_TEXT_FIELDS = ('title', 'goal')
-SELECTION_REF_FIELDS = ('include', 'blocking')
+SELECTION_REF_FIELDS = ('include', 'blocking', 'omit')
 
 
 def is_json_object(value: object) -> TypeIs[dict[str, object]]:
@@ -83,6 +83,7 @@ class SelectionRecord:
             goal=read_text(self.record, 'goal'),
             include=self.read_finding_ids('include'),
             blocking=self.read_finding_ids('blocking'),
+            omit=self.read_finding_ids('omit') or (),
         )
 
 

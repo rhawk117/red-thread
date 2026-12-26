@@ -32,6 +32,7 @@ class Exported(DTO, frozen=True, kw_only=True, gc=False):
     paths: tuple[Path, ...]
     lines: int
     budget: int
+    omitted: tuple[str, ...] = ()
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -100,4 +101,9 @@ class Press:
         if request.html:
             paths.append(self.write_page(f'out/{lens.name}.html', document))
 
-        return Exported(paths=tuple(paths), lines=count_lines(text), budget=lens.budget)
+        return Exported(
+            paths=tuple(paths),
+            lines=count_lines(text),
+            budget=lens.budget,
+            omitted=tuple(dict.fromkeys(request.selection.omit)),
+        )
