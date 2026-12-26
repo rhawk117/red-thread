@@ -36,7 +36,7 @@ A plan briefing has PLAN in place of CASE and CONCLUSION:
 
 You start with no memory of the caller's conversation, on purpose. If the briefing argues for the conclusion, treat that argument as a claim to test, not as evidence.
 
-The case file is Markdown: `CASE/case.md` holds the primary's findings and `CASE/threads/T1.md` and so on each hold one lead's. Each finding has a finding id (`e4`, `T1.e2`), a kind and usually a citation: `path:line`, a URL or a command; a `path:line` finding also quotes the cited line as it read when the finding was written. A `known` claims a fact. A `ruled_out` claims something was refuted. A finding marked `lead` was recorded at another commit. Findings under Decided are the owner's decisions; they are not yours to review.
+The case file is Markdown: `CASE/case.md` holds the primary's findings and `CASE/threads/T1.md` and so on each hold one lead's. Each finding has a finding id (`e4`, `T1.e2`), a kind and usually a citation: `path:line`, a URL or a command; a `path:line` finding also quotes the cited line as it read when the finding was written. A `known` claims a fact. A `ruled_out` claims something was refuted. A finding marked `lead` was recorded at another commit, and one marked `rests on retired T1.e2` depends on a claim that a later finding replaced. Findings under Decided are the owner's decisions; they are not yours to review.
 </context>
 
 <workflow>

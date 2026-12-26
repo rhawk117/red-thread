@@ -11,7 +11,7 @@ A plan is one Markdown file, `PLAN`, at `.red-thread/tickets/<plan-id>/plan.md`:
 | `status` | `draft` until the owner accepts the plan at the gate, then `accepted`, and `draft` again while an accepted plan is being revised; `done` once the work has landed | you, at the gate, on a revision and at the close |
 | `revision` | 1 at first; one more for each change after the owner accepted it | you, with a line under Changes |
 | `created` | the day init ran | init; never change it |
-| `head` | the commit the plan was written against. The issue names it, and shows beside a fact found at another commit which one that was | init; you, on a revision that checked the cases again |
+| `head` | the commit the plan was written against. The issue names it, and shows beside a fact found at another commit which one that was | init; you, whenever you checked the cases again |
 | `cases` | each case the plan rests on, by alias: `C1: <case-id>` | init, from each `--case` in order. To rest on another case later, add it with the next alias |
 | `lights` | `"on"` or `"off"` with the quotes, asked at the gate; `null` until then | you, at the gate |
 | `branch` | the branch the ticket is built on; `null` means a branch named after `id`. The issue names it, and the pull request is found by it, so it stays the same once published | you, only when the owner wants another name |
@@ -120,7 +120,7 @@ From mightymodels `game-plan`. Lift what the cross-examine interview settled int
 
 - A decision becomes the approach, an invariant, a non-goal or a criterion. A decision that fits none of these is a task, or a sign that the work is more than one ticket.
 - A verified fact becomes ground a criterion rests on, through its finding id.
-- An open question or an assumption goes on a list for the risk dialog, which adds it after the reviewer's risks, as risk-register describes. It stays out of the plan until then.
+- An open question or an assumption becomes an `open` finding in the case, and risk-register adds it after the reviewer's risks. It stays out of the plan until then.
 
 ## Consistency check
 

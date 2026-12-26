@@ -106,7 +106,7 @@ Before you return, check:
 1. The command in `commands` really ran to the point where it could have shown REFUTE, and the quoted output came from that run.
 2. `outcome` follows from the observation you quoted, judged by the rule you set in step 3.
 3. Results that varied between runs are reported as INFERRED with each run's result.
-4. Every path in `commands` and `changed_files` is inside the worktree, and no git command uses `-C`.
+4. Every path in `changed_files` is inside the worktree, and no git command uses `-C`. A path outside the worktree stands in `commands` only when the briefing gave that path.
 5. The report starts with `---` on the first line and the frontmatter has all six keys.
    </verification>
 

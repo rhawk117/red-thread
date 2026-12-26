@@ -44,4 +44,4 @@ Offer only the handlings a senior engineer could pick for this risk. When only t
 
 ## Recording
 
-Record each answer as a `decision` with `source` `user` before you write it into the plan, in the case it bears on, as cross-examine records an answer. A mitigation's criterion names that decision among its finding ids. The game-plan skill's plan reference gives the Markdown shape of a risk and its handling.
+Record each answer as a `decision` with `source` `user` before you write it into the plan, in the case it bears on, as cross-examine records an answer, with the `open` finding it settles in `supersedes`. A mitigation's criterion names that decision among its finding ids. The game-plan skill's plan reference gives the Markdown shape of a risk and its handling.

@@ -68,7 +68,7 @@ The owner sees neither tool output nor your thinking. What a step tells you to s
 9. **Hand over.** A plain Claude Code session builds each ticket from its issue alone. For each published ticket give the owner its issue, the branch and the base its issue names, and the two commands that start it, with the values filled in:
 
    ```sh
-   git worktree add '../<worktree>' -b '<branch>' '<base>'
+   git fetch && git worktree add --no-track '../<worktree>' -b '<branch>' 'origin/<base>'
    cd '../<worktree>' && claude 'Build the ticket in <issue address>. Read it with gh issue view first, then its comments with gh issue view --comments, and stop when they put it on hold.'
    ```
 
