@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from red_thread_plans.issues.domain import PullRequest
-from red_thread_plans.issues.landing import LandingPolicy
+from red_thread_plans.issues.policy import LandingPolicy
 
 from tests.params import as_params
 from tests.plans.issues.builders import MERGED_AT, create_pull, name_pull

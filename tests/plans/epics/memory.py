@@ -157,14 +157,15 @@ class MemoryOwner:
         url = step.command[3]
         flags = read_flags(step.command[4:])
         issue = self.tracker.issues[url]
-        parent = flags.get('--parent')
+        body = self.read_body(flags['--body-file']) if '--body-file' in flags else issue.body
+        parent = IssueLink(url=flags['--parent']) if '--parent' in flags else issue.parent
         removed = split_urls(flags, '--remove-blocked-by')
         kept = (link for link in issue.blocked_by.nodes if link.url not in removed)
         added = (IssueLink(url=link) for link in split_urls(flags, '--add-blocked-by'))
         self.tracker.issues[url] = issue.replace_with(
             title=flags.get('--title', issue.title),
-            body=self.read_body(flags['--body-file']) if '--body-file' in flags else issue.body,
-            parent=issue.parent if parent is None else IssueLink(url=parent),
+            body=body,
+            parent=parent,
             blocked_by=IssueLinks(nodes=(*kept, *added)),
         )
 

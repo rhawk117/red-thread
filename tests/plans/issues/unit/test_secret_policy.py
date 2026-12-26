@@ -5,7 +5,7 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_core.redaction import create_secret_patterns
 from red_thread_plans.issues.errors import SecretInIssueError
-from red_thread_plans.issues.redaction import SecretPolicy
+from red_thread_plans.issues.policy import SecretPolicy
 
 from tests.plans.issues.builders import write_sample
 from tests.plans.issues.strategies import tokens

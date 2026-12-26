@@ -136,8 +136,8 @@ def read_risk(cut: Cut, fenced: frozenset[int]) -> RiskBlock:
         parts={part: field.text for part, field in first.items()},
     )
     read = frozenset(field.line for field in first.values())
-    stray = find_unread(body, read) or loose
-    return RiskBlock(risk=risk, stray=None if risk.missing else stray)
+    stray = None if risk.missing else find_unread(body, read) or loose
+    return RiskBlock(risk=risk, stray=stray)
 
 
 def read_risks(sections: Sequence[Section]) -> tuple[RiskBlock, ...]:

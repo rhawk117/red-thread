@@ -11,10 +11,16 @@ from red_thread_core.dto import DTO
 from red_thread_plans.issues.commands import write_creation, write_drop
 from red_thread_plans.issues.domain import IssueDraft, Report, TicketPlace
 from red_thread_plans.issues.errors import UnpublishedError
-from red_thread_plans.issues.landing import ClosePolicy, LandingPolicy, sort_merged
-from red_thread_plans.issues.markup import MarkupPolicy
-from red_thread_plans.issues.policy import BodyPolicy, SyncPolicy, get_standing_problem
-from red_thread_plans.issues.redaction import SecretPolicy
+from red_thread_plans.issues.policy import (
+    BodyPolicy,
+    ClosePolicy,
+    LandingPolicy,
+    MarkupPolicy,
+    SecretPolicy,
+    SyncPolicy,
+    get_standing_problem,
+    sort_merged,
+)
 from red_thread_plans.issues.schemas import FindingScribe, TicketWriter
 from red_thread_plans.issues.signature import sign_body
 from red_thread_plans.policy import create_grounds
@@ -32,7 +38,7 @@ if TYPE_CHECKING:
     from red_thread_plans.errors import PlanError
     from red_thread_plans.issues.domain import IssueWording, Step, TrackedIssue
     from red_thread_plans.issues.errors import SecretInIssueError
-    from red_thread_plans.issues.landing import Pulls
+    from red_thread_plans.issues.policy import Pulls
     from red_thread_plans.issues.store import IssueTracker
     from red_thread_plans.services import Checked, Planner
 
@@ -183,7 +189,7 @@ class PlanPublisher:
     def check(self) -> Checked:
         plan = self.planner.load()
         page = self.desk.compose_ticket(name_plan_work(plan))
-        is_done = plan.document.frontmatter.status == 'done'
+        is_done = plan.document.frontmatter.is_done
         problem = None if is_done else self.desk.get_page_problem(page)
         if problem is not None:
             raise problem
@@ -200,7 +206,7 @@ class PlanPublisher:
     def publish(self) -> Report:
         plan = self.load()
         work = name_plan_work(plan)
-        if plan.document.frontmatter.status == 'done':
+        if plan.document.frontmatter.is_done:
             return Report(notes=(f'{work.label} is done: there is nothing to publish',))
 
         return self.desk.compare(self.desk.draft_ticket(work))
@@ -208,8 +214,7 @@ class PlanPublisher:
     def close(self) -> Report:
         plan = self.load(allows_retired=True)
         frontmatter, label = plan.document.frontmatter, name_plan_work(plan).label
-        is_done = frontmatter.status == 'done'
-        if frontmatter.issue is None and is_done:
+        if frontmatter.issue is None and frontmatter.is_done:
             return Report(notes=(f'{label} is done and has no issue: there is nothing to close',))
 
         if frontmatter.issue is None:
@@ -223,5 +228,5 @@ class PlanPublisher:
             branch=branch,
             tracked=tracker.find_issue(frontmatter.issue),
             landing=self.desk.read_landing(created, tracker.get_default_branch()),
-            is_done=is_done,
+            is_done=frontmatter.is_done,
         ).report

@@ -26,7 +26,8 @@ def drop_retired(problems: Iterable[PlanError]) -> Problems:
 
 def allow_history(problems: Iterable[PlanError], sections: Iterable[Section]) -> Problems:
     changes = find_section(sections, CHANGES)
-    history = {line.number for line in (() if changes is None else changes.lines)}
+    lines = () if changes is None else changes.lines
+    history = {line.number for line in lines}
     return tuple(
         problem
         for problem in problems

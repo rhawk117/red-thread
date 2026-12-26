@@ -51,8 +51,9 @@ class CasesPolicy:
             MissingCase(alias=alias, case_id=case_id, found=self.traced.get(alias))
             for alias, case_id in self.missing.items()
         )
+        empty = () if self.cases else (EmptyCasesError(),)
         return (
-            *(() if self.cases else (EmptyCasesError(),)),
+            *empty,
             *get_alias_issues(self.cases),
             *(explain_missing_case(case, self.state) for case in unknown),
         )

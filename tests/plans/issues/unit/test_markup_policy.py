@@ -6,7 +6,7 @@ from hypothesis import strategies as st
 from red_thread_core.documents import parse_line
 from red_thread_core.writers.markdown import write_markdown_line
 from red_thread_plans.issues.errors import TagInIssueError
-from red_thread_plans.issues.markup import MarkupPolicy
+from red_thread_plans.issues.policy import MarkupPolicy
 
 from tests.params import as_labelled_params
 

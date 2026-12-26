@@ -85,11 +85,12 @@ class EpicPlanner:
 
     def stamp(self, opening: EpicOpening) -> EpicFrontmatter:
         head = self.tree.get_head()
+        short_head = None if head is None else shorten_head(head)
         return EpicFrontmatter(
             id=opening.id,
             title=opening.title,
             created=self.clock.now().date(),
-            head=None if head is None else shorten_head(head),
+            head=short_head,
             base=opening.base,
             cases=alias_cases(opening.case_ids),
         )

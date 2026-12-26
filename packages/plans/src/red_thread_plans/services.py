@@ -96,11 +96,12 @@ class Planner:
 
     def stamp(self, opening: Opening) -> Frontmatter:
         head = self.tree.get_head()
+        short_head = None if head is None else shorten_head(head)
         return Frontmatter(
             id=opening.id,
             title=opening.title,
             created=self.clock.now().date(),
-            head=None if head is None else shorten_head(head),
+            head=short_head,
             cases=alias_cases(opening.case_ids),
         )
 

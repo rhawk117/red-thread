@@ -119,11 +119,11 @@ def sound_id_cases() -> pytest.MarkDecorator:
 
 
 def fill_fields(fields: TicketFields, written: str) -> TicketFields:
-    dropped = fields.dropped
+    dropped = fields.dropped and fields.dropped.format(written)
     return fields.replace_with(
         delivers=fields.delivers.format(written),
         why=fields.why.format(written),
-        dropped=None if dropped is None else dropped.format(written),
+        dropped=dropped,
     )
 
 

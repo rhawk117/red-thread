@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING
 from red_thread_casefile.domain import STATE_DIRECTORY
 
 from red_thread_plans.domain import PLAN_FILE, TICKET_HOME
-from red_thread_plans.epics.policy import NO_PLAN
+from red_thread_plans.epics.policy.stacks import NO_PLAN
 from red_thread_plans.issues.commands import write_epic_close
 from red_thread_plans.issues.domain import Report
-from red_thread_plans.issues.landing import ClosePolicy
+from red_thread_plans.issues.policy import ClosePolicy
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from red_thread_plans.epics.domain import EpicTicket
     from red_thread_plans.epics.services import SoundEpic
     from red_thread_plans.issues.domain import TrackedIssue
-    from red_thread_plans.issues.landing import LandingPolicy
+    from red_thread_plans.issues.policy import LandingPolicy
 
 
 def name_record(ticket: EpicTicket) -> str:
@@ -77,10 +77,9 @@ class EpicClosePolicy:
         ended = 'landed' if live else 'was dropped'
         finished = f'every ticket of {label} {ended}: write status: done in {self.record}'
         step = write_epic_close(label, self.own.url, is_landed=bool(live))
-        return Report(
-            steps=() if self.own.is_closed else (step,),
-            notes=() if frontmatter.is_done else (finished,),
-        )
+        steps = () if self.own.is_closed else (step,)
+        notes = () if frontmatter.is_done else (finished,)
+        return Report(steps=steps, notes=notes)
 
     def report_tickets(self) -> tuple[Report, ...]:
         return tuple(map(self.report_ticket, self.epic.document.live))

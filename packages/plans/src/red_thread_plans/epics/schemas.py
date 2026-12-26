@@ -58,6 +58,7 @@ def read_ticket(codec: Codec, cut: Cut) -> EpicTicket | TicketFault:
     if isinstance(fields, MalformedDocumentError):
         return TicketFault(slug=slug, line=line, reason=fields.reason)
 
+    dropped = None if fields.dropped is None else squeeze(fields.dropped)
     return EpicTicket(
         slug=slug,
         line=line,
@@ -67,7 +68,7 @@ def read_ticket(codec: Codec, cut: Cut) -> EpicTicket | TicketFault:
         owns=fields.owns,
         after=fields.after,
         plan=fields.plan,
-        dropped=None if fields.dropped is None else squeeze(fields.dropped),
+        dropped=dropped,
     )
 
 

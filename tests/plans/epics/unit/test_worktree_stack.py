@@ -47,7 +47,7 @@ def create_stack(
 
 
 def finish(done: Collection[str], issues: Mapping[str, str] | None = None) -> WorktreeStack:
-    return create_stack({slug: 'done' if slug in done else 'accepted' for slug in SLUGS}, issues)
+    return create_stack({**ACCEPTED, **dict.fromkeys(done, 'done')}, issues)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

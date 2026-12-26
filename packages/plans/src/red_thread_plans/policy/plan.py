@@ -60,7 +60,7 @@ class PlanPolicy:
             grounds=self.grounds,
             cases=frontmatter.cases,
             missing=self.missing,
-            allows_retired=self.allows_retired or frontmatter.status == 'done',
+            allows_retired=self.allows_retired or frontmatter.is_done,
         )
 
     @property
@@ -75,12 +75,13 @@ class PlanPolicy:
     def get_frontmatter_issues(self) -> Problems:
         frontmatter = self.document.frontmatter
         branch, home = frontmatter.branch, self.path.parent.name
+        branch_problem = None if branch is None else get_branch_problem('branch', branch)
         found = (
             get_id_problem(frontmatter.id, home, names_branch=is_branch_named_by_id(frontmatter)),
             get_title_problem(frontmatter.title),
             *self.cases.get_case_issues(),
             get_lights_problem(frontmatter),
-            None if branch is None else get_branch_problem('branch', branch),
+            branch_problem,
             get_issue_problem(frontmatter.issue),
         )
         return tuple(filter(None, found))

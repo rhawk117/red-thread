@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import pytest
-from red_thread_plans.issues.landing import ClosePolicy, LandingPolicy
+from red_thread_plans.issues.policy import ClosePolicy, LandingPolicy
 
 from tests.plans.issues.builders import create_pull, create_tracked, name_issue, name_pull
 

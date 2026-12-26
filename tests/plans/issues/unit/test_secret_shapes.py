@@ -7,7 +7,7 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_core.redaction import create_secret_patterns
 from red_thread_plans.issues.errors import SecretInIssueError
-from red_thread_plans.issues.redaction import SecretPolicy
+from red_thread_plans.issues.policy import SecretPolicy
 
 from tests.casefile.redaction.shapes import leak_shape_params, typed_default_params
 from tests.params import as_labelled_params

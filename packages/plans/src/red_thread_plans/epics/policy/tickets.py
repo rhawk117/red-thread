@@ -65,8 +65,9 @@ class TicketTextPolicy:
     def get_live_issues(self) -> Problems:
         ticket = self.ticket
         cited = find_cited_finding_ids(ticket.why)
+        groundless = () if cited else (GroundlessTicketError(ticket=ticket),)
         return (
-            *(() if cited else (GroundlessTicketError(ticket=ticket),)),
+            *groundless,
             *self.citations.get_promise_issues((ticket.why,)),
             *self.citations.get_text_issues((ticket.delivers,)),
         )
