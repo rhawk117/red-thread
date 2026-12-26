@@ -990,7 +990,7 @@ Until this day the skills had been validated and run headless, but none had gone
 | Debug | a planted failure to an approved fix and its guard; three forks, one with the lights on and two with them off |
 | Routing | 64 requests as a developer would type them, to see which skill loads |
 
-A second agent checked each reported problem against the logs, and what held was changed as below. The choices are the builder's and none has been confirmed in a dialog. **The wording changed after these sessions has not run in a live session.** A second round was prepared and auto mode refused it, because an agent would again have answered the permission prompts of sessions outside the sandbox. The owner decides whether it runs.
+A second agent checked each reported problem against the logs, and what held was changed as below. The choices are the builder's and none has been confirmed in a dialog. **The wording changed after these sessions has not run in a live session.** A second round was prepared and auto mode refused it, because an agent would again have answered the permission prompts of sessions outside the sandbox. The owner dropped it the same day: their own first use of the skills shows whether the wording holds.
 
 | Subject | Choice and reason |
 | --- | --- |
