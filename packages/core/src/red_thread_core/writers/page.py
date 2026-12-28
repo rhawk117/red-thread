@@ -115,7 +115,7 @@ class HtmlPage:
         links = element('ol').nest(*map(write_content_link, self.sections))
         return (
             element('nav')
-            .with_attributes({'class': 'contents', 'aria-label': 'Sections'})
+            .with_attributes({'class': 'section-links', 'aria-label': 'Sections'})
             .nest(links)
         )
 

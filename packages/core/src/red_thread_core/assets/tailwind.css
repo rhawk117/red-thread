@@ -31,9 +31,9 @@
   .columns {
     @apply grid grid-cols-1 items-start gap-4 xl:grid-cols-[repeat(auto-fit,minmax(22rem,1fr))];
   }
-  .contents { @apply hidden text-sm xl:block; }
-  .contents > ol { @apply flex flex-col gap-1 border-l-2 border-line pl-3; }
-  .contents a { @apply text-quiet hover:text-ink hover:underline; }
+  .section-links { @apply hidden text-sm xl:block; }
+  .section-links > ol { @apply flex flex-col gap-1 border-l-2 border-line pl-3; }
+  .section-links a { @apply text-quiet hover:text-ink hover:underline; }
   .terms { @apply rounded-lg border border-line bg-surface text-sm; }
   .terms > summary { @apply cursor-pointer px-4 py-2.5 font-semibold; }
   .terms > dl { @apply flex flex-col gap-2.5 border-t border-line px-4 py-3; }

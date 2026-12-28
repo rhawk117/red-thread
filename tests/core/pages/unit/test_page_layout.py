@@ -2,7 +2,9 @@
 
 import re
 
+import pytest
 from red_thread_core.documents import Document, Link, Paragraph, Section, Term, parse_line
+from red_thread_core.packaged import read_asset
 from red_thread_core.writers.markdown import MarkdownWriter
 from red_thread_core.writers.page import HtmlPage
 
@@ -12,6 +14,14 @@ COLUMNS = re.compile(r'<div class="columns">(.*?)</div>\n(?=<details|</main>)', 
 SECTION_TITLE = re.compile(r'<h2>(.*?)</h2>')
 RAIL = re.compile(r'<aside class="rail">(.*?)</aside>', re.DOTALL)
 CONTENT = re.compile(r'<main class="content">(.*?)</main>', re.DOTALL)
+CLASS_SELECTOR = re.compile(r'\.([a-z][a-z-]*)(?=[\s.,:>\[])')
+TAILWIND_UTILITIES = frozenset({
+    *('absolute', 'antialiased', 'block', 'border', 'capitalize', 'collapse', 'container'),
+    *('contents', 'fixed', 'flex', 'grayscale', 'grid', 'grow', 'hidden', 'inline', 'invert'),
+    *('invisible', 'isolate', 'italic', 'lowercase', 'ordinal', 'outline', 'overline'),
+    *('relative', 'resize', 'ring', 'sepia', 'shadow', 'shrink', 'static', 'sticky', 'table'),
+    *('transform', 'transition', 'truncate', 'underline', 'uppercase', 'visible'),
+})
 
 
 def create_section(title: str, *, column: bool = False) -> Section:
@@ -80,6 +90,21 @@ class TestRail:
         anchors = [section['id'] for section in find_tags(page, 'details')]
         assert links == ['#section-approach', '#section-non-goals', '#section-map']
         assert [f'#{anchor}' for anchor in anchors] == links
+
+    def test_the_stylesheet_styles_the_contents(self) -> None:
+        sections = (create_section('Approach'), create_section('Risks'))
+
+        page = render(Document(title='t', sections=sections))
+
+        assert 'class="section-links"' in read_region(RAIL, page)
+        assert '.section-links {' in read_asset('tailwind.css')
+
+    @pytest.mark.regression
+    def test_no_class_has_the_name_of_a_tailwind_utility_which_would_win_over_it(self) -> None:
+        classes = frozenset(CLASS_SELECTOR.findall(read_asset('tailwind.css')))
+
+        assert 'rail' in classes
+        assert classes.isdisjoint(TAILWIND_UTILITIES)
 
     def test_one_section_needs_no_contents(self) -> None:
         page = render(Document(title='t', sections=(create_section('Approach'),)))
