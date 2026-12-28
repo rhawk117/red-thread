@@ -23,6 +23,7 @@ type RiskPart = Literal['signal', 'tasks', 'handling']
 
 TICKET_HOME = 'tickets'
 EPIC_HOME = 'epics'
+BRIEF_HOME = 'briefs'
 STATE_DEPTH = 2
 PLAN_FILE = 'plan.md'
 HEADING = '## '

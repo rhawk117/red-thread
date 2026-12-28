@@ -10,7 +10,7 @@ from red_thread_casefile.schemas import CaseFileSchema, load_record
 from red_thread_casefile.store import DirectoryCaseRepository
 from red_thread_core.store import create_exclusive, read_document
 
-from red_thread_plans.domain import EPIC_HOME, TICKET_HOME
+from red_thread_plans.domain import BRIEF_HOME, EPIC_HOME, TICKET_HOME
 from red_thread_plans.errors import (
     MissingPlanError,
     PlanExistsError,
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from red_thread_casefile.domain import CaseRecord
     from red_thread_core.codec import Codec
 
-NOT_CASES = frozenset({'.', '..', EPIC_HOME, TICKET_HOME, 'plans'})
+NOT_CASES = frozenset({'.', '..', BRIEF_HOME, EPIC_HOME, TICKET_HOME, 'plans'})
 PLACES = (f'{STATE_DIRECTORY}/{TICKET_HOME}/*/*', f'{STATE_DIRECTORY}/{EPIC_HOME}/*/*')
 
 

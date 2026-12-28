@@ -36,7 +36,8 @@ def split_urls(value: str | None) -> list[str]:
     return [] if value is None else value.split(',')
 
 
-def find_issue(hub: Hub, url: str) -> Issue:
+def find_issue(hub: Hub, name: str) -> Issue:
+    url = f'{HOME}/issues/{name}' if name.isdecimal() else name
     if url not in hub['issues']:
         raise UnknownIssueError(url=url)
     return hub['issues'][url]

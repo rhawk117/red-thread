@@ -12,7 +12,7 @@ from red_thread_plans.epics.errors import (
     MissingOwnsError,
     UnknownTicketPlanError,
 )
-from red_thread_plans.epics.util import describe_owned_fault
+from red_thread_plans.globs import describe_owned_fault
 
 if TYPE_CHECKING:
     from red_thread_plans.domain import Frontmatter

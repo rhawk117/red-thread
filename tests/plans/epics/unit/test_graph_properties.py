@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 
 from hypothesis import example, given
 from hypothesis import strategies as st
-from red_thread_plans.epics.util import cut_stacks, find_cycle, order_stack
+from red_thread_plans.epics.util import cut_stacks, order_stack
+from red_thread_plans.graphs import find_cycle, find_reach, list_waves
 
 from tests.plans.epics.builders import create_fields, place_ticket
 from tests.plans.epics.strategies import sound_tickets
@@ -97,3 +98,28 @@ def test_a_reported_cycle_closes_and_each_ticket_comes_after_the_next(tickets: T
 
     assert not cycle or cycle[0] == cycle[-1]
     assert all(after in graph[before] for before, after in pairwise(cycle))
+
+
+@given(tickets=sound_tickets)
+def test_each_wave_waits_only_for_the_waves_before_it(tickets: Tickets) -> None:
+    graph = map_dependencies(tickets)
+    waves = list_waves(graph)
+    place = {name: number for number, wave in enumerate(waves) for name in wave}
+
+    assert sorted(chain.from_iterable(waves)) == sorted(graph)
+    assert all(place[need] < place[name] for name, needs in graph.items() for need in needs)
+    assert all(
+        any(place[need] == place[name] - 1 for need in graph[name]) for name in graph if place[name]
+    )
+
+
+@given(tickets=graphs)
+@example(tickets=create_graph([['t1'], ['t2'], ['t0'], [], []]))
+def test_reach_is_what_is_waited_for_and_all_that_those_wait_for(tickets: Tickets) -> None:
+    graph = map_dependencies(tickets)
+    reach = {name: find_reach(graph, name) for name in graph}
+
+    assert all(
+        reach[name] == frozenset(graph[name]).union(*(reach[need] for need in graph[name]))
+        for name in graph
+    )
