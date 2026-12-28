@@ -1,6 +1,6 @@
 # red-thread design
 
-Status on 2026-12-25: version 1 is built. Steps 1 to 5 of the build order in section 11 are built, and one real case ran from framing to a brief on 2026-11-21 (section 11, step 6). Of the build order for planning in section 13, steps 1 to 8 are built: the plan of one ticket, the interface agent, the epic, publishing to GitHub, bringing the issues in step after a revision, and the close step. Step 9, the first real epic, is the owner's to run, because it creates issues on GitHub. Ticket start, with briefs and the routing agent, was built after version 1 on the same day, and no model has run it yet. **Decided** marks a choice the owner made in a dialog. **Proposed** marks the designer's intent that the owner has not confirmed.
+Status on 2026-12-25: version 1 is built. Steps 1 to 5 of the build order in section 11 are built, and one real case ran from framing to a brief on 2026-11-21 (section 11, step 6). Of the build order for planning in section 13, steps 1 to 8 are built: the plan of one ticket, the interface agent, the epic, publishing to GitHub, bringing the issues in step after a revision, and the close step. Step 9, the first real epic, is the owner's to run, because it creates issues on GitHub. Ticket start, with briefs and the routing agent, was built after version 1 on the same day, and no model has run it yet. The review of an epic was added on 2026-12-28. **Decided** marks a choice the owner made in a dialog. **Proposed** marks the designer's intent that the owner has not confirmed.
 
 ## How to read this
 
@@ -1038,6 +1038,20 @@ The owner chose in a dialog to build ticket start now: tickets get cut into task
 | What was tried | the scripts, by tests with a stand-in for `gh`. No model has run `kick-off` or `matchmaker` yet: the one headless run stopped before its first turn, because the sandbox hides the sign-in of Claude Code |
 | Review | on 2026-12-28 three readers went over the scripts, the prompts, and the record with its tests, and a fourth tried to refute what they found. 32 defects held, and all are fixed. Among them: `check` refused `src/jobs` under a ticket that owns `src/**/*`, a pull in a worktree that had not fetched could miss that its base had moved, and an agent's worktree was removed before its work was proven |
 
+### 2026-12-28: the review of an epic
+
+The owner asked for the epic review that section 13 listed as open. The choices below are the builder's, and none has been confirmed.
+
+| Subject | Choice and reason |
+| --- | --- |
+| Who reviews | `peer-review`, with a third briefing: EPIC and CASES, and no PLAN. The work is the same as for a plan, a fresh reader who holds a draft against its findings, on the same model with the same tools. Rejected: an agent of its own, which would repeat most of that file |
+| What it checks | Follows, Covered, Apart, Ordered and Owns. The last three are read from the code, because an epic names paths, and what passes between two tickets does not show in them. It leaves alone what `redthread-epic check` refuses already |
+| Apart returns | the plan review had this check until plans became one ticket each (2026-11-26). It belongs to the epic, where the worktrees are |
+| No risks | an epic has no Risks section. What could go wrong while a ticket is built is named by the review of its plan |
+| When it is offered | after the epic is written and before its gate, for a new epic and for a revision that changes the tickets, what one delivers or what it owns. It is optional, and recommended because a wrong cut costs more once its tickets have plans, issues and branches |
+| What happens to a finding | as with a plan: one without a finding id or a `path:line` is dropped, the owner picks which ones change the cut, and there is no second round |
+| What was tried | on 2026-12-28 Sonnet 5.6 followed the agent file on scratch epics over a small job queue, inside a workflow and not through the installed plugin. On an epic with six planted faults it reported all six and a seventh that was real too, an import that no ticket moves. On a sound cut of the same work it reported nothing. A reader of the changed prompts then showed ten defects, all fixed: among them the agent could not cite evidence for an owned path that is not in the tree, a `BLOCKED` report read as a review with no findings, the `epic` skill had no way back into an unfinished draft, and the example in `epic.md` put a ticket in a worktree without the work it needs. After the fixes it found a misspelled path and a promise of the intent that no ticket keeps, each with the line of the epic. On the sound cut it then reported one thing, which was right: a guide for starting a worker where the code has no way to start one |
+
 ## 13. Planning
 
 **Changed 2026-11-26** (section 12, "one ticket per plan, in Markdown"): a plan is now the Markdown plan of one ticket, `.red-thread/tickets/<plan-id>/plan.md`, started by `redthread-plan init` and checked by `redthread-plan check`. "The plan file" below describes it. The JSON plan record, its revisions, the plan page, worktrees and stacks in a plan, and the board's links to plans described further down are superseded, and their code is gone. They stay here as the record of what was built.
@@ -1155,6 +1169,8 @@ Optional, asked at step 5. One `peer-review` pass in a fresh context that gets t
 
 **Changed 2026-12-25**: for the ticket of an epic the reviewer reads `epic.md` as well, from EPIC in the briefing or from the plan's `epic`, so that it can tell work another ticket does from work the plan forgot.
 
+**Built 2026-12-28** (section 12, "the review of an epic"): the cut of an epic can be reviewed as well. `peer-review` takes EPIC and CASES without a PLAN and checks that each ticket follows from its findings, that every decision is delivered or left out by name, that the worktrees can be built at the same time, that the repository passes after each ticket of a stack, and that each ticket owns the files its work has to change. The `epic` skill offers it before the gate.
+
 ### Course correction
 
 A fork in the road while a plan's work runs goes to `course-correction`, built 2026-11-26 (section 12). It reads the plan from the main checkout's `.red-thread/`, also from a worktree, names the divergence as expected against observed, sends the scouts in parallel on one to three hypotheses, and classifies the cause: a plan gap, a false assumption, the environment, or an implementation slip, which it hands to `debug`. The plan's `lights` decide who adapts: with the lights on the owner chooses and a changed promise is a new revision; with the lights off only how the work is done changes, and a fork that would change a promise waits as an `open` finding. It ran three times on 2026-12-25, once with the lights on and twice with them off, on plans written for the trial.
@@ -1247,7 +1263,7 @@ Not verified: no study was found of padded options in agent plans or of interfac
 - `blueprint` ran once headless on 2026-12-25 (Opus 5.6 at `medium`, `claude -p --plugin-dir`, $0.80 with its Haiku primary, 4 minutes) on a scratch plan in a clone of this repository: a `list` command for `redthread-casefile`. It reached `types`: it installed the locked dependencies, proved with a wrong type put in on purpose that ty read its files, and ran the 140 tests of the commands it changed. It settled eight open choices and listed each with its reason, and it found that cyclopts refuses the obvious signature, which no type checker shows. It drafted no private helper. Later that day it ran from a live game-plan session (section 12, "what the live sessions changed").
 - No epic has been published to GitHub. The commands ran against a stand-in for `gh` that keeps issues in memory and in a file, and the flags were read from the help of gh 2.106.1.
 - Whether 120 lines is the right budget for a ticket body. A real ticket has to show it.
-- An epic has no review of its own. Each ticket's plan is reviewed, and the cut is checked by the script and by the owner at the gate.
+- The review of an epic has run on scratch epics only (section 12, "the review of an epic"). Whether its findings hold up on a real cut, and how many of them an owner picks, is for the first real epic to show.
 - After version 1: which session republishes the status page that "Progress" describes, and from what, when the case directory is in another checkout. The plan page is gone since 2026-11-26, so which page carries the status is open too.
 - Which plugin owns the retrospective. It reads execution events and reasons like an investigation.
 - Whether a closing keyword takes effect after GitHub retargets a stacked pull request onto the default branch.

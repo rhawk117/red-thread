@@ -67,7 +67,7 @@ issue: null
 
 ## Intent
 
-A failing job can no longer keep a worker busy without end: it gives up after five attempts, and an operator can see that it did.
+A failing job can no longer keep a worker busy without end: it gives up after five attempts, an operator can see that it did, and the guide says how to restart a stuck worker.
 
 ## Non-goals
 
@@ -101,8 +101,19 @@ plan: null
 ```yaml
 delivers: The status page lists the jobs that gave up.
 why: The owner wants operators to see a dropped job without reading logs. (C1.e3)
-worktree: status-page
+worktree: queue
 owns: [src/status/]
+after: [stop-at-the-cap]
+plan: null
+```
+
+### restart-guide
+
+```yaml
+delivers: The operator guide says how to restart a stuck worker by hand.
+why: The owner wants the guide now, and it needs none of the new code. (C1.e4)
+worktree: guide
+owns: [docs/operators.md]
 plan: null
 ```
 
@@ -123,4 +134,4 @@ Run it before the owner sees the epic, together with `EPICS check`. Each item is
 
 ## Showing the epic
 
-Write the owner a message before you open the gate's dialog. It gives the path of EPIC, then the intent, then one group per worktree with its tickets in the order check printed: the slug, what it delivers, why, and the paths it owns, each finding id followed by its kind. Say which worktrees can run at the same time and what each ticket waits for. End with the non-goals. When the epic was accepted before, open with what changed since that revision.
+Write the owner a message before you open the gate's dialog. It gives the path of EPIC, then the intent, then one group per worktree with its tickets in the order check printed: the slug, what it delivers, why, and the paths it owns, each finding id followed by its kind. Say which worktrees can run at the same time and what each ticket waits for. Say whether a reviewer read the cut as it stands, an earlier one or none, what changed because of it, and which findings the owner left as they are. End with the non-goals. When the epic was accepted before, open with what changed since that revision.
