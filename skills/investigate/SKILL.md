@@ -137,7 +137,7 @@ To correct a finding, edit it where it stands only while nobody has read it, whi
 
 ## Round zero: frame
 
-1. Look for a case to resume: `ls .red-thread` (`epics` and `tickets` are not cases). If a case covers this target, run `SCRIPT render --case CASE --html` and `SCRIPT check --case CASE`, and go to the gate, where your message says what the board holds. Findings the board marks `lead` were recorded at another commit: treat them as leads to verify again, not as evidence.
+1. Look for a case to resume: `ls .red-thread` (`briefs`, `epics` and `tickets` are not cases). If a case covers this target, run `SCRIPT render --case CASE --html` and `SCRIPT check --case CASE`, and go to the gate, where your message says what the board holds. Findings the board marks `lead` were recorded at another commit: treat them as leads to verify again, not as evidence.
 2. Otherwise ask one AskUserQuestion dialog before any dispatch:
    - Target: two or three readings of the request, each one line the owner can disagree with, each naming its kind.
    - Bar: what the answer must establish for the owner's decision to be acted on. Offer the kind's usual bar and a cheaper one.

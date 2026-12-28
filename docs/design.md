@@ -1,6 +1,6 @@
 # red-thread design
 
-Status on 2026-12-25: version 1 is built. Steps 1 to 5 of the build order in section 11 are built, and one real case ran from framing to a brief on 2026-11-21 (section 11, step 6). Of the build order for planning in section 13, steps 1 to 8 are built: the plan of one ticket, the interface agent, the epic, publishing to GitHub, bringing the issues in step after a revision, and the close step. Step 9, the first real epic, is the owner's to run, because it creates issues on GitHub. **Decided** marks a choice the owner made in a dialog. **Proposed** marks the designer's intent that the owner has not confirmed.
+Status on 2026-12-25: version 1 is built. Steps 1 to 5 of the build order in section 11 are built, and one real case ran from framing to a brief on 2026-11-21 (section 11, step 6). Of the build order for planning in section 13, steps 1 to 8 are built: the plan of one ticket, the interface agent, the epic, publishing to GitHub, bringing the issues in step after a revision, and the close step. Step 9, the first real epic, is the owner's to run, because it creates issues on GitHub. Ticket start, with briefs and the routing agent, was built after version 1 on the same day, and no model has run it yet. **Decided** marks a choice the owner made in a dialog. **Proposed** marks the designer's intent that the owner has not confirmed.
 
 ## How to read this
 
@@ -8,7 +8,7 @@ Status on 2026-12-25: version 1 is built. Steps 1 to 5 of the build order in sec
 - Sections 4 to 7 are the contract for building it.
 - Section 8 describes `navigate`, the code navigation red-thread ships in `packages/navigate`, which replaced the external agentlens.
 - Section 9 lists the evidence, section 10 the prompting guidance for agent files, section 11 what is open and the build order, section 12 the decision log.
-- Section 13 describes planning: the plan, the epic and its tickets as GitHub issues, and what the implementation plugin reads. Steps 1 to 8 of its build order are built. What comes after version 1 is proposed.
+- Section 13 describes planning: the plan, the epic and its tickets as GitHub issues, and what the implementation plugin reads. Steps 1 to 8 of its build order are built, and so is ticket start, which came after version 1. Progress and the retrospective are proposed.
 
 ## 1. Purpose
 
@@ -29,6 +29,8 @@ Out of scope: tickets, task tracking, code review, implementing changes, an MCP 
 **Changed 2026-11-25:** the `debug` skill applies a fix, and the guards the owner chooses, after the owner approves each at a gate (section 12). Implementing anything else stays out of scope.
 
 **Changed 2026-11-25:** planning is in scope (sections 12 and 13). red-thread turns a case into a plan, an epic and its tickets, and publishes them as GitHub issues. Executing a ticket, task state, code review and pull requests belong to a separate implementation plugin that reads what red-thread publishes. An MCP server and a database stay out of scope.
+
+**Changed 2026-12-25:** until that plugin exists, the session that ran `kick-off` hands out the briefs of a ticket, proves each one and commits it (section 12, "briefs and routing").
 
 The owner steers every investigation from experience and reviews on a phone through Remote Control, so every gate has to be readable there.
 
@@ -52,7 +54,8 @@ primary     target, thread list, your decisions    holds the rendered board, nev
 │ ├ web scout    reads documentation     URL#heading @ version
 │ └ lab scout    runs one experiment     command + output
 ├ skeptic   gets claims and citations only; tries to break them before an export
-└ drafter   gets one ticket's plan; returns its interface, checked   signatures, not code
+├ drafter   gets one ticket's plan; returns its interface, checked   signatures, not code
+└ router    gets one ticket's briefs; returns an installed agent for each   names and reasons
 ```
 
 | Role | Agent file | Model | Limits |
@@ -65,6 +68,7 @@ primary     target, thread list, your decisions    holds the rendered board, nev
 | lab scout | `agents/swarm/lab-rat.md` | `claude-sonnet-5-6` | one experiment per dispatch, in a git worktree |
 | skeptic | `agents/peer-review.md` | `claude-sonnet-5-6` | receives claims and citations, never the reasoning; read-only |
 | drafter | `agents/blueprint.md` | `claude-opus-5-6` | the public surface of one ticket, checked in a git worktree that is thrown away; only when the owner asks |
+| router | `agents/matchmaker.md` | `claude-sonnet-5-6` | one agent per brief, picked from the files of the installed agents; read-only |
 
 **Decided: depth is adaptive.** With one thread, the primary dispatches scouts itself and stops at a gate every two or three lookups. With two or more independent threads, each thread gets a lead. The owner approves the thread split in round zero, and at each gate chooses which threads advance, redirect or stop. Leads cost steering precision: a lead runs up to six lookups between gates.
 
@@ -77,7 +81,7 @@ Platform facts checked on 2026-11-21 against the Claude Code docs and one live p
 - A subagent can dispatch subagents. The docs give a default depth of three layers below the main conversation. The probe confirmed dispatch and a follow-up to the child through SendMessage.
 - **Changed 2026-11-21, after the real case:** a lead no longer follows up with a scout through SendMessage. In Claude Code 2.1.330 that call returns at once ("Resuming agent") and the answer arrives later as a message, which a subagent cannot wait for. All three follow-ups in the real case came back as a refusal ("my run has already ended") with the old report attached, and one lead slept and messaged the primary while it waited. A lead now briefs a fresh scout and puts what the first report established in the briefing, `SendMessage` is off its tool list, and each scout file says a message that arrives after its report is a new briefing. The primary still resumes a lead through SendMessage for a second round; that path is untested.
 - A type list in a subagent's `tools:` line, such as `Agent(a, b)`, is ignored. It applies only to an agent run as the main thread. "Dispatch only these agents" is therefore enforced by the prompt alone, unless a plugin-level PreToolUse hook on the Agent tool is added. That hook can see the target type and the prompt.
-- **Decided 2026-11-21: the roster is enforced by that hook.** `hooks/hooks.json` runs `hooks/roster.py` before every Agent call. The session may dispatch every agent, a lead may dispatch the four scouts, and a scout, the skeptic and the drafter dispatch nobody. A dispatch outside the caller's roster is denied, and the reason names whom the caller may dispatch. A dispatch whose caller or target is not a red-thread agent is left alone, and so is any input the hook cannot read. The hook takes the caller from the `agent_type` field of its input, with or without the plugin prefix.
+- **Decided 2026-11-21: the roster is enforced by that hook.** `hooks/hooks.json` runs `hooks/roster.py` before every Agent call. The session may dispatch every agent, a lead may dispatch the four scouts, and a scout, the skeptic, the drafter and the router dispatch nobody. A dispatch outside the caller's roster is denied, and the reason names whom the caller may dispatch. A dispatch whose caller or target is not a red-thread agent is left alone, and so is any input the hook cannot read. The hook takes the caller from the `agent_type` field of its input, with or without the plugin prefix.
 - Plugin-shipped agents ignore the `hooks`, `mcpServers` and `permissionMode` frontmatter fields.
 - A SubagentStop hook can block a subagent from stopping and send it feedback, which could enforce the report format later.
 - A workflow cannot pause for input, so a workflow fits inside one round and never across a gate.
@@ -267,7 +271,7 @@ Routes not chosen:
 
 **Changed 2026-11-25:** a third user-facing skill, `debug`, takes a failure to a fix. It keeps its record in a `root-cause` case and hands technical debt back to `investigate` (section 12).
 
-**Changed since:** the owner can call seven skills: `investigate`, `distill`, `debug`, `cross-examine`, `game-plan`, `course-correction` and `epic`. Section 12 records when each was added, and section 13 describes the last three with planning.
+**Changed since:** the owner can call eight skills: `investigate`, `distill`, `debug`, `cross-examine`, `game-plan`, `course-correction`, `epic` and `kick-off`. Section 12 records when each was added, and section 13 describes the last four with planning.
 
 ### Round zero
 
@@ -1014,11 +1018,31 @@ A second agent checked each reported problem against the logs, and what held was
 | Which skill loads | 54 of the 64 requests loaded the right skill, or rightly none. The descriptions of `cross-examine`, `epic`, `investigate`, `debug` and `publish-issues` changed for the ten that did not: criticism of a plan or an idea, dividing work between people, one fact a ticket depends on, and bringing an issue in step. With the wording as tested, 62 of 63 requests went right, and none of the 13 that need no skill loaded one. That is one run for most requests |
 | Reading the reference files | the six skills with `references/` or a link to another skill's file name `Read(/${CLAUDE_PLUGIN_ROOT}/skills/**)` in `allowed-tools`, because Claude Code in Manual mode asked the owner for each of them. Four headless probes showed that the rule needs the slash in front: without it the question still comes |
 
+### 2026-12-25: briefs and routing
+
+The owner chose in a dialog to build ticket start now: tickets get cut into tasks, with an agent and skills picked for each. Events and the retrospective wait. The owner was told that the format of a brief is a best guess until a real ticket uses it. The other choices below are the builder's, and none has been confirmed.
+
+| Subject | Choice and reason |
+| --- | --- |
+| Names | the skill is `kick-off`, the routing agent is `matchmaker`, and the script is `bin/redthread-brief` with `pull`, `add` and `check` |
+| Where a ticket is read from | its GitHub issue, because the plan and its cases lie in the planner's checkout. `pull` writes the issue to `ticket.md` and refuses one that is closed or that `publish` did not write |
+| Where briefs live | `.red-thread/briefs/<plan-id>/` in the worktree the ticket is built in: `ticket.md`, then `T1.md`, `T2.md` and so on. git does not track them |
+| The format | one Markdown file per brief, in the form of the plan and the case file. The sketch of 2026-11-25 gained `revision` (the revision of the ticket it was cut from), `title`, `head` (the commit it was cut against) and `meets` (the criteria it finishes), and four sections that must have text: Objective, Context, Boundaries and Report |
+| What `check` refuses | a path the ticket does not own, a criterion that no brief meets, a cycle in `depends_on`, and two briefs that can change one file while neither waits for the other. It prints the order to run the briefs in |
+| A path without a wildcard | in a brief it is one file unless git tracks files below it, when it is held against what the ticket owns. Between two briefs, a path that git tracks nothing below also covers whatever would lie below it. In an epic it covers itself and everything below it |
+| The gate | with the lights on the owner sees every brief with its agent and starts the work, changes a brief or its agent, or stops. With the lights off there is no gate, because the briefs say how the work is done and the promises were accepted with the plan. A criterion that has to change is a revision of the plan |
+| The routing agent | `agents/matchmaker.md` on Sonnet 5.6 at medium effort, read-only. It reads the files of the agents the session can dispatch, whichever plugin they come from, and returns one agent per brief with its skills, its MCP tools, the reason and the next best. The session writes the choice into the brief, and an agent the owner names stands |
+| When nothing fits | `general-purpose`, with what was looked for and not found. Rejected: the default implementer of the implementation plugin, because that plugin does not exist and red-thread should work alone |
+| red-thread's own agents | never routed to: they investigate and plan, and none of them builds |
+| Who builds | the session that ran `kick-off`. It hands out the briefs in the order `check` prints, runs each `verify` itself and commits. `skills/kick-off/references/brief.md` holds the steps |
+| What was tried | the scripts, by tests with a stand-in for `gh`. No model has run `kick-off` or `matchmaker` yet: the one headless run stopped before its first turn, because the sandbox hides the sign-in of Claude Code |
+| Review | on 2026-12-28 three readers went over the scripts, the prompts, and the record with its tests, and a fourth tried to refute what they found. 32 defects held, and all are fixed. Among them: `check` refused `src/jobs` under a ticket that owns `src/**/*`, a pull in a worktree that had not fetched could miss that its base had moved, and an agent's worktree was removed before its work was proven |
+
 ## 13. Planning
 
 **Changed 2026-11-26** (section 12, "one ticket per plan, in Markdown"): a plan is now the Markdown plan of one ticket, `.red-thread/tickets/<plan-id>/plan.md`, started by `redthread-plan init` and checked by `redthread-plan check`. "The plan file" below describes it. The JSON plan record, its revisions, the plan page, worktrees and stacks in a plan, and the board's links to plans described further down are superseded, and their code is gone. They stay here as the record of what was built.
 
-Added 2026-11-25. Section 12 records what the owner decided. The build order at the end says which steps are built: version 1 is, and what comes after it is **Proposed**.
+Added 2026-11-25. Section 12 records what the owner decided. The build order at the end says which steps are built: version 1 and ticket start are, and the rest is **Proposed**.
 
 **Changed 2026-11-26** (section 12): a plan lives in `.red-thread/plans/<plan-id>/`, not in a case, and rests on one or more cases through aliases. "Lane" is now "worktree", and an acceptance sentence is now a criterion `{criterion, required_by}`. The `plan` command is `bin/redthread-plan` with `init`, `revise` and `render`. The text below uses the new names.
 
@@ -1039,17 +1063,17 @@ A plain Claude Code session in a worktree executes a ticket from the issue alone
 
 ### What crosses the boundary
 
-red-thread ends at a published ticket and its briefs. The implementation plugin starts there and never reads the case file. Whatever crosses a worktree goes through the issue, because the case directory exists in one checkout only.
+red-thread ends at a published ticket and its briefs. The implementation plugin starts there and never reads the case file. Until it exists, the session that ran `kick-off` builds the ticket from its briefs. Whatever crosses a worktree goes through the issue, because the case directory exists in one checkout only.
 
 | Artifact | Record | The owner reads | Read by |
 | --- | --- | --- | --- |
 | Plan | `.red-thread/tickets/<plan-id>/plan.md`, one Markdown file per ticket, edited in place, beside the cases it rests on (changed 2026-11-26; until then `.red-thread/plans/<plan-id>/r<n>.json`) | the file itself | the owner and `peer-review` |
 | Epic | `.red-thread/epics/<epic-id>/epic.md`, published as a parent issue | the file at the gate, then the issue and GitHub's sub-issue progress | the retrospective |
 | Ticket | a sub-issue, or an issue of its own for a plan with no epic: prose, then one fenced YAML block under a `red-thread ticket v1` summary | the issue | the implementation plugin, through `gh issue view` |
-| Brief | `briefs/T<n>.md` in the ticket's worktree: YAML frontmatter, then the body | the page when the ticket starts | the subagent the brief names |
+| Brief | `.red-thread/briefs/<plan-id>/T<n>.md` in the ticket's worktree: YAML frontmatter, then the body | the message at the gate of `kick-off` | the subagent the brief names |
 | Events | a JSONL file the implementation plugin's hooks append to, summarised in an issue comment when the ticket closes | status and elapsed time on the page | the retrospective |
 
-What the implementation plugin reads names its schema, so the two plugins release separately: the YAML block of a ticket carries `red-thread/ticket@1`, and a brief is to carry its own. The plan and the epic carry none, because only red-thread reads them.
+What the implementation plugin reads names its schema, so the two plugins release separately: the YAML block of a ticket carries `red-thread/ticket@1`, and a brief carries `red-thread/brief@1`. The plan and the epic carry none, because only red-thread reads them.
 
 ### The plan file
 
@@ -1167,7 +1191,9 @@ A worktree is one git worktree and one stack (called a lane until 2026-11-26). T
 
 ### Ticket start: briefs and routing
 
-After version 1. When a ticket starts, a red-thread skill run in the ticket's worktree cuts its tasks against HEAD. It reads the ticket from the issue, because the case directory is in another checkout. A task is one deliverable with one verification command: a function, a test file or a review.
+**Built 2026-12-25** as `skills/kick-off/`, `agents/matchmaker.md` and `bin/redthread-brief` (section 12, "briefs and routing"). `skills/kick-off/references/brief.md` holds the format as built, with a full example. The sketch below is from 2026-11-25. As built, a brief also names the revision, its title, the commit and the criteria it meets, and it goes to `general-purpose` when no installed agent fits.
+
+When a ticket starts, a red-thread skill run in the ticket's worktree cuts its tasks against HEAD. It reads the ticket from the issue, because the case directory is in another checkout. A task is one deliverable with one verification command: a function, a test file or a review.
 
 ```yaml
 ---
@@ -1224,9 +1250,8 @@ Not verified: no study was found of padded options in agent plans or of interfac
 - An epic has no review of its own. Each ticket's plan is reviewed, and the cut is checked by the script and by the owner at the gate.
 - After version 1: which session republishes the status page that "Progress" describes, and from what, when the case directory is in another checkout. The plan page is gone since 2026-11-26, so which page carries the status is open too.
 - Which plugin owns the retrospective. It reads execution events and reasons like an investigation.
-- Whether a skill can dispatch another plugin's subagent by name. The docs do not say; a run has to confirm it.
 - Whether a closing keyword takes effect after GitHub retargets a stacked pull request onto the default branch.
-- The name of the routing agent.
+- Whether the format of a brief and the matchmaker's choices hold up on a real ticket. No model has run `kick-off` or `matchmaker` yet. That a session can dispatch another plugin's subagent by name is settled: one did on 2026-12-25.
 - `peer-review`'s plan briefing ran once headless on 2026-11-26 (Sonnet 5.5, `claude -p --plugin-dir`, $0.33, 2 turns of the primary) against a scratch plan with one criterion planted that its finding did not support. The report kept the plan format and listed 8 findings, the planted criterion first, each with a finding id or a `path:line`. One line of text followed the report, from the agent or from the primary that relayed it. It ran `check` and `git ls-files`, both on its allowed list. On 2026-12-25 it ran again on Sonnet 5.6, together with `lab-rat` ($0.44 for the two), on the scratch plan `blueprint` had worked from, with a time limit planted that no finding sets. It listed five findings, the planted one among them, and named five risks, each with a signal, the tasks it touches and a `path:line`: the first run of its Risks check. `lab-rat` checked out the commit, ran the command in its worktree and wrote nothing outside it. Later that day both ran in live sessions: `peer-review` on plans of game-plan and epic, `lab-rat` in five cases.
 
 Build order for version 1:
@@ -1244,4 +1269,4 @@ Build order for version 1:
 | 8. The close step | built 2026-12-25 |
 | 9. The first epic: plan the work below with version 1 and run it through plain sessions | not started: it creates issues on GitHub, so the owner starts it |
 
-After version 1: ticket start with briefs and the routing agent, the event schema with status on the page, and the retrospective.
+After version 1: ticket start with briefs and the routing agent is built (2026-12-25). The event schema with status on the page and the retrospective are left.

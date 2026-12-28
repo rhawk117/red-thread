@@ -4,10 +4,10 @@
 """PreToolUse hook on the Agent tool: refuses a red-thread agent's dispatch outside its roster.
 
 The primary, which is the session, may dispatch every agent. A lead may dispatch the scouts. A
-scout, the skeptic and the interface drafter dispatch nobody. A dispatch of an agent that is not
-red-thread's, or by a caller that is not red-thread's, is left alone. Names are compared without
-regard to case, and an underscore or a space counts as a hyphen. On input it cannot read, the hook
-allows.
+scout, the skeptic, the interface drafter and the matchmaker dispatch nobody. A dispatch of an
+agent that is not red-thread's, or by a caller that is not red-thread's, is left alone. Names are
+compared without regard to case, and an underscore or a space counts as a hyphen. On input it
+cannot read, the hook allows.
 """
 
 import json
@@ -35,6 +35,7 @@ def create_teams() -> dict[str, tuple[str, ...]]:
         'swarm:lab-rat': (),
         'peer-review': (),
         'blueprint': (),
+        'matchmaker': (),
     }
 
 
