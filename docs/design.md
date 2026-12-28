@@ -8,7 +8,7 @@ Status on 2026-12-25: version 1 is built. Steps 1 to 5 of the build order in sec
 - Sections 4 to 7 are the contract for building it.
 - Section 8 describes `navigate`, the code navigation red-thread ships in `packages/navigate`, which replaced the external agentlens.
 - Section 9 lists the evidence, section 10 the prompting guidance for agent files, section 11 what is open and the build order, section 12 the decision log.
-- Section 13 describes planning: the plan, the epic and its tickets as GitHub issues, and what the implementation plugin reads. Steps 1 to 8 of its build order are built, and so are ticket start and progress, which came after version 1. The retrospective is proposed.
+- Section 13 describes planning: the plan, the epic and its tickets as GitHub issues, and what the implementation plugin reads. Steps 1 to 8 of its build order are built, and so are ticket start and progress, which came after version 1. The retrospective is left: red-thread owns it, and it is built after the first real epic.
 
 ## 1. Purpose
 
@@ -939,7 +939,7 @@ Made by the owner on 2026-11-27. Time handling was spread out: the clock sat in 
 
 ### 2026-12-25: version 1 of planning finished
 
-The owner asked for the plugin to be finished end to end without being asked along the way, and said that it is for Opus 5.6 and the newer models. The choices below are the builder's, within what the owner decided on 2026-11-25 and 2026-11-26. None has been confirmed in a dialog.
+The owner asked for the plugin to be finished end to end without being asked along the way, and said that it is for Opus 5.6 and the newer models. The choices below are the builder's, within what the owner decided on 2026-11-25 and 2026-11-26. The owner confirmed them on 2026-12-28.
 
 | Subject | Choice and reason |
 | --- | --- |
@@ -996,7 +996,7 @@ Until this day the skills had been validated and run headless, but none had gone
 | Debug | a planted failure to an approved fix and its guard; three forks, one with the lights on and two with them off |
 | Routing | 64 requests as a developer would type them, to see which skill loads |
 
-A second agent checked each reported problem against the logs, and what held was changed as below. The choices are the builder's and none has been confirmed in a dialog. **The wording changed after these sessions has not run in a live session.** A second round was prepared and auto mode refused it, because an agent would again have answered the permission prompts of sessions outside the sandbox. The owner dropped it the same day: their own first use of the skills shows whether the wording holds.
+A second agent checked each reported problem against the logs, and what held was changed as below. The choices are the builder's, and the owner confirmed them on 2026-12-28. **The wording changed after these sessions has not run in a live session.** A second round was prepared and auto mode refused it, because an agent would again have answered the permission prompts of sessions outside the sandbox. The owner dropped it the same day: their own first use of the skills shows whether the wording holds.
 
 | Subject | Choice and reason |
 | --- | --- |
@@ -1022,7 +1022,7 @@ A second agent checked each reported problem against the logs, and what held was
 
 ### 2026-12-25: briefs and routing
 
-The owner chose in a dialog to build ticket start now: tickets get cut into tasks, with an agent and skills picked for each. Events and the retrospective wait. The owner was told that the format of a brief is a best guess until a real ticket uses it. The other choices below are the builder's, and none has been confirmed.
+The owner chose in a dialog to build ticket start now: tickets get cut into tasks, with an agent and skills picked for each. Events and the retrospective wait. The owner was told that the format of a brief is a best guess until a real ticket uses it. The other choices below are the builder's, and the owner confirmed them on 2026-12-28.
 
 | Subject | Choice and reason |
 | --- | --- |
@@ -1042,7 +1042,7 @@ The owner chose in a dialog to build ticket start now: tickets get cut into task
 
 ### 2026-12-28: the review of an epic
 
-The owner asked for the epic review that section 13 listed as open. The choices below are the builder's, and none has been confirmed.
+The owner asked for the epic review that section 13 listed as open. The choices below are the builder's, and the owner confirmed them later the same day.
 
 | Subject | Choice and reason |
 | --- | --- |
@@ -1056,7 +1056,7 @@ The owner asked for the epic review that section 13 listed as open. The choices 
 
 ### 2026-12-28: the progress of an epic
 
-The owner answered three questions about the page that section 13 left open: where the times come from, where the page is read and what keeps it up to date. The rows below the third are the builder's choices, and none of those has been confirmed.
+The owner answered three questions about the page that section 13 left open: where the times come from, where the page is read and what keeps it up to date. The rows below the third are the builder's choices, and the owner confirmed them later the same day.
 
 | Subject | Choice and reason |
 | --- | --- |
@@ -1075,6 +1075,15 @@ The owner answered three questions about the page that section 13 left open: whe
 | Limits | a pull request that began as a draft counts as in review from its creation. An agent that was killed, or a dispatch that was refused, leaves its brief `running` or `handed out`. A brief whose session waits for the agent, as `claude -p` does, reads `handed out` until the agent is done, because the hook learns the agent's id only then. A brief in another repository than the session's gets its start and never its end. When several commits of a lower ticket are squashed into one after the next branch was cut, the others count for the upper ticket. So does a commit of the lower ticket that the pull request of the upper one carried into it, when GitHub rebased that pull request, when the lower branch had not been pushed, or when it was rebased once more after the merge. When an earlier agent of a brief stops while the session waits for a later one, the brief shows the earlier one until the later is done. What happened on the day a plan was written counts as its work. The log goes with its worktree, which the retrospective has to know |
 | What was tried | the reader, on this repository: it showed pull requests 38 and 40 as merged with their times. The hook, by tests that run it as a child process on inputs written after the documentation. It has not run in a live session yet, and neither has the watch |
 | Review | on 2026-12-28 three readers went over the hook, the reader, and the texts with their tests, and a fourth tried to refute what they found. 27 defects held, 7 of them gaps in the tests. A second round went over the fixes and found 15 more, most of them brought in by a fix, and 3 of them gaps in the tests. A third found 7. All are fixed or named under Limits. Among them: a second turn of an earlier agent ended the run of the one that had the brief now, a machine without Python 3.14 waited for a download at each start and stop of any subagent, amending a lower ticket made the upper one look started, and the skill offered to start a ticket whose issue still named a merged branch as its base |
+
+### 2026-12-28: the builder's choices confirmed, and who owns the retrospective
+
+The owner answered two questions in a dialog.
+
+| Subject | Decision and reason |
+| --- | --- |
+| The choices made without a dialog | confirmed as they stand: the three entries of 2026-12-25, and the review and the progress of an epic of 2026-12-28. The message before the dialog named the six that show most in use (who changes GitHub, when a ticket is published, what happens with the lights off, who builds, the models, the progress hook) and pointed here for the rest, about 80 rows. Any of them can still change |
+| The retrospective | red-thread owns it, and it is built after the first real epic. The events and the close step it needs are here already, and a real epic shows which friction is worth recording. Rejected: building it now, when what counts as friction would be a guess; a general retrospective skill that reads session records, which knows nothing about plans, briefs or issues; and the implementation plugin, which does not exist yet |
 
 ## 13. Planning
 
@@ -1277,7 +1286,7 @@ The hook stamps the time itself, because the input of a hook carries none. A bri
 
 ### Retrospective
 
-After version 1. Replaces `prune-ticket`. Friction is recorded when it happens: a blocked task, an escalation, a brief written again, a scope expansion, a "You intervene" that fired, and the owner saying the result is not what they asked for. The retrospective reads that record, says what slowed the work and where it left the plan, and classes each item as a plan gap, a brief gap, a routing miss or an environment problem. It proposes changes to instruction files, skills and hooks as diffs the owner approves, then closes the issues.
+After version 1. **Decided 2026-12-28:** red-thread owns it, and it is built after the first real epic (section 12). Replaces `prune-ticket`. Friction is recorded when it happens: a blocked task, an escalation, a brief written again, a scope expansion, a "You intervene" that fired, and the owner saying the result is not what they asked for. The retrospective reads that record, says what slowed the work and where it left the plan, and classes each item as a plan gap, a brief gap, a routing miss or an environment problem. It proposes changes to instruction files, skills and hooks as diffs the owner approves, then closes the issues.
 
 ### Evidence
 
@@ -1307,7 +1316,7 @@ Not verified: no study was found of padded options in agent plans or of interfac
 - Whether 120 lines is the right budget for a ticket body. A real ticket has to show it.
 - The review of an epic has run on scratch epics only (section 12, "the review of an epic"). Whether its findings hold up on a real cut, and how many of them an owner picks, is for the first real epic to show.
 - Whether `hooks/progress.py` sees what its tests assume. It has not run in a live session, and the first ticket that `kick-off` hands out will show it: the briefs on the status page then have an agent and a time.
-- Which plugin owns the retrospective. It reads execution events and reasons like an investigation.
+- Which friction the retrospective records. The first real epic has to show it.
 - Whether a closing keyword takes effect after GitHub retargets a stacked pull request onto the default branch.
 - Whether the format of a brief and the matchmaker's choices hold up on a real ticket. No model has run `kick-off` or `matchmaker` yet. That a session can dispatch another plugin's subagent by name is settled: one did on 2026-12-25.
 - `peer-review`'s plan briefing ran once headless on 2026-11-26 (Sonnet 5.5, `claude -p --plugin-dir`, $0.33, 2 turns of the primary) against a scratch plan with one criterion planted that its finding did not support. The report kept the plan format and listed 8 findings, the planted criterion first, each with a finding id or a `path:line`. One line of text followed the report, from the agent or from the primary that relayed it. It ran `check` and `git ls-files`, both on its allowed list. On 2026-12-25 it ran again on Sonnet 5.6, together with `lab-rat` ($0.44 for the two), on the scratch plan `blueprint` had worked from, with a time limit planted that no finding sets. It listed five findings, the planted one among them, and named five risks, each with a signal, the tasks it touches and a `path:line`: the first run of its Risks check. `lab-rat` checked out the commit, ran the command in its worktree and wrote nothing outside it. Later that day both ran in live sessions: `peer-review` on plans of game-plan and epic, `lab-rat` in five cases.
@@ -1327,4 +1336,4 @@ Build order for version 1:
 | 8. The close step | built 2026-12-25 |
 | 9. The first epic: plan the work below with version 1 and run it through plain sessions | not started: it creates issues on GitHub, so the owner starts it |
 
-After version 1: ticket start with briefs and the routing agent is built (2026-12-25), and so are the events and the status page (2026-12-28). The retrospective is left.
+After version 1: ticket start with briefs and the routing agent is built (2026-12-25), and so are the events and the status page (2026-12-28). The retrospective is left, and it waits for the first real epic.
