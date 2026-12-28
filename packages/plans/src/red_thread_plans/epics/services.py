@@ -30,6 +30,7 @@ from red_thread_plans.services import (
 )
 
 if TYPE_CHECKING:
+    from datetime import date
     from pathlib import Path
 
     from red_thread_core.codec import Codec
@@ -52,6 +53,12 @@ class SoundEpic(DTO, frozen=True, kw_only=True, gc=False):
     def undone_issues(self) -> frozenset[str]:
         undone = (plan.issue for plan in self.plans.values() if not plan.is_done)
         return frozenset(filter(None, undone))
+
+    @property
+    def branches(self) -> dict[str, date]:
+        document = self.document
+        live_last = (self.plans.get(ticket.slug) for ticket in (*document.dropped, *document.live))
+        return {plan.work_branch: plan.created for plan in live_last if plan is not None}
 
     @property
     def stacks(self) -> tuple[WorktreeStack, ...]:

@@ -93,10 +93,7 @@ class EpicPublisher:
         }
 
     def create_landing(self, epic: SoundEpic) -> LandingPolicy:
-        document = epic.document
-        live_last = (epic.plans.get(ticket.slug) for ticket in (*document.dropped, *document.live))
-        created = {plan.work_branch: plan.created for plan in live_last if plan is not None}
-        return self.desk.read_landing(created, document.frontmatter.base)
+        return self.desk.read_landing(epic.branches, epic.document.frontmatter.base)
 
     def close(self) -> Report:
         epic = self.load(allows_retired=True)

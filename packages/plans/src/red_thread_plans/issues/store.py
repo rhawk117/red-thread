@@ -28,10 +28,13 @@ FORCED_STYLE = frozenset({'CLICOLOR_FORCE', 'GH_FORCE_TTY'})
 
 
 @runtime_checkable
-class IssueTracker(Protocol):
-    def find_issue(self, url: str) -> TrackedIssue: ...
-
+class PullList(Protocol):
     def list_pulls(self, branch: str) -> tuple[PullRequest, ...]: ...
+
+
+@runtime_checkable
+class IssueTracker(PullList, Protocol):
+    def find_issue(self, url: str) -> TrackedIssue: ...
 
     def get_default_branch(self) -> str: ...
 
@@ -40,6 +43,7 @@ class IssueTracker(Protocol):
 class GhIssueTracker:
     root: Path
     program: str = GH
+    pull_fields: str = PULL_FIELDS
     codec: Codec = field(default_factory=create_json_codec)
     environment: Mapping[str, str] = field(default_factory=os.environ.copy)
 
@@ -80,7 +84,7 @@ class GhIssueTracker:
 
     def list_pulls(self, branch: str) -> tuple[PullRequest, ...]:
         chosen = ('--state=all', f'--head={branch}')
-        return self.read(tuple[PullRequest, ...], 'pr', 'list', *chosen, '--json', PULL_FIELDS)
+        return self.read(tuple[PullRequest, ...], 'pr', 'list', *chosen, '--json', self.pull_fields)
 
     def get_default_branch(self) -> str:
         viewed = self.read(Repository, 'repo', 'view', '--json', REPOSITORY_FIELDS)

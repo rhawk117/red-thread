@@ -5,15 +5,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.plans.epics.builders import STACK_BASES, STACK_ORDER, create_fields
-from tests.plans.epics.memory import (
-    EPIC_PATH,
-    EpicState,
-    create_ticket_plan,
-    create_tickets,
-    open_epic,
-    settle,
-)
+from tests.plans.epics.builders import STACK_BASES, STACK_ORDER
+from tests.plans.epics.memory import EPIC_PATH, open_accepted_epic, settle
 from tests.plans.issues.builders import MERGED_AT, create_pull
 
 if TYPE_CHECKING:
@@ -22,9 +15,7 @@ if TYPE_CHECKING:
 
 @pytest.fixture
 def accepted_epic() -> MemoryEpic:
-    tickets = {**create_tickets(), 'log-attempts': create_fields(after=('count-attempts',))}
-    planned = {slug: fields.replace_with(plan=slug) for slug, fields in tickets.items()}
-    return open_epic(EpicState(tickets=planned, plans=tuple(map(create_ticket_plan, planned))))
+    return open_accepted_epic()
 
 
 @pytest.fixture

@@ -58,7 +58,7 @@ When a case holds what you need and you want the work planned:
 
 Both start from at least one case, so run `investigate` or `debug` first, also when you already know what to do. Every criterion of a plan names a decision or a verified fact in a case, and the script refuses a plan that names no case.
 
-`game-plan` questions the design with you, writes the plan of one ticket under `.red-thread/tickets/`, and offers a preview of its interface and a review by an agent that never heard the reasoning. `epic` cuts work that is more than one pull request into tickets that can be built side by side, offers the same kind of review of that cut, has `game-plan` plan each one, and writes the cut under `.red-thread/epics/`. Both show you the issues before anything reaches GitHub, bring them in step when the plan changes, and close them once the pull requests have merged. When the work hits something the plan did not expect, `/red-thread:course-correction` finds out why and adapts it.
+`game-plan` questions the design with you, writes the plan of one ticket under `.red-thread/tickets/`, and offers a preview of its interface and a review by an agent that never heard the reasoning. `epic` cuts work that is more than one pull request into tickets that can be built side by side, offers the same kind of review of that cut, has `game-plan` plan each one, and writes the cut under `.red-thread/epics/`. Both show you the issues before anything reaches GitHub, bring them in step when the plan changes, and close them once the pull requests have merged. While the tickets are built, ask `/red-thread:epic` how far the work is: it writes a status page beside the epic, shows the same table in the chat, and can keep both up to date while the session is open. When the work hits something the plan did not expect, `/red-thread:course-correction` finds out why and adapts it.
 
 To start the work on a published ticket, in the worktree it is built in:
 
@@ -87,10 +87,11 @@ To start the work on a published ticket, in the worktree it is built in:
 | `skills/agents/publish-issues` | how a plan or an epic reaches GitHub and stays in step with it; loaded by name, not a command you run |
 | `agents/` | `research-lead`, which runs one thread of a case, the scouts in `agents/swarm/` (`code-sense`, `code-lens`, `web-head` and `lab-rat`), the skeptic `peer-review`, `blueprint`, which drafts and type-checks the interface of a planned ticket, and `matchmaker`, which picks an installed agent for each brief |
 | `hooks/roster.py` | a hook that denies a red-thread agent's dispatch outside its roster |
+| `hooks/progress.py` | a hook that logs, beside a brief, when it is handed out and when its agent starts and stops |
 | `packages/core` | what the other packages share: the page and its writers, redaction, the file formats and the command-line scaffolding |
 | `packages/casefile` | creates, checks and renders a case file, and writes the outputs of `distill`: `init`, `check`, `render` and `export` |
 | `bin/redthread-casefile` | how the skills and agents run that package, without installing anything into your project |
-| `packages/plans` | starts and checks a plan or an epic, writes the issue bodies and prints the `gh` commands: `init`, `check`, `publish` and `close` |
+| `packages/plans` | starts and checks a plan or an epic, writes the issue bodies and prints the `gh` commands: `init`, `check`, `publish` and `close`, and for an epic `status` and `watch`, which show how far each ticket is |
 | `bin/redthread-plan`, `bin/redthread-epic`, `bin/redthread-brief` | how the skills run that package; `redthread-brief` reads a ticket from its issue and starts and checks its briefs: `pull`, `add` and `check` |
 | `packages/navigate` | code navigation for the `code-lens` scout: `map`, `find` and `slice` over six languages |
 | `bin/redthread-navigate` | how the agents run that package, without installing anything into your project |

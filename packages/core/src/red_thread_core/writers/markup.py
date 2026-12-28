@@ -18,6 +18,8 @@ if TYPE_CHECKING:
         Line,
         Link,
         Section,
+        Table,
+        TableRow,
         Text,
     )
     from red_thread_core.elements import Element, ElementChild
@@ -79,6 +81,25 @@ def write_code_listing(listing: CodeListing) -> Element:
     code = element('code').set_text(listing.source)
     attributes = {'class': 'listing', 'data-language': listing.language}
     return element('pre').with_attributes(attributes).nest(code)
+
+
+def write_header_cell(header: str) -> Element:
+    return element('th').with_attributes({'scope': 'col'}).set_text(header)
+
+
+def write_cell(line: Line) -> Element:
+    return element('td').nest(*write_line(line))
+
+
+def write_row(row: TableRow) -> Element:
+    return element('tr').with_attributes({'data-tone': row.tone}).nest(*map(write_cell, row.cells))
+
+
+def write_table(table: Table) -> Element:
+    headers = element('tr').nest(*map(write_header_cell, table.headers))
+    rows = element('tbody').nest(*map(write_row, table.rows))
+    listed = element('table').nest(element('thead').nest(headers), rows)
+    return element('div').with_attributes({'class': 'table'}).nest(listed)
 
 
 def name_section_anchor(title: str) -> str:

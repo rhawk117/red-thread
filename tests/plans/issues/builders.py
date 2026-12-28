@@ -13,7 +13,7 @@ from red_thread_plans.issues.domain import (
 )
 
 if TYPE_CHECKING:
-    from red_thread_plans.issues.domain import IssueState, PullState
+    from red_thread_plans.issues.domain import IssueState, PullCommit, PullState
 
 REPOSITORY = 'https://github.com/example/project'
 BODY_FILE = Path('out/issue.md')
@@ -80,6 +80,9 @@ def create_pull(
     state: PullState = 'MERGED',
     merged_at: datetime | None = MERGED_AT,
     is_cross_repository: bool = False,
+    created_at: datetime | None = None,
+    is_draft: bool = False,
+    commits: tuple[PullCommit, ...] = (),
 ) -> PullRequest:
     return PullRequest(
         url=name_pull(number),
@@ -87,4 +90,7 @@ def create_pull(
         base_ref_name=base,
         merged_at=merged_at,
         is_cross_repository=is_cross_repository,
+        created_at=created_at,
+        is_draft=is_draft,
+        commits=commits,
     )

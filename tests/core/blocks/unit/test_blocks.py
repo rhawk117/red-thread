@@ -1,4 +1,4 @@
-"""The core blocks: each one is a Block, counts nothing, and writes both HTML and Markdown."""
+"""The core blocks: each one writes both HTML and Markdown, and a block of prose counts nothing."""
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -13,6 +13,8 @@ from red_thread_core.documents import (
     Paragraph,
     PointList,
     Section,
+    Table,
+    TableRow,
     parse_line,
 )
 
@@ -22,13 +24,22 @@ if TYPE_CHECKING:
     from red_thread_core.elements import Element
 
 
-def core_block_cases() -> pytest.MarkDecorator:
-    blocks: dict[str, Block] = {
+def create_prose_blocks() -> dict[str, Block]:
+    return {
         'paragraph': Paragraph(line=parse_line('a `b`')),
         'points': PointList(points=(parse_line('a'), parse_line('b'))),
         'flowchart': Flowchart(lines=('flowchart TD', '  A --> B')),
         'listing': CodeListing(language='python', source='def a() -> None: ...'),
     }
+
+
+def prose_block_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize('block', as_labelled_params(create_prose_blocks()))
+
+
+def core_block_cases() -> pytest.MarkDecorator:
+    table = Table(headers=('a',), rows=(TableRow(cells=(parse_line('b'),)),))
+    blocks: dict[str, Block] = {**create_prose_blocks(), 'table': table}
     return pytest.mark.parametrize('block', as_labelled_params(blocks))
 
 
@@ -48,8 +59,8 @@ class TestCoreBlocks:
     def test_a_core_block_is_a_block(self, block: Block) -> None:
         assert isinstance(block, Block)
 
-    @core_block_cases()
-    def test_a_core_block_counts_nothing(self, block: Block) -> None:
+    @prose_block_cases()
+    def test_a_block_of_prose_counts_nothing(self, block: Block) -> None:
         assert block.count == 0
 
     @core_block_cases()

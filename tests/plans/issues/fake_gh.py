@@ -1,17 +1,22 @@
-"""A stand-in for gh: the issue and pull request commands red-thread uses, over one JSON file."""
+"""A stand-in for gh: the issue, pull request and api commands red-thread uses, over one file."""
 
 import json
+import re
 import sys
 from argparse import ArgumentParser
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import unquote
 
 if TYPE_CHECKING:
     from argparse import Namespace
     from collections.abc import Callable, Sequence
 
 HOME = 'https://github.com/example/project'
+HEADS = 'refs/heads/'
+BRANCHES = 'repos/{owner}/{repo}/git/matching-refs/heads/'
+COMPARISON = re.compile(r'repos/\{owner\}/\{repo\}/compare/(?P<base>[^/]+?)\.\.\.(?P<branch>[^/]+)')
 
 type Issue = dict[str, Any]
 type Hub = dict[str, Any]
@@ -30,6 +35,12 @@ class UnknownIssueError(Exception):
     def __init__(self, *, url: str) -> None:
         self.url = url
         super().__init__(f'GraphQL: Could not resolve to an issue or pull request: {url}')
+
+
+class UnknownPathError(Exception):
+    def __init__(self, *, path: str) -> None:
+        self.path = path
+        super().__init__(f'gh: Not Found (HTTP 404): {path}')
 
 
 def split_urls(value: str | None) -> list[str]:
@@ -106,6 +117,30 @@ def view_repository(hub: Hub, arguments: Namespace) -> str:
     return json.dumps({name: hub[name] for name in arguments.json.split(',')})
 
 
+def show_commit(commit: dict[str, str]) -> dict[str, object]:
+    author = {'name': 'Someone', 'date': commit['date']}
+    return {'sha': commit['sha'], 'commit': {'message': commit['message'], 'author': author}}
+
+
+def compare_branches(hub: Hub, path: str) -> dict[str, object]:
+    compared = COMPARISON.fullmatch(path)
+    branch = '' if compared is None else unquote(compared['branch'])
+    if branch not in hub['branches']:
+        raise UnknownPathError(path=path)
+    return {'status': 'ahead', 'commits': list(map(show_commit, hub['branches'][branch]))}
+
+
+def request(hub: Hub, path: str) -> str:
+    if path == BRANCHES:
+        return json.dumps([{'ref': f'{HEADS}{name}', 'object': {}} for name in hub['branches']])
+    return json.dumps(compare_branches(hub, path))
+
+
+def run_command(hub: Hub, group: str, verb: str, rest: Sequence[str]) -> str:
+    command = next(command for command in COMMANDS if command.path == (group, verb))
+    return command.act(hub, create_parser(command).parse_args(rest))
+
+
 COMMANDS = (
     Command(
         path=('issue', 'create'),
@@ -143,12 +178,11 @@ def create_parser(command: Command) -> ArgumentParser:
 
 def main(argv: Sequence[str]) -> int:
     state, group, verb, *rest = argv
-    command = next(command for command in COMMANDS if command.path == (group, verb))
     path = Path(state)
     hub = json.loads(path.read_text(encoding='utf-8'))
     try:
-        answer = command.act(hub, create_parser(command).parse_args(rest))
-    except UnknownIssueError as error:
+        answer = request(hub, verb) if group == 'api' else run_command(hub, group, verb, rest)
+    except (UnknownIssueError, UnknownPathError) as error:
         print(error, file=sys.stderr)
         return 1
     path.write_text(json.dumps(hub), encoding='utf-8')

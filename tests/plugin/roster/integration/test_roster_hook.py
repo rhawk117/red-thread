@@ -111,10 +111,9 @@ class TestRosterWiring:
     def test_the_hook_runs_before_the_agent_tool_and_nothing_else(
         self, roster_hook: RosterHook
     ) -> None:
-        wiring = roster_hook.wiring['hooks']
+        matchers = roster_hook.wiring.find_matchers(roster_hook.script)
 
-        assert list(wiring) == ['PreToolUse']
-        assert [group['matcher'] for group in wiring['PreToolUse']] == ['Agent']
+        assert matchers == {'PreToolUse': ['Agent']}
 
     def test_the_wired_command_denies_a_dispatch_outside_the_roster(
         self, roster_hook: RosterHook

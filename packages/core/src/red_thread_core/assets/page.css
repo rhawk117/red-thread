@@ -77,6 +77,10 @@ html:not(.js) .toolbar, html:not(.js) .copy { display: none; }
 .section[open] > summary::after { content: "▾"; }
 .state[data-state="ok"]::before { content: "✓ "; }
 .stamp + .stamp::before { content: "· "; }
+[data-tone="good"] { --kind: var(--known); }
+[data-tone="active"] { --kind: var(--hypothesis); }
+[data-tone="open"] { --kind: var(--open); }
+[data-tone="flag"] { --kind: var(--decision); }
 [data-kind="decision"], [data-value="decision"] { --kind: var(--decision); }
 [data-kind="known"], [data-value="known"] { --kind: var(--known); }
 [data-kind="hypothesis"], [data-value="hypothesis"] { --kind: var(--hypothesis); }

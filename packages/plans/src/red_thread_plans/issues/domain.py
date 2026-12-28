@@ -87,12 +87,30 @@ class TrackedIssue(DTO, frozen=True, kw_only=True, gc=False, rename='camel'):
         return self.state == 'CLOSED'
 
 
+class PullCommit(DTO, frozen=True, kw_only=True, gc=False, rename='camel'):
+    oid: str
+    message_headline: str
+    message_body: str = ''
+    authored_date: datetime
+
+    @property
+    def message(self) -> str:
+        return f'{self.message_headline}\n{self.message_body}'
+
+
 class PullRequest(DTO, frozen=True, kw_only=True, gc=False, rename='camel'):
     url: str
     state: PullState
     base_ref_name: str
+    created_at: datetime | None = None
     merged_at: datetime | None = None
+    is_draft: bool = False
     is_cross_repository: bool = False
+    commits: tuple[PullCommit, ...] = ()
+
+    @property
+    def is_open_draft(self) -> bool:
+        return self.is_draft and self.state == 'OPEN'
 
 
 class GitBranch(DTO, frozen=True, kw_only=True, gc=False):

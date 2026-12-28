@@ -2,18 +2,17 @@
 
 import sys
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from tests.casefile.launcher.children import ChildRunner
 from tests.codec import JSON, decode_json
+from tests.plugin.wiring import HookWiring
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
 
     from tests.casefile.launcher.children import Finished
-
-PLUGIN_ROOT = '${CLAUDE_PLUGIN_ROOT}'
 
 
 def create_payload(caller: str | None, callee: object) -> dict[str, object]:
@@ -36,22 +35,15 @@ class RosterHook:
         return self.root.joinpath('hooks', 'roster.py')
 
     @property
-    def wiring(self) -> dict[str, Any]:
-        text = self.root.joinpath('hooks', 'hooks.json').read_text(encoding='utf-8')
-        return decode_json(text, dict[str, Any])
-
-    @property
-    def wired_command(self) -> tuple[str, ...]:
-        (group,) = self.wiring['hooks']['PreToolUse']
-        (hook,) = group['hooks']
-        arguments = (argument.replace(PLUGIN_ROOT, str(self.root)) for argument in hook['args'])
-        return (hook['command'], *arguments)
+    def wiring(self) -> HookWiring:
+        return HookWiring(root=self.root)
 
     def send(self, text: str) -> Finished:
         return ChildRunner(cwd=self.root).run(sys.executable, str(self.script), stdin=text)
 
     def send_as_wired(self, text: str, env: Mapping[str, str] | None = None) -> Finished:
-        return ChildRunner(cwd=self.root, env=env).run(*self.wired_command, stdin=text)
+        command = self.wiring.find_command('PreToolUse', self.script)
+        return ChildRunner(cwd=self.root, env=env).run(*command, stdin=text)
 
     def dispatch(self, caller: str | None, callee: object) -> Finished:
         return self.send(JSON.encode_text(create_payload(caller, callee)))

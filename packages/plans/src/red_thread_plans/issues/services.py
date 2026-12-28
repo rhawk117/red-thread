@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from red_thread_plans.issues.domain import IssueWording, Step, TrackedIssue
     from red_thread_plans.issues.errors import SecretInIssueError
     from red_thread_plans.issues.policy import Pulls
-    from red_thread_plans.issues.store import IssueTracker
+    from red_thread_plans.issues.store import IssueTracker, PullList
     from red_thread_plans.services import Checked, Planner
 
 PLAN_BODY = 'issue.md'
@@ -83,7 +83,7 @@ def name_plan_work(plan: SoundPlan) -> TicketWork:
     return TicketWork(label=label, file_name=PLAN_BODY, plan=plan)
 
 
-def gather_pulls(tracker: IssueTracker, branches: Iterable[str], target: str) -> dict[str, Pulls]:
+def gather_pulls(tracker: PullList, branches: Iterable[str], target: str) -> dict[str, Pulls]:
     pulls: dict[str, Pulls] = {}
     unread = frozenset(branches)
     for _ in range(CARRIER_DEPTH):

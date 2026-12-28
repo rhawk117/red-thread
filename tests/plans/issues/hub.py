@@ -17,15 +17,34 @@ if TYPE_CHECKING:
     from tests.casefile.launcher.children import ChildRunner
 
 STEP_MARK = '   gh '
-EMPTY = {'issues': {}, 'pulls': [], 'defaultBranchRef': {'name': 'main'}}
+EMPTY = {'issues': {}, 'pulls': [], 'branches': {}, 'defaultBranchRef': {'name': 'main'}}
+
+
+class HubCommit(DTO, frozen=True, kw_only=True, gc=False):
+    sha: str
+    message: str
+    date: str = '2026-12-01T08:00:00Z'
+
+    @property
+    def shown(self) -> dict[str, str]:
+        headline, _, body = self.message.partition('\n\n')
+        return {
+            'oid': self.sha,
+            'messageHeadline': headline,
+            'messageBody': body,
+            'authoredDate': self.date,
+        }
 
 
 class Pull(DTO, frozen=True, kw_only=True, gc=False):
     branch: str
     base: str
     state: str = 'MERGED'
+    created_at: str = '2026-12-01T09:00:00Z'
     merged_at: str | None = '2026-12-01T10:00:00Z'
+    is_draft: bool = False
     is_cross_repository: bool = False
+    commits: tuple[HubCommit, ...] = ()
 
 
 def list_commands(printed: str) -> list[list[str]]:
@@ -67,9 +86,20 @@ class FakeHub:
             'state': pull.state,
             'headRefName': pull.branch,
             'baseRefName': pull.base,
+            'createdAt': pull.created_at,
             'mergedAt': pull.merged_at,
+            'isDraft': pull.is_draft,
             'isCrossRepository': pull.is_cross_repository,
+            'commits': [commit.shown for commit in pull.commits],
         })
+        self.state.write_text(json.dumps(hub), encoding='utf-8')
+
+    def push(self, branch: str, *commits: HubCommit) -> None:
+        hub = self.read()
+        hub['branches'][branch] = [
+            {'sha': commit.sha, 'message': commit.message, 'date': commit.date}
+            for commit in commits
+        ]
         self.state.write_text(json.dumps(hub), encoding='utf-8')
 
     def run_printed(self, runner: ChildRunner, printed: str) -> list[str]:

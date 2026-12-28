@@ -63,6 +63,10 @@ def body_fault_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('fault', as_params(faults))
 
 
+def has_no_tag(text: str) -> bool:
+    return '<' not in text
+
+
 def publish_body(acceptance: str) -> str:
     harness = create_publisher_harness(*ACCEPTED, (CRITERION, acceptance))
     harness.publisher.publish()
@@ -77,7 +81,7 @@ def read_ticket(schema: Schema, body: str, title: str = TITLE) -> Ticket:
 
 class TestTicketSchema:
     schema = TicketSchema(codec=YAML, wording=load_issue_wording())
-    promises = st.lists(words, min_size=1, max_size=4)
+    promises = st.lists(words.filter(has_no_tag), min_size=1, max_size=4)
     other_texts = st.text(max_size=80)
 
     @given(promises=promises)

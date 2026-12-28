@@ -89,6 +89,7 @@ def write_summary_line(line: Line) -> Element:
 class HtmlPage:
     document: Document
     filters: tuple[ChipRow, ...] = ()
+    reload_seconds: int | None = None
 
     @property
     def sections(self) -> tuple[Section, ...]:
@@ -137,8 +138,14 @@ class HtmlPage:
         facts = map(write_fact, self.document.facts)
         return element('dl').with_attributes({'class': 'facts'}).nest(*facts)
 
+    def write_reload(self) -> str:
+        if self.reload_seconds is None:
+            return ''
+        return f'<meta http-equiv="refresh" content="{self.reload_seconds}">\n'
+
     def render(self) -> str:
         return PageTemplate(read_asset('page.html')).substitute(
+            reload=self.write_reload(),
             title=escape(self.document.title),
             style=read_asset('page.css'),
             theme=read_asset('tailwind.css'),

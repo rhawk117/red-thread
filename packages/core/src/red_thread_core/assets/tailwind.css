@@ -72,6 +72,18 @@
   .section > p { @apply max-w-[65ch] px-4 pt-3 last:pb-3; }
   .thread { @apply mx-4 border-l-2 border-thread; }
   .plain { @apply px-4; }
+  .table { @apply overflow-x-auto px-4 py-2 text-sm; }
+  .table > table { @apply w-full border-collapse text-left; }
+  .table th {
+    @apply py-1.5 pr-4 text-[0.7rem] font-semibold tracking-widest whitespace-nowrap text-quiet
+      uppercase;
+  }
+  .table td { @apply border-t border-line py-2 pr-4 align-top; }
+  .table td:first-child { @apply font-medium; }
+  .table td:first-child::before {
+    @apply mr-2 inline-block size-2 rounded-full bg-kind content-[''];
+  }
+  .table a { @apply underline; }
   .finding { @apply py-2.5; }
   .finding:not([hidden]) ~ .finding { @apply border-t border-line; }
   .thread > .finding {
