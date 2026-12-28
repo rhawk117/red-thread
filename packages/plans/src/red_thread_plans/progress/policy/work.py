@@ -31,6 +31,15 @@ def list_current_pulls(landing: LandingPolicy, plan: Frontmatter) -> tuple[PullR
     return tuple(pull for pull in own if not is_given_up_before(pull, plan.created))
 
 
+def has_work_since(pull: PullRequest, evidence: TicketEvidence) -> bool:
+    if pull.state != 'CLOSED' or pull.closed_at is None:
+        return False
+
+    handed_out = (event.at for event in evidence.briefs.events if event.event == 'handed_out')
+    authored = (commit.authored_at for commit in evidence.commits)
+    return any(at > pull.closed_at for at in chain(handed_out, authored))
+
+
 class TicketWork(DTO, frozen=True, kw_only=True, gc=False):
     ticket: EpicTicket
     plan: Frontmatter | None = None
@@ -64,8 +73,10 @@ class WorkFinder:
         return next(chain(opened, landed, sort_merged(current), current), None)
 
     def has_work_to_build_on(self, ticket: EpicTicket) -> bool:
-        pull = self.find_pull(ticket)
-        return self.stack.is_done(ticket) or (pull is not None and pull.state != 'CLOSED')
+        plan, pull = self.stack.plans.get(ticket.slug), self.find_pull(ticket)
+        if self.stack.is_done(ticket) or (pull is not None and pull.state == 'OPEN'):
+            return True
+        return plan is not None and self.landing.get_landing_problem(plan.work_branch) is None
 
     def find_blocker(self, ticket: EpicTicket) -> str | None:
         beneath = self.stack.list_lower(ticket)[-1:]
@@ -77,10 +88,11 @@ class WorkFinder:
         if plan is None:
             return TicketWork(ticket=ticket)
 
+        pull = self.find_pull(ticket)
         return TicketWork(
             ticket=ticket,
             plan=plan,
-            pull=self.find_pull(ticket),
+            pull=None if pull is None or has_work_since(pull, evidence) else pull,
             evidence=evidence,
             has_landed=self.landing.get_landing_problem(plan.work_branch) is None,
             waits_for=self.find_blocker(ticket),

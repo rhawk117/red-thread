@@ -38,7 +38,7 @@ def leave_out_merged(held: Commits, pull: PullRequest) -> Commits:
 class CommitPolicy:
     stack: WorktreeStack
     landing: LandingPolicy
-    commits: Mapping[str, Commits]
+    copies: Mapping[str, tuple[Commits, ...]]
 
     def find_branch(self, ticket: EpicTicket) -> str | None:
         plan = self.stack.plans.get(ticket.slug)
@@ -53,8 +53,9 @@ class CommitPolicy:
         )
 
     def list_held(self, ticket: EpicTicket) -> Commits:
-        held = self.commits.get(ticket.slug, ())
-        return reduce(leave_out_merged, self.list_merged_into(ticket), held)
+        merged = self.list_merged_into(ticket)
+        copies = self.copies.get(ticket.slug, ())
+        return tuple(chain.from_iterable(reduce(leave_out_merged, merged, copy) for copy in copies))
 
     def list_own(self, ticket: EpicTicket) -> Commits:
         plan = self.stack.plans.get(ticket.slug)

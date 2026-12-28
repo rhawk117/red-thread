@@ -1,7 +1,6 @@
 """Reads how far an epic is, writes its status page, and watches until a ticket moves on."""
 
 from dataclasses import dataclass
-from itertools import chain
 from typing import TYPE_CHECKING
 
 from red_thread_core.dto import DTO
@@ -18,12 +17,7 @@ from red_thread_plans.progress.domain import (
     TicketEvidence,
 )
 from red_thread_plans.progress.pages import render_status_page
-from red_thread_plans.progress.policy import (
-    CommitPolicy,
-    TicketPolicy,
-    WorkFinder,
-    list_current_pulls,
-)
+from red_thread_plans.progress.policy import CommitPolicy, TicketPolicy, WorkFinder
 from red_thread_plans.progress.schemas import create_pulled_commit
 
 if TYPE_CHECKING:
@@ -47,7 +41,8 @@ if TYPE_CHECKING:
     )
 
 type Pulls = tuple[PullRequest, ...]
-type Commits = dict[str, tuple[Commit, ...]]
+type Copies = tuple[tuple[Commit, ...], ...]
+type BranchCopies = dict[str, Copies]
 
 MISSED_READS = 3
 
@@ -65,37 +60,36 @@ class ProgressReader:
     patterns: SecretPatterns
     clock: Clock
 
-    def list_known_commits(self, base: str, plan: Frontmatter, pulls: Pulls) -> tuple[Commit, ...]:
-        pulled = chain.from_iterable(pull.commits for pull in pulls)
-        local = self.commits.list_commits(base, plan.work_branch)
-        return (*map(create_pulled_commit, pulled), *local)
+    def list_known_copies(self, base: str, plan: Frontmatter, pulls: Pulls) -> Copies:
+        pulled = (tuple(map(create_pulled_commit, pull.commits)) for pull in pulls)
+        return (*pulled, self.commits.list_commits(base, plan.work_branch))
 
-    def add_remote_commits(
-        self, epic: SoundEpic, landing: LandingPolicy, known: Commits
-    ) -> Commits:
+    def add_remote_copies(
+        self, epic: SoundEpic, landing: LandingPolicy, known: BranchCopies
+    ) -> BranchCopies:
         unseen = {
             ticket.slug: epic.plans[ticket.slug].work_branch
             for stack, ticket in list_planned(epic)
             if not epic.plans[ticket.slug].is_done
-            and not CommitPolicy(stack=stack, landing=landing, commits=known).list_own(ticket)
+            and not CommitPolicy(stack=stack, landing=landing, copies=known).list_own(ticket)
         }
         pushed = self.tracker.list_branches() if unseen else frozenset()
         base = epic.document.frontmatter.base
         found = {
-            slug: self.tracker.list_commits(base, branch)
+            slug: (*known[slug], self.tracker.list_commits(base, branch))
             for slug, branch in unseen.items()
             if branch in pushed
         }
         return {**known, **found}
 
-    def list_commits(self, epic: SoundEpic, landing: LandingPolicy) -> Commits:
+    def list_copies(self, epic: SoundEpic, landing: LandingPolicy) -> BranchCopies:
         base = epic.document.frontmatter.base
         plans = {ticket.slug: epic.plans[ticket.slug] for _, ticket in list_planned(epic)}
         known = {
-            slug: self.list_known_commits(base, plan, landing.list_own(plan.work_branch))
+            slug: self.list_known_copies(base, plan, landing.list_own(plan.work_branch))
             for slug, plan in plans.items()
         }
-        return self.add_remote_commits(epic, landing, known)
+        return self.add_remote_copies(epic, landing, known)
 
     def read_briefs(self, ticket: EpicTicket) -> BriefRecord:
         if ticket.plan is None:
@@ -108,18 +102,17 @@ class ProgressReader:
         )
 
     def is_issue_closed(self, plan: Frontmatter, landing: LandingPolicy) -> bool:
-        if plan.issue is None or plan.is_done or list_current_pulls(landing, plan):
+        pulls = landing.list_own(plan.work_branch)
+        if plan.issue is None or plan.is_done or any(pull.state != 'CLOSED' for pull in pulls):
             return False
         return self.tracker.find_issue(plan.issue).is_closed
 
     def gather(self, epic: SoundEpic, landing: LandingPolicy) -> dict[str, TicketEvidence]:
-        commits = self.list_commits(epic, landing)
+        copies = self.list_copies(epic, landing)
         return {
             ticket.slug: TicketEvidence(
                 briefs=self.read_briefs(ticket),
-                commits=CommitPolicy(stack=stack, landing=landing, commits=commits).list_own(
-                    ticket
-                ),
+                commits=CommitPolicy(stack=stack, landing=landing, copies=copies).list_own(ticket),
                 is_issue_closed=self.is_issue_closed(epic.plans[ticket.slug], landing),
             )
             for stack, ticket in list_planned(epic)

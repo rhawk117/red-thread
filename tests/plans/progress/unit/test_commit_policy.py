@@ -32,6 +32,7 @@ COUNT = create_commit(sha='count')
 CAP = create_commit(minutes=5, sha='cap')
 LOG = create_commit(minutes=9, sha='log')
 COUNT_AMENDED = COUNT.replace_with(sha='count-amended', message='feat: count each')
+COUNT_REBASED = COUNT.replace_with(sha='count-rebased')
 CAP_REBASED = CAP.replace_with(sha='cap-rebased')
 CAP_MERGE = create_commit('Merge the cap (T1)', 40, sha='cap-merge')
 LOG_MERGE = create_commit('Merge the log (T1)', 30, sha='log-merge')
@@ -50,6 +51,7 @@ class Branches:
     commits: Mapping[str, tuple[Commit, ...]]
     own: Mapping[str, tuple[Commit, ...]]
     pulls: Mapping[str, tuple[PullRequest, ...]] = field(default_factory=dict)
+    copies: Mapping[str, tuple[Commit, ...]] = field(default_factory=dict)
     marks: tuple[pytest.MarkDecorator, ...] = ()
 
     @property
@@ -60,7 +62,9 @@ class Branches:
         return CommitPolicy(
             stack=WorktreeStack(epic=create_epic_frontmatter(), tickets=tickets, plans=plans),
             landing=LandingPolicy(target=BASE, pulls=self.pulls, created=created),
-            commits=self.commits,
+            copies={
+                slug: (commits, self.copies.get(slug, ())) for slug, commits in self.commits.items()
+            },
         )
 
     def share_out(self) -> dict[str, tuple[Commit, ...]]:
@@ -129,6 +133,13 @@ def merged_branches_cases() -> pytest.MarkDecorator:
             own=own,
         ),
         Branches(
+            name='and-rebased-afterwards-in-one-copy-of-the-branch',
+            commits={BOTTOM: (CAP_MERGE, CAP, COUNT), **above},
+            copies={BOTTOM: (CAP_REBASED, COUNT_REBASED)},
+            pulls={MIDDLE: (CAP_MERGED,)},
+            own={BOTTOM: (COUNT, COUNT_REBASED), MIDDLE: (CAP,)},
+        ),
+        Branches(
             name='with-an-old-copy-of-the-work-below',
             commits={BOTTOM: (CAP_MERGE, CAP, COUNT, COUNT_AMENDED), **above},
             pulls={MIDDLE: (CAP_MERGED_WITH_A_COPY,)},
@@ -183,6 +194,6 @@ class TestCommitPolicy:
         plans = {slug: policy.stack.plans[slug] for slug in (BOTTOM, MIDDLE)}
         stack = WorktreeStack(epic=policy.stack.epic, tickets=policy.stack.tickets, plans=plans)
 
-        without = CommitPolicy(stack=stack, landing=policy.landing, commits=policy.commits)
+        without = CommitPolicy(stack=stack, landing=policy.landing, copies=policy.copies)
 
         assert without.list_own(unplanned) == ()

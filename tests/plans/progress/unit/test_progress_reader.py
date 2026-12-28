@@ -32,11 +32,15 @@ SECRET = 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'
 GIVEN_UP = create_pull(BASE, state='CLOSED', merged_at=None, closed_at=tell_time(-7 * 24 * LATER))
 
 
+CLOSED = GIVEN_UP.replace_with(closed_at=tell_time(1))
+
+
 def earlier_work_cases() -> pytest.MarkDecorator:
     works = (
         pytest.param((), (), id='nothing'),
         pytest.param((create_commit(),), (), id='a-commit'),
         pytest.param((), (GIVEN_UP,), id='a-pull-request-before-the-plan'),
+        pytest.param((create_commit(minutes=5),), (CLOSED,), id='a-commit-after-a-pull-request'),
     )
     return pytest.mark.parametrize(('commits', 'pulls'), works)
 

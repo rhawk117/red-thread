@@ -93,11 +93,11 @@ The owner sees neither tool output nor your thinking. What a step tells you to s
 For the owner who asks how far the epic is, run `EPICS status` and put the table it prints in a message of yours, because on a phone they can open no file. Give the path of `status.html` once, for the machine you run on. After the table, name what they can act on, and nothing the table says already:
 
 - A ticket that merged: run `EPICS close --epic 'EPIC'`, which only prints. When it has a command or a note for that ticket, offer step 11.
-- A ticket that is ready to start: give its commands, as in step 10. When the ticket below it has merged, look first whether its issue names the new base: run `EPICS publish --epic 'EPIC'` as well, which only prints too. When publish has a command for the ticket, or close has one for the ticket below, leave the start commands out and offer step 11, to its last publish: until then the issue names the merged branch as its base. While the ticket below is still in review, its branch is the base, and the issue is right as it is.
+- A ticket that is ready to start: run `EPICS publish --epic 'EPIC'` as well, which only prints too. When it says nothing about this ticket, and close has no command and no note for the ticket below it, give the start commands, as in step 10. Otherwise leave them out, because the issue a session would build from is out of date, and may name a merged branch as its base. When the ticket below has merged, offer step 11, to its last publish. When it has not, say what publish asks for, and offer that.
 - A ticket closed without merging: ask what became of the work.
 - A brief that failed, or that returned and was not committed: the session that builds the ticket has it. Name the ticket and the brief.
 
-Close and publish refuse an epic that is a draft or has no issue. For a draft, say that closing a ticket, and starting the one above a merged one, wait until the revision is finished or undone. For an epic without an issue, offer step 9.
+Both commands refuse an epic that is a draft, and close also refuses one that has no issue. For a draft, say that closing a ticket, and starting the one above a merged one, wait until the revision is finished or undone. For an epic without an issue, offer step 9.
 
 When `EPICS status` refuses EPIC with a fault, name the fault and read `status` in its frontmatter:
 

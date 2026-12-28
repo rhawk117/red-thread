@@ -14,7 +14,10 @@ from tests.plans.epics.builders import BASE, create_epic_frontmatter
 from tests.plans.epics.memory import create_ticket_plan
 from tests.plans.issues.builders import create_pull, name_pull
 from tests.plans.progress.builders import (
+    create_commit,
+    create_event,
     create_open_pull,
+    create_record,
     create_ticket,
     tell_time,
 )
@@ -38,7 +41,7 @@ class Stack:
     pulls: Mapping[str, tuple[PullRequest, ...]] = field(default_factory=dict)
     statuses: Mapping[str, Status] = field(default_factory=dict)
 
-    def find(self, slug: str) -> TicketWork:
+    def find(self, slug: str, evidence: TicketEvidence | None = None) -> TicketWork:
         tickets = tuple(map(create_ticket, SLUGS))
         plans = {
             name: create_ticket_plan(name, status=self.statuses.get(name, 'accepted'))
@@ -49,7 +52,7 @@ class Stack:
             stack=WorktreeStack(epic=create_epic_frontmatter(), tickets=tickets, plans=plans),
             landing=LandingPolicy(target=BASE, pulls=self.pulls, created=created),
         )
-        return finder.find(tickets[SLUGS.index(slug)], TicketEvidence())
+        return finder.find(tickets[SLUGS.index(slug)], evidence or TicketEvidence())
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -104,14 +107,36 @@ def blocking_cases() -> pytest.MarkDecorator:
             waits_for=None,
         ),
         Blocking(
-            name='nearest-merged',
+            name='nearest-merged-into-its-stack',
             stack=Stack(pulls={MIDDLE: (create_pull(BOTTOM),)}),
+            waits_for=MIDDLE,
+        ),
+        Blocking(
+            name='nearest-landed',
+            stack=Stack(pulls={MIDDLE: (create_pull(BASE),)}),
             waits_for=None,
         ),
         Blocking(name='nearest-closed', stack=Stack(pulls={MIDDLE: (closed,)}), waits_for=MIDDLE),
         Blocking(name='nearest-done', stack=Stack(statuses={MIDDLE: 'done'}), waits_for=None),
     )
     return pytest.mark.parametrize('blocking', as_params(blockings))
+
+
+def later_work_cases() -> pytest.MarkDecorator:
+    handed_out = create_event('handed_out', 20)
+    before = TicketEvidence(briefs=create_record(handed_out), commits=(create_commit(minutes=25),))
+    stopped = create_record(handed_out, create_event('returned', 35))
+    again = create_record(handed_out, create_event('handed_out', 40))
+    works = (
+        pytest.param(TicketEvidence(), True, id='nothing'),
+        pytest.param(before, True, id='all-before-it-was-closed'),
+        pytest.param(before.replace_with(briefs=stopped), True, id='an-agent-stopping-since'),
+        pytest.param(before.replace_with(briefs=again), False, id='a-brief-handed-out-since'),
+        pytest.param(
+            before.replace_with(commits=(create_commit(minutes=45),)), False, id='a-commit-since'
+        ),
+    )
+    return pytest.mark.parametrize(('evidence', 'is_ended'), works)
 
 
 class TestWorkFinder:
@@ -124,8 +149,18 @@ class TestWorkFinder:
         chosen = None if choice.chosen is None else name_pull(choice.chosen)
         assert (None if pull is None else pull.url) == chosen
 
+    @later_work_cases()
+    def test_a_closed_pull_request_ends_its_ticket_until_work_goes_on(
+        self, evidence: TicketEvidence, is_ended: bool
+    ) -> None:
+        closed = create_pull(BASE, state='CLOSED', merged_at=None, closed_at=tell_time(30))
+
+        pull = Stack(pulls={MIDDLE: (closed,)}).find(MIDDLE, evidence).pull
+
+        assert (pull is not None) == is_ended
+
     @blocking_cases()
-    def test_a_ticket_waits_for_the_one_right_below_until_that_has_a_pull_request(
+    def test_a_ticket_waits_for_the_one_right_below_until_it_can_be_built_on(
         self, blocking: Blocking
     ) -> None:
         assert blocking.stack.find(TOP).waits_for == blocking.waits_for

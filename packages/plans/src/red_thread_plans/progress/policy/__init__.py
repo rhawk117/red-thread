@@ -3,7 +3,7 @@
 from red_thread_plans.progress.policy.commits import CommitPolicy
 from red_thread_plans.progress.policy.tasks import RunLog, TaskPolicy, name_committed_tasks
 from red_thread_plans.progress.policy.tickets import TicketPolicy
-from red_thread_plans.progress.policy.work import TicketWork, WorkFinder, list_current_pulls
+from red_thread_plans.progress.policy.work import TicketWork, WorkFinder
 
 __all__ = [
     'CommitPolicy',
@@ -12,6 +12,5 @@ __all__ = [
     'TicketPolicy',
     'TicketWork',
     'WorkFinder',
-    'list_current_pulls',
     'name_committed_tasks',
 ]
