@@ -82,6 +82,13 @@ def address_cases() -> pytest.MarkDecorator:
             name='arrow', text=f'{DOCS}a>b<id>', written=r'https\://docs.example.com/a>b\<id>'
         ),
         Escaping(name='no-host', text='https://<host>/v1', written=r'https://\<host>/v1'),
+        Escaping(name='backslash', text=rf'{DOCS}a\_b is cited', written=rf'<{DOCS}a\_b> is cited'),
+        Escaping(name='backslash-and-star', text=rf'{DOCS}\*', written=rf'<{DOCS}\>*'),
+        Escaping(
+            name='backslash-without-a-scheme',
+            text=r'www.example.com/\#a',
+            written=r'www\.example.com/\\#a',
+        ),
     )
     return pytest.mark.parametrize('escaping', as_params(escapings))
 
@@ -106,6 +113,7 @@ def inert_text_cases() -> pytest.MarkDecorator:
         'issue-number': '#12 is open',
         'negative-number': '-1 comes back',
         'windows-path': r'C:\Users\jobs',
+        'url-with-a-backslash-before-a-letter': r'https://example.com/a\b is cited',
         'code': r'`List<Job>`, `__init__`, `*a*` and `\d\.`',
     }
     return pytest.mark.parametrize('text', as_labelled_params(texts))
@@ -140,6 +148,7 @@ class TestWriteMarkdownLine:
     @pytest.mark.regression
     @given(text=texts)
     @example(text='a List<Job> after __init__')
+    @example(text=rf'{DOCS}\*')
     def test_a_line_reads_back_as_its_text(self, text: str) -> None:
         assert read_markdown(self.write(text)) == drop_brackets(text)
 

@@ -12,7 +12,7 @@ FITS_BRACKETS = re.compile(rf'{SCHEME}(?:(?!&#?\w+;)[^\s<>])*')
 FIRST_WORD = re.compile(r'[A-Za-z]+')
 HOST_WITH_UNDERSCORE = re.compile(r'(?:[A-Za-z]+://)?[^/]*_')
 SQUARE_PAIR = re.compile(r'\[[^\[\]]*\](?!\()')
-MARK = re.compile(r'[\W_]')
+MARK = re.compile(r'[^\w\\]|_')
 AFTER_LINK = re.compile(r'(?:&[A-Za-z]+;|[?!.,:;*_~\'"])+$')
 AFTER_ADDRESS = re.compile(r'(?:&[A-Za-z]+;|[?!.,:;*~\'"])+$')
 
