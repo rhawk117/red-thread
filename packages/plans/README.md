@@ -1,8 +1,8 @@
 # red-thread-plans
 
-The plan side of red-thread: the plan of one ticket, a Markdown file whose acceptance criteria are required by decisions and known facts recorded in one or more investigations (cases), and the epic, a Markdown file that cuts larger work into tickets. It depends on `red-thread-casefile` to read the cases a plan cites, and never writes into a case directory.
+The plan side of red-thread: the plan of one ticket, a Markdown file whose acceptance criteria are required by decisions and known facts recorded in one or more investigations (cases), the epic, a Markdown file that cuts larger work into tickets, and the briefs a published ticket is handed out with. It depends on `red-thread-casefile` to read the cases a plan cites, and never writes into a case directory.
 
-The skills run it through `bin/redthread-plan` and `bin/redthread-epic`, which start it with `uv run --no-project` so that nothing is installed into the repository under investigation.
+The skills run it through `bin/redthread-plan`, `bin/redthread-epic` and `bin/redthread-brief`, which start it with `uv run --no-project` so that nothing is installed into the repository under investigation.
 
 ## The plan file
 
@@ -116,3 +116,20 @@ It also refuses what only an epic can have wrong: a ticket block it cannot read,
 An owned path without a wildcard covers itself and everything below it. `*`, `**` and `?` are the wildcards: a `[ ]` class and several paths in `{ }` are refused, so give each path its own entry.
 
 The words of an issue body and its line budget are in `src/red_thread_plans/assets/issue.yaml`.
+
+## The briefs of a ticket
+
+```text
+.red-thread/briefs/<plan-id>/ticket.md
+.red-thread/briefs/<plan-id>/T1.md
+```
+
+They live in the worktree a ticket is built in, which holds neither its plan nor its cases: `redthread-brief` reads the ticket from its GitHub issue. `ticket.md` is the copy `pull` writes and nobody edits. Each `T<n>.md` is one task for one agent: frontmatter with `schema`, `ticket`, `revision`, `task`, `title`, `head`, `depends_on`, `owns`, `meets`, `acceptance`, `verify`, `agent`, `skills` and `mcp_tools`, then the sections Objective, Context, Boundaries and Report, from `src/red_thread_plans/assets/brief.yaml`. `skills/kick-off/references/brief.md` says what each holds.
+
+| Command | What it does |
+| --- | --- |
+| `pull --issue ISSUE [--root R]` | reads the issue through `gh`, by its number or its address, writes `ticket.md` and prints where the ticket stands: its branch and base, its place in its epic, what it owns, the lights and its criteria by number. Run again, it says whether the revision or the text changed since the last pull. It refuses an issue that is closed, that `publish` did not write, or whose block for programs it cannot read, and it says when somebody edited the text by hand |
+| `add --ticket PATH --title T` | writes the next brief with its frontmatter and its section headings, and prints its path. A number is not used again while a later one is there |
+| `check --ticket PATH` | reads every brief against `ticket.md` and the files git tracks, names every fault with its fix, and prints the briefs in the order to run them, those that can run at the same time on one line. It writes nothing and does not read GitHub |
+
+`check` refuses a file that is not named after a task, a brief of another issue or of an older revision, an empty section, a brief with no `acceptance` or no `verify`, a dependency that is not there or runs in a circle, a path the ticket does not own, two briefs that can change one file while neither waits for the other, a criterion the ticket does not have, a criterion no brief meets, and one of red-thread's own agents, because none of them builds. A brief with no agent yet passes and is named as such.

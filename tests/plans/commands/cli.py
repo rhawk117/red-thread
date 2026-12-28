@@ -1,10 +1,13 @@
-"""Drives the plan and epic command lines in-process and reports what a caller would see."""
+"""Drives the plan, epic and brief command lines in-process and reports what a caller sees."""
 
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from red_thread_core.cli import run_app
+from red_thread_plans.briefs.cli import PROGRAM as BRIEF_PROGRAM
+from red_thread_plans.briefs.cli import create_app as create_brief_app
+from red_thread_plans.briefs.factory import Briefs
 from red_thread_plans.cli import PROGRAM as PLAN_PROGRAM
 from red_thread_plans.cli import create_app as create_plan_app
 from red_thread_plans.epics.cli import PROGRAM as EPIC_PROGRAM
@@ -86,3 +89,32 @@ class EpicHarness:
 
     def check(self, epic: Path) -> CliRun:
         return self.ask('check', epic)
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class BriefHarness:
+    root: Path
+    terminal: Terminal
+    briefs: Briefs = field(default_factory=Briefs)
+
+    @property
+    def home(self) -> Path:
+        return self.root.joinpath('.red-thread', 'briefs')
+
+    def run(self, *argv: str) -> CliRun:
+        return self.terminal.run(BRIEF_PROGRAM, create_brief_app(self.briefs), argv)
+
+    def pull(self, issue: str) -> CliRun:
+        return self.run('pull', '--root', str(self.root), f'--issue={issue}')
+
+    def open(self, issue: str) -> Path:
+        pulled = self.pull(issue)
+        assert pulled.code == 0, pulled.err
+        (ticket,) = self.home.glob('*/ticket.md')
+        return ticket
+
+    def add(self, ticket: Path, title: str) -> Path:
+        return read_created(self.run('add', '--ticket', str(ticket), '--title', title))
+
+    def check(self, ticket: Path) -> CliRun:
+        return self.run('check', '--ticket', str(ticket))

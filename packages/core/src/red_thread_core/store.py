@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from red_thread_core.errors import FileAccess
 
 DOCUMENT_ENCODING = 'utf-8-sig'
+LOSSLESS = 'surrogateescape'
 
 
 @runtime_checkable
@@ -84,7 +85,7 @@ class GitSourceTree:
         if git is None:
             return None
         command = [git, '-C', str(self.root), *arguments]
-        finished = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603  the command is git's resolved path with fixed arguments, and no ledger text reaches it
+        finished = subprocess.run(command, capture_output=True, errors=LOSSLESS, check=False)  # noqa: S603  the command is git's resolved path with fixed arguments, and no ledger text reaches it
         if finished.returncode != 0:
             return None
         return finished.stdout.strip()
@@ -93,7 +94,8 @@ class GitSourceTree:
         return self.run_git('rev-parse', 'HEAD') or None
 
     def list_files(self) -> tuple[str, ...]:
-        return tuple((self.run_git('ls-files') or '').splitlines())
+        listed = self.run_git('ls-files', '-z') or ''
+        return tuple(filter(None, listed.split('\0')))
 
     def is_outside(self, path: str) -> bool:
         target = self.root.joinpath(path)

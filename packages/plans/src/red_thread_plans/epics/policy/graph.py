@@ -11,7 +11,8 @@ from red_thread_plans.epics.errors import (
     UnknownDependencyError,
     WorktreeCollisionError,
 )
-from red_thread_plans.epics.util import describe_owned_fault, find_cycle, find_shared_path
+from red_thread_plans.globs import describe_owned_fault, find_shared_path
+from red_thread_plans.graphs import find_cycle
 
 if TYPE_CHECKING:
     from red_thread_plans.epics.domain import EpicTicket

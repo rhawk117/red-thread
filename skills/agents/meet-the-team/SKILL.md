@@ -2,12 +2,12 @@
 name: meet-the-team
 user-invocable: false
 description: >-
-  Who the red-thread agents are and how to brief each one: which agent takes which question, the brief fields each needs, what it returns and what to do with each verdict. Read before dispatching a red-thread agent. The investigate, debug, game-plan, epic and course-correction skills refer to it and research-lead uses it; not a command you run.
+  Who the red-thread agents are and how to brief each one: which agent takes which question, the brief fields each needs, what it returns and what to do with each verdict. Read before dispatching a red-thread agent. The investigate, debug, game-plan, epic, kick-off and course-correction skills refer to it and research-lead uses it; not a command you run.
 ---
 
 # Meet the team
 
-red-thread has seven agents. Four scouts each answer one question or run one experiment. `research-lead` runs one thread of a case with the scouts as its team. `peer-review` checks a case before the owner accepts its conclusion, or a draft plan before its gate. `blueprint` drafts the interface of a planned ticket. This file is for whoever dispatches them: the primary, which is the session running `investigate`, `debug`, `game-plan`, `epic` or `course-correction`, and `research-lead`.
+red-thread has eight agents. Four scouts each answer one question or run one experiment. `research-lead` runs one thread of a case with the scouts as its team. `peer-review` checks a case before the owner accepts its conclusion, or a draft plan before its gate. `blueprint` drafts the interface of a planned ticket. `matchmaker` picks who builds a ticket whose work is about to start. This file is for whoever dispatches them: the primary, which is the session running `investigate`, `debug`, `game-plan`, `epic`, `kick-off` or `course-correction`, and `research-lead`.
 
 Every agent starts with no memory of your conversation. Your brief is all it knows, and its report is all you get back.
 
@@ -17,11 +17,11 @@ A hook refuses a dispatch outside this roster.
 
 | You are | You may dispatch | By the name |
 | --- | --- | --- |
-| the primary | all seven | the names below |
+| the primary | all eight | the names below |
 | `research-lead` | the four scouts | `red-thread:swarm:code-sense`, `red-thread:swarm:code-lens`, `red-thread:swarm:web-head`, `red-thread:swarm:lab-rat` |
-| a scout, `peer-review` or `blueprint` | nobody | |
+| a scout, `peer-review`, `blueprint` or `matchmaker` | nobody | |
 
-The primary also dispatches `red-thread:research-lead`, `red-thread:peer-review` and `red-thread:blueprint`, which carry no folder. A bare name such as `code-sense` is not found.
+The primary also dispatches `red-thread:research-lead`, `red-thread:peer-review`, `red-thread:blueprint` and `red-thread:matchmaker`, which carry no folder. A bare name such as `code-sense` is not found.
 
 ## Which agent takes the question
 
@@ -34,6 +34,7 @@ The primary also dispatches `red-thread:research-lead`, `red-thread:peer-review`
 | an independent thread that needs several lookups, when you want only its conclusion (primary only) | `research-lead` |
 | whether a conclusion follows from the case, before the owner accepts it, or whether a draft plan follows from its cases (primary only) | `peer-review` |
 | what the callers of a planned ticket will see: its signatures, types, error cases and test names, when the owner asked for the preview (primary only) | `blueprint` |
+| which of the installed agents, of any plugin, does each brief of a ticket, and with which skills and MCP tools (primary only) | `matchmaker` |
 
 A scout that gets another scout's question returns BLOCKED and names the right one, which costs a dispatch. Route it correctly the first time.
 
@@ -197,9 +198,30 @@ Required: PLAN, HEAD (the `head` of the plan). Give NAVIGATE every time. SCOPE, 
 - Choices lists what the plan left open and the agent decided. Those are the owner's to confirm before the text goes into the plan.
 - It writes no implementation, and nothing it wrote is merged.
 
+## matchmaker (primary only)
+
+Reads the briefs of a ticket and the files of the agents that are installed, and picks who does each brief. Read-only. The `kick-off` skill dispatches it once the briefs pass their check, one run for all of them.
+
+```text
+BRIEFS: /abs/path/.red-thread/briefs/20261126-cap-retries
+AGENTS:
+general-purpose
+python-tools:implementer
+python-tools:test-writer
+MCP_TOOLS: mcp__plugin_python-tools_facts__find_callers
+KNOWN: the owner wants the tests written by python-tools:test-writer
+```
+
+Required: BRIEFS, AGENTS. AGENTS is every agent your own Agent tool lists, spelled as it spells them, one to a line, without red-thread's: the matchmaker sees no such list, because it dispatches nobody. TASKS, MCP_TOOLS and KNOWN are optional.
+
+- It returns a route for each brief: `agent`, `skills`, `mcp_tools`, a reason, a note and the next best. Check each name against your own list before you write it into the brief.
+- The note is what the dispatch has to carry, such as a field the agent asks for or a worktree of its own.
+- `general-purpose` with the reason that nothing fits is an answer, not a failure.
+- An agent under Not considered had no file it could find. When you know that one fits, send its description in KNOWN.
+
 ## Clearing up a worktree (primary only)
 
-`lab-rat` and `blueprint` each work in a git worktree that Claude Code makes under `.claude/worktrees/`, on a branch of its own. Claude Code removes it only when the agent left it as it was, and one that checked out another commit or wrote a file did not. The worktree and its branch then stay in the repository, and the result of your dispatch names the path. Once you have used the report, have copied every script, patch and added file the case names and need no second look, remove what that result named:
+`lab-rat` and `blueprint`, and some agents that build a brief, each work in a git worktree that Claude Code makes under `.claude/worktrees/`, on a branch of its own. Claude Code removes it only when the agent left it as it was, and one that checked out another commit or wrote a file did not. The worktree and its branch then stay in the repository, and the result of your dispatch names the path. Once you have used the report, have copied every script, patch and added file the case names and need no second look, remove what that result named:
 
 ```sh
 git worktree remove --force '.claude/worktrees/agent-a1b2c3'

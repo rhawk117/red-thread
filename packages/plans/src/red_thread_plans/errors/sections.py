@@ -13,7 +13,7 @@ class StrayTextError(PlanError):
         self.line = line
         super().__init__(
             f'line {line}: this text stands above the first "## " heading, where only the "# "'
-            ' title belongs, so nothing reads it. Move it under Intent or another section.'
+            ' title belongs, so nothing reads it. Move it under one of the sections.'
         )
 
 

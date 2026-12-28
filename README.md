@@ -9,6 +9,7 @@ red-thread is a Claude Code plugin for investigating before you build. You ask a
 3. **Gate.** After each round the board is printed and you steer: another round, a review of the conclusion, or stop. The board flags a citation whose line has changed, moved or gone missing since it was recorded.
 4. **Distill.** `distill` turns the case into one output for one reader: a brief, a GitHub issue, a handoff or a report. The script assembles it from the case file, so every line keeps its citation.
 5. **Plan.** `game-plan` turns a case into the plan of one ticket, and `epic` cuts larger work into several. Each promise in a plan names the decision or the verified fact behind it. With your approval both become GitHub issues that a plain Claude Code session can build from.
+6. **Kick off.** In the checkout a ticket is built in, `kick-off` reads the ticket back from its issue, cuts it into briefs against the code as it is now, and picks one of your installed agents for each.
 
 The case directory is added to the repository's local git exclude file, so it is never committed.
 
@@ -17,7 +18,7 @@ The case directory is added to the repository's local git exclude file, so it is
 - Claude Code
 - [uv](https://docs.astral.sh/uv/), which runs the plugin's scripts and fetches Python 3.14 and their dependencies on the first run
 - git
-- [GitHub CLI](https://cli.github.com/) 2.94 or later, logged in with `gh auth login`: to publish and close plans and epics, to file a distilled issue, and for the scouts to read issues, pull requests and CI logs. The rest works without it.
+- [GitHub CLI](https://cli.github.com/) 2.94 or later, logged in with `gh auth login`: to publish and close plans and epics, to read the ticket that `kick-off` starts, to file a distilled issue, and for the scouts to read issues, pull requests and CI logs. The rest works without it.
 
 ## Try it
 
@@ -59,6 +60,14 @@ Both start from at least one case, so run `investigate` or `debug` first, also w
 
 `game-plan` questions the design with you, writes the plan of one ticket under `.red-thread/tickets/`, and offers a preview of its interface and a review by an agent that never heard the reasoning. `epic` cuts work that is more than one pull request into tickets that can be built side by side, has `game-plan` plan each one, and writes the cut under `.red-thread/epics/`. Both show you the issues before anything reaches GitHub, bring them in step when the plan changes, and close them once the pull requests have merged. When the work hits something the plan did not expect, `/red-thread:course-correction` finds out why and adapts it.
 
+To start the work on a published ticket, in the worktree it is built in:
+
+```text
+/red-thread:kick-off 42
+```
+
+`kick-off` pulls the ticket from issue 42, checks that its base is there and that nobody put it on hold, and writes one brief per task under `.red-thread/briefs/`: the files the task may change, what has to hold afterwards and the command that proves it. An agent then reads the files of the agents you have installed, from any plugin, and proposes one for each brief with its reason. You see the briefs and the choice before anything is built, unless the plan says that the lights are off.
+
 ## What the plugin holds
 
 | Path | What it is |
@@ -69,19 +78,20 @@ Both start from at least one case, so run `investigate` or `debug` first, also w
 | `skills/game-plan` | one ticket's plan: the design interview, the interface preview, the review, the risks and the gate; one reference file for the plan |
 | `skills/epic` | larger work cut into tickets, worktrees and stacks, then planned, published and closed; one reference file for the epic |
 | `skills/cross-examine` | the interview that settles a design before it is planned, also usable alone |
+| `skills/kick-off` | a published ticket cut into briefs, each routed to an installed agent, and how to hand them out; one reference file for the brief |
 | `skills/course-correction` | what to do when the work leaves the plan |
 | `skills/agents/navigate` | how the agents that read code use the navigate script; preloaded into them, not a command you run |
 | `skills/agents/meet-the-team` | who the agents are and how to brief each one; preloaded into `research-lead` and loaded by name from the skills that dispatch agents, not a command you run |
 | `skills/agents/artifact-authoring` | how an agent words what it writes for a reader who was not there: findings, reports, gate summaries, distill titles and handoffs; preloaded into `research-lead` and loaded by name from the skills that write, not a command you run |
 | `skills/agents/risk-register`, `skills/agents/break-it-down` | how a plan names its risks, and how work is sized and cut; loaded by name, not commands you run |
 | `skills/agents/publish-issues` | how a plan or an epic reaches GitHub and stays in step with it; loaded by name, not a command you run |
-| `agents/` | `research-lead`, which runs one thread of a case, the scouts in `agents/swarm/` (`code-sense`, `code-lens`, `web-head` and `lab-rat`), the skeptic `peer-review`, and `blueprint`, which drafts and type-checks the interface of a planned ticket |
+| `agents/` | `research-lead`, which runs one thread of a case, the scouts in `agents/swarm/` (`code-sense`, `code-lens`, `web-head` and `lab-rat`), the skeptic `peer-review`, `blueprint`, which drafts and type-checks the interface of a planned ticket, and `matchmaker`, which picks an installed agent for each brief |
 | `hooks/roster.py` | a hook that denies a red-thread agent's dispatch outside its roster |
 | `packages/core` | what the other packages share: the page and its writers, redaction, the file formats and the command-line scaffolding |
 | `packages/casefile` | creates, checks and renders a case file, and writes the outputs of `distill`: `init`, `check`, `render` and `export` |
 | `bin/redthread-casefile` | how the skills and agents run that package, without installing anything into your project |
 | `packages/plans` | starts and checks a plan or an epic, writes the issue bodies and prints the `gh` commands: `init`, `check`, `publish` and `close` |
-| `bin/redthread-plan`, `bin/redthread-epic` | how the skills run that package |
+| `bin/redthread-plan`, `bin/redthread-epic`, `bin/redthread-brief` | how the skills run that package; `redthread-brief` reads a ticket from its issue and starts and checks its briefs: `pull`, `add` and `check` |
 | `packages/navigate` | code navigation for the `code-lens` scout: `map`, `find` and `slice` over six languages |
 | `bin/redthread-navigate` | how the agents run that package, without installing anything into your project |
 

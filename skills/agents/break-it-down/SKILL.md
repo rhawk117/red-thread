@@ -4,8 +4,9 @@ user-invocable: false
 description: >-
   How to size planned work and cut it: whether it is one ticket a reviewer can hold in their head,
   where to cut it when it is not, which tickets share a worktree, the ordered tasks inside one
-  ticket, each leaving the repository passing, and how to put a split to the owner. Loaded by name
-  from game-plan, epic and course-correction; not a command you run.
+  ticket, each leaving the repository passing, the briefs those tasks are handed out with, and how to
+  put a split to the owner. Loaded by name from game-plan, epic, kick-off and course-correction; not
+  a command you run.
 ---
 
 # Break it down
@@ -42,6 +43,17 @@ The tasks of a ticket are the order its work is done in.
 - Order the tasks so each needs only what the tasks before it made: a schema before its callers, a helper before its users, a test before the change it pins when the owner asked for one first.
 - A task says what changes and where, in words, never the code: the code is written against the tree as it is when the task starts.
 - Every criterion is met once the last task lands. A criterion no task moves forward is a gap; a task that moves no criterion forward and keeps no invariant is a task to drop.
+
+## Briefs
+
+For a ticket whose work is about to start. A brief is one task handed to one agent, which starts with that file and nothing else. `/red-thread:kick-off` cuts them.
+
+- Start from the ticket's tasks. They were written against the code as it was then, so hold each one against the code as it is now: join, split or reorder them, and keep every promise.
+- A brief delivers one thing that one command can prove, and the repository passes after it.
+- Fewer is better. Each brief costs an agent that reads the code from the start, and what the last one learned is lost between them. Two tasks that change the same files, or where the second needs to know how the first was done, are one brief. A ticket that one agent can hold is one brief.
+- What earns a brief of its own: work for another kind of agent, such as infrastructure beside application code; work that can run at the same time on other files; and a check by a reader who did not write the code.
+- Tests go with the code they pin. They get a brief of their own when the ticket asks for tests first, or when another agent is to write them from the interface alone. The brief that comes first then leaves the repository passing as well.
+- Two briefs that can run at the same time change no file in common. When they would, one waits for the other.
 
 ## Splitting
 

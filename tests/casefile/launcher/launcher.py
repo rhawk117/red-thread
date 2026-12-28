@@ -67,6 +67,10 @@ class PluginCopy:
     def epic_script(self) -> Path:
         return self.root.joinpath('bin', 'redthread-epic')
 
+    @property
+    def brief_script(self) -> Path:
+        return self.root.joinpath('bin', 'redthread-brief')
+
 
 def copy_plugin(source: Path, target: Path) -> PluginCopy:
     skipped = shutil.ignore_patterns('__pycache__', '*.pyc', '*.egg-info', '.venv')
@@ -80,6 +84,7 @@ def copy_plugin(source: Path, target: Path) -> PluginCopy:
     shutil.copy2(source.joinpath('bin', 'redthread-casefile'), bin_dir)
     shutil.copy2(source.joinpath('bin', 'redthread-plan'), bin_dir)
     shutil.copy2(source.joinpath('bin', 'redthread-epic'), bin_dir)
+    shutil.copy2(source.joinpath('bin', 'redthread-brief'), bin_dir)
     return PluginCopy(root=target, files=tuple(list_tree(target)))
 
 
@@ -124,6 +129,10 @@ class Launcher:
     def run_epic(self, *arguments: str, stdin: str = '') -> Finished:
         runner = ChildRunner(cwd=self.git.root, env=self.environment)
         return runner.run('bash', str(self.plugin.epic_script), *arguments, stdin=stdin)
+
+    def run_brief(self, *arguments: str) -> Finished:
+        runner = ChildRunner(cwd=self.git.root, env=self.environment)
+        return runner.run('bash', str(self.plugin.brief_script), *arguments)
 
     def init_epic(self, case: Path, base: str = 'main') -> Path:
         finished = self.run_epic('init', '--title', TARGET, '--base', base, '--case', case.name)

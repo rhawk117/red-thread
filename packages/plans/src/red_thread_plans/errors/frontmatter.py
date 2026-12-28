@@ -80,8 +80,7 @@ class InvalidTitleError(PlanError):
         self.title = title
         self.reason = reason
         super().__init__(
-            f'title {title!r} {reason}. Write one line that says what the work delivers: it'
-            ' becomes the title of the issue.'
+            f'title {title!r} {reason}. Write one line that says what the work delivers.'
         )
 
 

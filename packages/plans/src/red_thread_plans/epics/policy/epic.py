@@ -15,13 +15,13 @@ from red_thread_plans.epics.policy.graph import GraphPolicy
 from red_thread_plans.epics.policy.links import LinkPolicy
 from red_thread_plans.epics.policy.sharing import SharingPolicy
 from red_thread_plans.epics.policy.tickets import TicketPolicy, TicketTextPolicy
-from red_thread_plans.epics.util import find_repeats
 from red_thread_plans.fields import (
     get_branch_problem,
     get_id_problem,
     get_issue_problem,
     get_title_problem,
 )
+from red_thread_plans.graphs import find_repeats
 from red_thread_plans.policy import (
     CasesPolicy,
     CitationPolicy,
