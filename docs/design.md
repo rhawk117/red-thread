@@ -8,7 +8,7 @@ Status on 2026-12-25: version 1 is built. Steps 1 to 5 of the build order in sec
 - Sections 4 to 7 are the contract for building it.
 - Section 8 describes `navigate`, the code navigation red-thread ships in `packages/navigate`, which replaced the external agentlens.
 - Section 9 lists the evidence, section 10 the prompting guidance for agent files, section 11 what is open and the build order, section 12 the decision log.
-- Section 13 describes planning: the plan, the epic and its tickets as GitHub issues, and what the implementation plugin reads. Steps 1 to 8 of its build order are built, and so is ticket start, which came after version 1. Progress and the retrospective are proposed.
+- Section 13 describes planning: the plan, the epic and its tickets as GitHub issues, and what the implementation plugin reads. Steps 1 to 8 of its build order are built, and so are ticket start and progress, which came after version 1. The retrospective is proposed.
 
 ## 1. Purpose
 
