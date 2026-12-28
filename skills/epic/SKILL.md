@@ -10,13 +10,13 @@ description: >-
   .red-thread/epics/ that lists the tickets, what each delivers and why, the files each owns, and
   which worktree and order they are built in. Settles the cut with the owner through cross-examine,
   has game-plan write the plan of each ticket, publishes the epic and its tickets as linked GitHub
-  issues after one approval, brings them in step after a change, and closes them once their pull
-  requests have merged.
+  issues after one approval, brings them in step after a change, shows how far each ticket is and how
+  long it took, and closes the issues once their pull requests have merged.
 when_to_use: >-
   Use when investigated work is too big for one ticket: "make an epic", "break this into tickets",
   "cut this up", "what can run in parallel", "who can work on what", "how do we divide the work",
-  "plan the whole thing", "review the epic", "publish the epic", "add a ticket to the epic", "drop that ticket", "close
-  the epic". Not for one ticket (that is game-plan), not for a ticket whose work went wrong (that is
+  "plan the whole thing", "review the epic", "publish the epic", "how far is the epic", "show the progress",
+  "keep an eye on it", "add a ticket to the epic", "drop that ticket", "close the epic". Not for one ticket (that is game-plan), not for a ticket whose work went wrong (that is
   course-correction), not for finding out more (that is investigate), and not for building the
   tickets.
 ---
@@ -45,6 +45,8 @@ Run them from the root of the main checkout, because `.red-thread/` exists only 
 | `SCRIPT render --case 'CASE' --full` | print every live finding of a case |
 | `EPICS init --title '...' --base 'BRANCH' --case 'ID' --case 'ID'` | write a new epic.md with its frontmatter and headings, the cases as C1, C2 in the order given. It prints `created` and the path: that is EPIC from then on |
 | `EPICS check --epic 'EPIC'` | read the epic, its cases and its tickets' plans, name every fault with its fix, and print the order of each worktree's stack. An accepted plan is checked as strictly as on its own, and the bodies that could be published now are judged for their length and for anything that reads as a secret. It changes nothing |
+| `EPICS status --epic 'EPIC'` | read the pull requests and branches of the tickets and the log of their briefs, write `status.html` beside EPIC and print the same table: where each ticket stands, and how long it was built and reviewed |
+| `EPICS watch --epic 'EPIC' --every 5` | do the same every five minutes, and end once a ticket has moved on, with a line for each one that did |
 
 `EPICS publish` and `EPICS close` belong to the `red-thread:publish-issues` skill.
 
@@ -52,7 +54,7 @@ Run them from the root of the main checkout, because `.red-thread/` exists only 
 
 The owner sees neither tool output nor your thinking. What a step tells you to show goes into a message of yours before the dialog opens.
 
-1. **Find out where the work stands.** List the epics with `ls .red-thread/epics`. When the owner means one of them, run `EPICS check` on it, read it, and go where they want to be: a review of the cut (step 6), planning the next ticket (step 8), publishing (step 9), closing (step 11), or a change ("Revising an epic"). A draft comes first whatever they ask for: with an `EPIC.accepted` beside it, it is an unfinished revision, so start at "Revising an epic"; without one, nobody has accepted it yet, so go on at step 5 while a check fails and at step 6 once both pass. When the owner means none of them, start a new one.
+1. **Find out where the work stands.** List the epics with `ls .red-thread/epics`. When the owner means one of them, run `EPICS check` on it, read it, and go where they want to be: a review of the cut (step 6), planning the next ticket (step 8), publishing (step 9), how far the work is ("Following the work"), closing (step 11), or a change ("Revising an epic"). When they only ask how far the work is, answer that and stop. Otherwise a draft comes first whatever they ask for: with an `EPIC.accepted` beside it, it is an unfinished revision, so start at "Revising an epic"; without one, nobody has accepted it yet, so go on at step 5 while a check fails and at step 6 once both pass. When the owner means none of them, start a new one.
 2. **Pick and check the cases.** When the owner named cases, use those. Otherwise list them with `ls .red-thread` (`briefs`, `epics` and `tickets` are not cases), read the header of each with `SCRIPT render --case CASE`, and ask which ones the epic rests on, as a multi-select: the most recent four as options, and any others named in the question so the owner can type one. With one case, say what it holds and offer **Use this case** and **Investigate first**. With no case, stop and offer `/red-thread:investigate`. Run `SCRIPT check` on each and read it with `--full`. When a citation is changed or missing, ask whether to verify it again first or to rest no ticket on it.
 3. **Settle what the work is for.** Follow `red-thread:cross-examine` with the whole of the work as its target and the cases as its record. It settles the goal, what is left out, and what has to land first or can land alone. Leave how each ticket is built to that ticket's plan. Each answer is a `decision` in the case it bears on, and a ticket's `why` names it. Write the epic only once the interview ends with the understanding shared: two answers that contradict each other are a question for another round, not for the gate.
 4. **Cut it.** Load `red-thread:break-it-down` and cut by its rules: first the tickets, then the paths each may change, then the worktrees and their order. When you do not know which files a ticket touches, send `code-lens` or `code-sense` to find out before you write `owns`. When the cut comes to one ticket, say so and offer `/red-thread:game-plan` instead: an epic of one adds an issue and nothing else.
@@ -82,9 +84,34 @@ The owner sees neither tool output nor your thinking. What a step tells you to s
 
     `/red-thread:kick-off` cuts the ticket into briefs against the code as it is then and picks an agent for each. Where red-thread is not installed, such as in the cloud, a plain session builds it with this in place of the skill: `Build the ticket in <issue address>. Read it with gh issue view first, then its comments with gh issue view --comments, and stop when they put it on hold.`
 
-    The next ticket of the same worktree is built in the same directory, on its own branch cut from the base its issue names. While the ticket below is open, that base is its branch: `git switch -c '<branch>' '<base>'`. Once it has landed, the base is the epic's: `git fetch && git switch --no-track -c '<branch>' 'origin/<base>'`, because the old branch still carries the commits that were merged. Say which tickets can start today: the lowest of each worktree. With `gh stack` installed, it opens and updates the pull requests of a stack.
-11. **Close.** When pull requests have merged, or the owner asks where the epic stands, run `git fetch`. `SCRIPT check` reads the files of the main checkout: when that is behind the base, ask the owner before you bring it up to date. When they want it left as it is, say in the question about publishing that the findings were not checked against the new base. Then follow "Closing" in `red-thread:publish-issues`, its last step included: the ticket above one that landed has a new base, and its issue has to say so before anybody starts on it. Before that last step, run `SCRIPT check` on each case and renew every finding that an open ticket rests on and whose citation has changed or gone, so that one publish carries it all. Check runs no command that a finding cites and counts it as `unchecked`. So run the command of each such finding that an open ticket rests on, and renew the finding when the output no longer shows what its `text` says. A command that names a commit, such as `git show <sha>:<path>`, prints the same for ever: look at that path as it is now instead. When a command would change files, or needs a patch or a commit that the `text` names, name it to the owner instead of running it. Then go to step 8 for each worktree that moved on.
-12. **Report.** Give the path of EPIC, the address of its issue, and one line per ticket: planned, published, landed or waiting, and for what.
+    The next ticket of the same worktree is built in the same directory, on its own branch cut from the base its issue names. While the ticket below is open, that base is its branch: `git switch -c '<branch>' '<base>'`. Once it has landed, the base is the epic's: `git fetch && git switch --no-track -c '<branch>' 'origin/<base>'`, because the old branch still carries the commits that were merged. Say which tickets can start today: the lowest of each worktree. With `gh stack` installed, it opens and updates the pull requests of a stack. Then offer to keep the status page up to date while the work goes on, as "Following the work" says.
+11. **Close.** When pull requests have merged, run `git fetch`. `SCRIPT check` reads the files of the main checkout: when that is behind the base, ask the owner before you bring it up to date. When they want it left as it is, say in the question about publishing that the findings were not checked against the new base. Then follow "Closing" in `red-thread:publish-issues`, its last step included: the ticket above one that landed has a new base, and its issue has to say so before anybody starts on it. Before that last step, run `SCRIPT check` on each case and renew every finding that an open ticket rests on and whose citation has changed or gone, so that one publish carries it all. Check runs no command that a finding cites and counts it as `unchecked`. So run the command of each such finding that an open ticket rests on, and renew the finding when the output no longer shows what its `text` says. A command that names a commit, such as `git show <sha>:<path>`, prints the same for ever: look at that path as it is now instead. When a command would change files, or needs a patch or a commit that the `text` names, name it to the owner instead of running it. Then go to step 8 for each worktree that moved on.
+12. **Report.** Give the path of EPIC, the address of its issue, and one line per ticket: planned, published, landed or waiting, and for what. Once a ticket has been handed over, run `EPICS status` and give its table instead of the lines.
+
+## Following the work
+
+For the owner who asks how far the epic is, run `EPICS status` and put the table it prints in a message of yours, because on a phone they can open no file. Give the path of `status.html` once, for the machine you run on. After the table, name what they can act on, and nothing the table says already:
+
+- A ticket that merged: run `EPICS close --epic 'EPIC'`, which only prints. When it has a command or a note for that ticket, offer step 11.
+- A ticket that is ready to start: run `EPICS publish --epic 'EPIC'` as well, which only prints too. When it says nothing about this ticket, and close has no command and no note for the ticket below it, give the start commands, as in step 10. Otherwise leave them out, because the issue a session would build from is out of date, and may name a merged branch as its base. When the ticket below has merged, offer step 11, to its last publish. When it has not, say what publish asks for, and offer that.
+- A ticket closed without merging: ask what became of the work.
+- A brief that failed, or that returned and was not committed: the session that builds the ticket has it. Name the ticket and the brief.
+
+Both commands refuse an epic that is a draft, and close also refuses one that has no issue. For a draft, say that closing a ticket, and starting the one above a merged one, wait until the revision is finished or undone. For an epic without an issue, offer step 9.
+
+When `EPICS status` refuses EPIC with a fault, name the fault and read `status` in its frontmatter:
+
+- `draft`, with an `EPIC.accepted` beside it: a revision was left unfinished. Run `EPICS status --epic 'EPIC.accepted'`, give its table as the work on the cut the owner accepted, and offer to finish or undo the revision. When that file is refused as well, the fault is in a plan or a case, so go on as below.
+- Anything else: offer to mend what the fault names, and run status again once it is mended. Leave an `EPIC.accepted` alone here: beside an accepted EPIC it holds an older cut, and putting it back would undo what the owner accepted since.
+
+The times come from what was recorded, so say what they leave out when the owner draws a conclusion from one. A pull request that began as a draft counts as in review from the day it was opened. Without a log of its briefs, a ticket counts as building from its first commit. The log is written on the machine a brief was handed out on, so a ticket built in the cloud has no rows for its briefs. A brief whose agent was stopped, or whose dispatch was refused, stays `running` or `handed out` until it is handed out again. One whose session waits for the agent, as `claude -p` does, stays `handed out` until the agent is done.
+
+To keep the page up to date, run `EPICS watch` as a Bash command with `run_in_background`, one watch for each epic. When you do not know whether one still runs, start it: a second one only tells you twice. Tell the owner that it reads GitHub every five minutes, that it stops when this session ends, and that the page loads itself again while it is open. Use another number of minutes when they name one. When it ends:
+
+- **With tickets that moved on:** tell the owner which, in a sentence each, then the table and what they can act on. Start it again, unless it says that nothing is left to wait for.
+- **With an error:** it gave up after three reads in a row that failed, or the first one failed. Say what it names, and start it again once that is mended.
+
+A watch only reads. Merging, closing and publishing still wait for the owner's approval.
 
 ## Revising an epic
 

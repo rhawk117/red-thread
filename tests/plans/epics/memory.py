@@ -272,3 +272,9 @@ def open_epic(state: EpicState) -> MemoryEpic:
     for plan in state.plans:
         epic.write_plan(plan)
     return epic
+
+
+def open_accepted_epic() -> MemoryEpic:
+    tickets = {**create_tickets(), 'log-attempts': create_fields(after=('count-attempts',))}
+    planned = {slug: fields.replace_with(plan=slug) for slug, fields in tickets.items()}
+    return open_epic(EpicState(tickets=planned, plans=tuple(map(create_ticket_plan, planned))))

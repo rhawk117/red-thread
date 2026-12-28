@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from red_thread_plans.issues.views import HELD
+from red_thread_plans.progress.domain import STATUS_PAGE
 
 from tests.casefile.launcher.children import ChildRunner
 from tests.casefile.launcher.launcher import TARGET, Launcher, list_tree
@@ -73,8 +74,20 @@ class TestEpicScript:
         assert settled.out.startswith(HELD)
         assert hub.find_issue(url)['title'] == TARGET
 
+    def test_status_reads_github_through_the_gh_on_the_path_and_writes_its_page(
+        self, publisher: Launcher, written: Path
+    ) -> None:
+        finished = publisher.run_epic('status', '--epic', str(written))
+
+        page = written.with_name(STATUS_PAGE)
+        assert (finished.code, finished.err) == (0, '')
+        assert finished.out.startswith(f'wrote {page}\n')
+        assert f'| {BOTTOM} | being planned |' in finished.out
+        assert page.is_file()
+
     def test_the_plugin_is_left_as_it_was(self, publisher: Launcher, written: Path) -> None:
         publisher.run_epic('check', '--epic', str(written))
         publisher.run_epic('publish', '--epic', str(written))
+        publisher.run_epic('status', '--epic', str(written))
 
         assert list_tree(publisher.plugin.root) == list(publisher.plugin.files)

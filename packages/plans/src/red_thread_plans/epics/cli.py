@@ -1,10 +1,11 @@
-"""The command line for an epic: start it, check it, publish its issues and close them."""
+"""The command line for an epic: start it, check it, publish it, follow its work and close it."""
 
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 from cyclopts import Parameter
+from cyclopts.validators import Number
 from red_thread_casefile.domain import STATE_DIRECTORY
 from red_thread_core.cli import EXIT_OK, run_app
 from red_thread_core.cli import create_app as create_shared_app
@@ -17,6 +18,8 @@ from red_thread_plans.epics.factory import Epics
 from red_thread_plans.epics.views import write_soundness
 from red_thread_plans.factory import locate
 from red_thread_plans.issues.views import write_report
+from red_thread_plans.progress.pages import write_status
+from red_thread_plans.progress.views import write_changes
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -25,6 +28,7 @@ if TYPE_CHECKING:
 
 PROGRAM = 'redthread-epic'
 INIT_OPTIONS = (*PLAN_INIT_OPTIONS, '--base')
+SECONDS_PER_MINUTE = 60
 
 type EpicOption = Annotated[
     Path, Parameter(help='the epic.md that init printed, or the directory that holds it')
@@ -41,6 +45,10 @@ type CaseOption = Annotated[
 type RootOption = Annotated[str, Parameter(help='the repository root, by default this directory')]
 type SlugOption = Annotated[
     str | None, Parameter(help='words for the epic id, by default taken from the title')
+]
+
+type EveryOption = Annotated[
+    int, Parameter(validator=Number(gte=1), help='minutes between two reads of git and GitHub')
 ]
 
 
@@ -62,6 +70,12 @@ class EpicArguments:
     @property
     def path(self) -> Path:
         return self.epic.joinpath(EPIC_FILE) if self.epic.is_dir() else self.epic
+
+
+@Parameter(name='*')
+@dataclass(slots=True, kw_only=True, frozen=True)
+class WatchArguments(EpicArguments):
+    every: EveryOption = 5
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -116,12 +130,40 @@ class CloseCommand:
         return EXIT_OK
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
+class StatusCommand:
+    epics: Epics
+    name: str = 'status'
+    summary: str = 'read how far each ticket is, write status.html beside the epic and print it'
+
+    def run(self, arguments: EpicArguments) -> int:
+        update = self.epics.open_monitor(arguments.path).refresh()
+        print(f'wrote {update.page}\n\n{write_status(update.progress)}', end='')
+        return EXIT_OK
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class WatchCommand:
+    epics: Epics
+    name: str = 'watch'
+    summary: str = 'keep status.html up to date, and end once a ticket moved on, saying which'
+
+    def run(self, arguments: WatchArguments) -> int:
+        monitor = self.epics.open_monitor(arguments.path)
+        update = monitor.watch(arguments.every * SECONDS_PER_MINUTE)
+        parts = (f'wrote {update.page}', write_changes(update), write_status(update.progress))
+        print('\n\n'.join(parts), end='')
+        return EXIT_OK
+
+
 def create_app(epics: Epics | None = None) -> App:
     epics = epics or Epics()
     commands = (
         InitCommand(epics=epics),
         CheckCommand(epics=epics),
         PublishCommand(epics=epics),
+        StatusCommand(epics=epics),
+        WatchCommand(epics=epics),
         CloseCommand(epics=epics),
     )
     return create_shared_app(PROGRAM, 'An epic and its tickets in red-thread.', commands)

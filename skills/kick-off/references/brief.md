@@ -116,6 +116,8 @@ For the session that builds the ticket.
    section says. If the task cannot be done as it is written, stop and say why.
    ```
 
+   Start a line of the prompt with "Do the task in" and the absolute path, word for word: a hook of red-thread logs from them when the brief is handed out and when its agent stops, and the status page of the epic reads that log. Use other words when you send an agent for anything else about a brief, such as reading it.
+
    Add what the matchmaker's note said that the dispatch has to carry. Leave the sentence about skills and tools out when the brief lists none.
 3. **An agent that works in a worktree of its own** starts from the default branch, unless the session's settings say `worktree.baseRef: "head"`, and sees nothing that is uncommitted. So commit what it builds on first, and begin the dispatch with "Run `git checkout --detach SHA` first", where SHA is `git rev-parse HEAD`. The result names its worktree. Bring back what it changed: look with `git -C 'WORKTREE' status --short`, then for each file under `owns`:
 

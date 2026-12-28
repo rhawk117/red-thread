@@ -1,15 +1,16 @@
 """The document tree that pages and Markdown are written from, open to blocks of any package."""
 
 import re
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 from red_thread_core.dto import DTO
-from red_thread_core.writers.markdown import write_markdown_line
+from red_thread_core.writers.markdown import write_markdown_line, write_markdown_table
 from red_thread_core.writers.markup import (
     write_code_listing,
     write_flowchart,
     write_paragraph,
     write_point_list,
+    write_table,
 )
 
 if TYPE_CHECKING:
@@ -66,6 +67,7 @@ class Link(DTO, frozen=True, kw_only=True, gc=False):
 
 type Inline = Text | Code | Link
 type Line = tuple[Inline, ...]
+type Tone = Literal['good', 'active', 'open', 'flag']
 
 
 def is_url(text: str) -> bool:
@@ -132,6 +134,26 @@ class CodeListing(DTO, frozen=True, kw_only=True, gc=False):
 
     def write_markdown(self) -> tuple[str, ...]:
         return (f'```{self.language}', *self.source.splitlines(), '```')
+
+
+class TableRow(DTO, frozen=True, kw_only=True, gc=False):
+    cells: tuple[Line, ...]
+    tone: Tone | None = None
+
+
+class Table(DTO, frozen=True, kw_only=True, gc=False):
+    headers: tuple[str, ...]
+    rows: tuple[TableRow, ...]
+
+    @property
+    def count(self) -> int:
+        return len(self.rows)
+
+    def write_html(self) -> Element | None:
+        return write_table(self)
+
+    def write_markdown(self) -> tuple[str, ...]:
+        return write_markdown_table(self)
 
 
 class Section(DTO, frozen=True, kw_only=True, gc=False):

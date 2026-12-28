@@ -1,5 +1,5 @@
 {
-  "description": "Keeps a red-thread agent's dispatches inside its roster.",
+  "description": "Keeps a red-thread agent's dispatches inside its roster, and logs when a brief is handed out and when its agent starts and stops.",
   "hooks": {
     "PreToolUse": [
       {
@@ -13,6 +13,87 @@
               "uv run --quiet --no-config --script \"$1\" || true",
               "sh",
               "${CLAUDE_PLUGIN_ROOT}/hooks/roster.py"
+            ],
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "-c",
+              "uv run --quiet --no-config --no-python-downloads --python '>=3.14' --script \"$1\" || true",
+              "sh",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/progress.py"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "-c",
+              "uv run --quiet --no-config --no-python-downloads --python '>=3.14' --script \"$1\" || true",
+              "sh",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/progress.py"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "-c",
+              "uv run --quiet --no-config --no-python-downloads --python '>=3.14' --script \"$1\" || true",
+              "sh",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/progress.py"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "-c",
+              "uv run --quiet --no-config --no-python-downloads --python '>=3.14' --script \"$1\" || true",
+              "sh",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/progress.py"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "-c",
+              "uv run --quiet --no-config --no-python-downloads --python '>=3.14' --script \"$1\" || true",
+              "sh",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/progress.py"
             ],
             "timeout": 10
           }

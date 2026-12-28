@@ -32,6 +32,8 @@ Out of scope: tickets, task tracking, code review, implementing changes, an MCP 
 
 **Changed 2026-12-25:** until that plugin exists, the session that ran `kick-off` hands out the briefs of a ticket, proves each one and commits it (section 12, "briefs and routing").
 
+**Changed 2026-12-28:** red-thread ships a second hook, which logs when a brief is handed out and when its agent starts and stops, and an epic has a status page (section 12, "the progress of an epic").
+
 The owner steers every investigation from experience and reviews on a phone through Remote Control, so every gate has to be readable there.
 
 ## 2. How context is separated
@@ -779,7 +781,7 @@ Made by the owner on 2026-11-25, in two dialogs and the messages between them. S
 | Transport | the GitHub issue body carries a ticket, with a machine-readable block, and the case keeps a local JSON copy. `.red-thread/` is untracked, so another worktree or a cloud session does not see it. Rejected: files under the shared git directory, which are invisible remotely; and committed plan files, which reverse the never-commit rule and leave stale plans in history |
 | Epics | one case can cut many tickets: a parent issue with one sub-issue per ticket. This reverses "tickets" in section 1's out-of-scope list. The case file stays the record of evidence, and the issue becomes the record of a ticket, which narrows "The case file is the only shared memory" in section 2 |
 | Task briefs | written per ticket when the ticket starts, against HEAD at that time. Rejected: every brief at plan time, because briefs for later tickets go stale as earlier ones land; and the first ticket only, which is two code paths for one step |
-| Progress | hooks stamp start and stop events, the page is republished at each transition, and GitHub shows the epic's rollup. Rejected: an MCP server pushing through channels, a research preview that must be named in `--channels` at every launch; and GitHub alone, which has no durations |
+| Progress | hooks stamp start and stop events, the page is republished at each transition, and GitHub shows the epic's rollup. Rejected: an MCP server pushing through channels, a research preview that must be named in `--channels` at every launch; and GitHub alone, which has no durations (changed 2026-12-28: section 12, "the progress of an epic") |
 | Risks | "Gate" becomes "You intervene", and the re-plan trigger goes: a signal changes how the affected tickets are cut, not the whole plan |
 | Visible plans | the plan is a page the owner reads, like the board |
 | Direction, designed in section 13 | worktrees and tickets in parallel; stacked pull requests; an optional adversarial review of the plan; smaller tasks whose briefs carry machine-readable frontmatter and may name any installed subagent, skill or MCP tool; an optional interface preview by a dedicated agent; a retrospective that replaces `prune-ticket` and closes the issues |
@@ -1052,11 +1054,33 @@ The owner asked for the epic review that section 13 listed as open. The choices 
 | What happens to a finding | as with a plan: one without a finding id or a `path:line` is dropped, the owner picks which ones change the cut, and there is no second round |
 | What was tried | on 2026-12-28 Sonnet 5.6 followed the agent file on scratch epics over a small job queue, inside a workflow and not through the installed plugin. On an epic with six planted faults it reported all six and a seventh that was real too, an import that no ticket moves. On a sound cut of the same work it reported nothing. A reader of the changed prompts then showed ten defects, all fixed: among them the agent could not cite evidence for an owned path that is not in the tree, a `BLOCKED` report read as a review with no findings, the `epic` skill had no way back into an unfinished draft, and the example in `epic.md` put a ticket in a worktree without the work it needs. After the fixes it found a misspelled path and a promise of the intent that no ticket keeps, each with the line of the epic. On the sound cut it then reported one thing, which was right: a guide for starting a worker where the code has no way to start one |
 
+### 2026-12-28: the progress of an epic
+
+The owner answered three questions about the page that section 13 left open: where the times come from, where the page is read and what keeps it up to date. The rows below the third are the builder's choices, and none of those has been confirmed.
+
+| Subject | Choice and reason |
+| --- | --- |
+| Where the times come from (owner) | GitHub and a hook. GitHub knows when a pull request was opened and merged and when each commit was written, for every worktree and for the cloud, so the sentence "GitHub alone, which has no durations" of 2026-11-25 was wrong for tickets. It is right for briefs: which agent has one, and for how long, only the machine that dispatched it knows. Rejected: GitHub alone, which shows nothing below a ticket, and lines the building session writes itself, which depend on a model remembering them |
+| Where it is read (owner) | `status.html` beside `epic.md`, in the style of the board, and the same table in the chat, because a phone cannot open the file. Rejected: a published page and a comment on the epic's issue, which both send the state of the work off the machine |
+| What refreshes it (owner) | a timer in a session that stays open. It sees a merge that was made on GitHub, which no hook does. It ends with the session |
+| The hook is red-thread's | section 13 gave the events to the implementation plugin. `kick-off` hands out the briefs until that plugin exists, so the hook ships here, as `hooks/progress.py`. When the plugin comes, it takes over the hook and the log keeps its format |
+| What the hook reads | the sentence that hands out a brief, "Do the task in" and its path, as `brief.md` words it. It has to start a line, and only the order to check out a commit may stand before it. So a prompt that quotes it is left out, inside a line, as a Markdown quote or in a code block, and so is a call of one of red-thread's own agents, because neither builds. A test holds the sentence in `brief.md` against the hook. Later turns of the same agent, after a SendMessage, are found by its id in the logs of the repository's worktrees |
+| The log | `events.jsonl` beside the briefs: the time, the event, the brief, and the agent's type and id. No prompt and no answer |
+| What a time means | a ticket is built from the first brief or commit to its pull request, and reviewed from there to the merge. A brief's time is the sum of its agents' runs, so two that ran at once both count |
+| When the next ticket can start | once the ticket below it has a pull request in review or has landed. Below one that merged into its stack alone it waits, because that branch takes no more work and the base has none of it yet |
+| A brief with a second agent | each agent starts and ends only its own runs. The brief shows the agent that is at work, or else the one heard of last. A new hand-out sets aside an agent whose end was never logged, until that agent is heard of again |
+| Commits of a ticket | from its pull request, from the branch in this repository, and from GitHub when neither has one of its own. Left out are those of the tickets below it, those a ticket above merged into its branch, with the commit that merged them, and those older than its plan, which belong to an earlier branch of the same name. Two commits with the same author date are one piece of work, because amending and rebasing keep that date |
+| How the watch waits | `redthread-epic watch` reads every five minutes and ends when a ticket has moved on, so the session is told once for each change and not once for each read. It runs as a background command, because the Monitor tool stops after 30 minutes |
+| No Python download | the hook runs at every start and stop of a subagent, in every project. So it uses a Python 3.14 that is there and fetches none: without one it does nothing, until a script of red-thread has fetched it |
+| Limits | a pull request that began as a draft counts as in review from its creation. An agent that was killed, or a dispatch that was refused, leaves its brief `running` or `handed out`. A brief whose session waits for the agent, as `claude -p` does, reads `handed out` until the agent is done, because the hook learns the agent's id only then. A brief in another repository than the session's gets its start and never its end. When several commits of a lower ticket are squashed into one after the next branch was cut, the others count for the upper ticket. So does a commit of the lower ticket that the pull request of the upper one carried into it, when GitHub rebased that pull request, when the lower branch had not been pushed, or when it was rebased once more after the merge. When an earlier agent of a brief stops while the session waits for a later one, the brief shows the earlier one until the later is done. What happened on the day a plan was written counts as its work. The log goes with its worktree, which the retrospective has to know |
+| What was tried | the reader, on this repository: it showed pull requests 38 and 40 as merged with their times. The hook, by tests that run it as a child process on inputs written after the documentation. It has not run in a live session yet, and neither has the watch |
+| Review | on 2026-12-28 three readers went over the hook, the reader, and the texts with their tests, and a fourth tried to refute what they found. 27 defects held, 7 of them gaps in the tests. A second round went over the fixes and found 15 more, most of them brought in by a fix, and 3 of them gaps in the tests. A third found 7. All are fixed or named under Limits. Among them: a second turn of an earlier agent ended the run of the one that had the brief now, a machine without Python 3.14 waited for a download at each start and stop of any subagent, amending a lower ticket made the upper one look started, and the skill offered to start a ticket whose issue still named a merged branch as its base |
+
 ## 13. Planning
 
 **Changed 2026-11-26** (section 12, "one ticket per plan, in Markdown"): a plan is now the Markdown plan of one ticket, `.red-thread/tickets/<plan-id>/plan.md`, started by `redthread-plan init` and checked by `redthread-plan check`. "The plan file" below describes it. The JSON plan record, its revisions, the plan page, worktrees and stacks in a plan, and the board's links to plans described further down are superseded, and their code is gone. They stay here as the record of what was built.
 
-Added 2026-11-25. Section 12 records what the owner decided. The build order at the end says which steps are built: version 1 and ticket start are, and the rest is **Proposed**.
+Added 2026-11-25. Section 12 records what the owner decided. The build order at the end says which steps are built: version 1, ticket start and progress are, and the rest is **Proposed**.
 
 **Changed 2026-11-26** (section 12): a plan lives in `.red-thread/plans/<plan-id>/`, not in a case, and rests on one or more cases through aliases. "Lane" is now "worktree", and an acceptance sentence is now a criterion `{criterion, required_by}`. The `plan` command is `bin/redthread-plan` with `init`, `revise` and `render`. The text below uses the new names.
 
@@ -1073,7 +1097,7 @@ Decided 2026-11-25 (section 12).
 | Publishing an epic or a single ticket, and syncing a revision | |
 | The close step | |
 
-A plain Claude Code session in a worktree executes a ticket from the issue alone. It writes no events, so progress in version 1 is GitHub's rollup and what `close` prints: the tickets that landed and what the others wait for.
+A plain Claude Code session in a worktree executes a ticket from the issue alone. It writes no events, so progress in version 1 is GitHub's rollup and what `close` prints: the tickets that landed and what the others wait for. **Changed 2026-12-28:** "Progress" below says what replaced this.
 
 ### What crosses the boundary
 
@@ -1085,7 +1109,7 @@ red-thread ends at a published ticket and its briefs. The implementation plugin 
 | Epic | `.red-thread/epics/<epic-id>/epic.md`, published as a parent issue | the file at the gate, then the issue and GitHub's sub-issue progress | the retrospective |
 | Ticket | a sub-issue, or an issue of its own for a plan with no epic: prose, then one fenced YAML block under a `red-thread ticket v1` summary | the issue | the implementation plugin, through `gh issue view` |
 | Brief | `.red-thread/briefs/<plan-id>/T<n>.md` in the ticket's worktree: YAML frontmatter, then the body | the message at the gate of `kick-off` | the subagent the brief names |
-| Events | a JSONL file the implementation plugin's hooks append to, summarised in an issue comment when the ticket closes | status and elapsed time on the page | the retrospective |
+| Events | `.red-thread/briefs/<plan-id>/events.jsonl` in the ticket's worktree, one line per event, which `hooks/progress.py` appends (changed 2026-12-28) | status and elapsed time on the epic's status page | `redthread-epic status`, and later the retrospective |
 
 What the implementation plugin reads names its schema, so the two plugins release separately: the YAML block of a ticket carries `red-thread/ticket@1`, and a brief carries `red-thread/brief@1`. The plan and the epic carry none, because only red-thread reads them.
 
@@ -1231,7 +1255,25 @@ A routing agent, the successor to `terry-toolchain`, fills `agent`, `skills` and
 
 ### Progress
 
-After version 1. red-thread ships no hook for this. The implementation plugin's hooks append one event per transition, with the time, the ticket, the task and what happened, and stamp the time themselves because `SubagentStop` carries none. The page shows each ticket's status and elapsed time and is republished at each transition.
+Built 2026-12-28 (section 12, "the progress of an epic").
+
+`redthread-epic status` reads the epic and its plans, the pull requests, branches and commits of its tickets, and the event logs of their briefs in every worktree on this machine. It writes `status.html` beside the epic and prints the same table. `redthread-epic watch` does this on a timer and ends when a ticket has moved on; it compares with `status.json`, the states of the last read.
+
+`hooks/progress.py` writes the event logs. An event is one JSON object to a line:
+
+```json
+{"at": "2026-12-28T14:03:11+00:00", "event": "launched", "task": "T1", "agent": "python:implementer", "agent_id": "a1b2c3"}
+```
+
+| Event | When | What it does to the brief |
+| --- | --- | --- |
+| `handed_out` | before the Agent call | starts a run |
+| `launched` | the agent went to work in the background | names its id |
+| `resumed` | an agent the log knows starts again, as after a SendMessage | starts a run, or goes on with the one that is open |
+| `returned` | the agent stopped | ends the run |
+| `failed` | the Agent call failed | ends the run |
+
+The hook stamps the time itself, because the input of a hook carries none. A brief is `committed` once a commit of the ticket's branch names it, so a returned brief that nobody has proven stays visible as one.
 
 ### Retrospective
 
@@ -1264,7 +1306,7 @@ Not verified: no study was found of padded options in agent plans or of interfac
 - No epic has been published to GitHub. The commands ran against a stand-in for `gh` that keeps issues in memory and in a file, and the flags were read from the help of gh 2.106.1.
 - Whether 120 lines is the right budget for a ticket body. A real ticket has to show it.
 - The review of an epic has run on scratch epics only (section 12, "the review of an epic"). Whether its findings hold up on a real cut, and how many of them an owner picks, is for the first real epic to show.
-- After version 1: which session republishes the status page that "Progress" describes, and from what, when the case directory is in another checkout. The plan page is gone since 2026-11-26, so which page carries the status is open too.
+- Whether `hooks/progress.py` sees what its tests assume. It has not run in a live session, and the first ticket that `kick-off` hands out will show it: the briefs on the status page then have an agent and a time.
 - Which plugin owns the retrospective. It reads execution events and reasons like an investigation.
 - Whether a closing keyword takes effect after GitHub retargets a stacked pull request onto the default branch.
 - Whether the format of a brief and the matchmaker's choices hold up on a real ticket. No model has run `kick-off` or `matchmaker` yet. That a session can dispatch another plugin's subagent by name is settled: one did on 2026-12-25.
@@ -1285,4 +1327,4 @@ Build order for version 1:
 | 8. The close step | built 2026-12-25 |
 | 9. The first epic: plan the work below with version 1 and run it through plain sessions | not started: it creates issues on GitHub, so the owner starts it |
 
-After version 1: ticket start with briefs and the routing agent is built (2026-12-25). The event schema with status on the page and the retrospective are left.
+After version 1: ticket start with briefs and the routing agent is built (2026-12-25), and so are the events and the status page (2026-12-28). The retrospective is left.

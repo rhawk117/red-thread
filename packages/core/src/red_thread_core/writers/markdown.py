@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 from red_thread_core.writers.escapes import escape, mask
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from red_thread_core.documents import (
         Block,
         Code,
@@ -15,8 +17,14 @@ if TYPE_CHECKING:
         Line,
         Link,
         Section,
+        Table,
+        TableRow,
         Text,
     )
+
+PIPE = '|'
+ESCAPED_PIPE = r'\|'
+RULE = '---'
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -53,6 +61,23 @@ def write_inlines(line: Line, writer: InlineWriter[str]) -> str:
 
 def write_markdown_line(line: Line) -> str:
     return escape(write_inlines(line, MarkdownInlines()), write_inlines(line, MaskedInlines()))
+
+
+def write_table_cell(line: Line) -> str:
+    return write_markdown_line(line).replace(PIPE, ESCAPED_PIPE)
+
+
+def write_table_line(cells: Iterable[str]) -> str:
+    return f'| {" | ".join(cells)} |'
+
+
+def write_table_row(row: TableRow) -> str:
+    return write_table_line(map(write_table_cell, row.cells))
+
+
+def write_markdown_table(table: Table) -> tuple[str, ...]:
+    rule = write_table_line(RULE for _ in table.headers)
+    return (write_table_line(table.headers), rule, *map(write_table_row, table.rows))
 
 
 def write_block(block: Block) -> tuple[str, ...]:
