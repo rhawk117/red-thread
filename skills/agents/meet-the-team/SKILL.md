@@ -7,7 +7,7 @@ description: >-
 
 # Meet the team
 
-red-thread has eight agents. Four scouts each answer one question or run one experiment. `research-lead` runs one thread of a case with the scouts as its team. `peer-review` checks a case before the owner accepts its conclusion, or a draft plan before its gate. `blueprint` drafts the interface of a planned ticket. `matchmaker` picks who builds a ticket whose work is about to start. This file is for whoever dispatches them: the primary, which is the session running `investigate`, `debug`, `game-plan`, `epic`, `kick-off` or `course-correction`, and `research-lead`.
+red-thread has eight agents. Four scouts each answer one question or run one experiment. `research-lead` runs one thread of a case with the scouts as its team. `peer-review` checks a case before the owner accepts its conclusion, or a draft plan or epic before its gate. `blueprint` drafts the interface of a planned ticket. `matchmaker` picks who builds a ticket whose work is about to start. This file is for whoever dispatches them: the primary, which is the session running `investigate`, `debug`, `game-plan`, `epic`, `kick-off` or `course-correction`, and `research-lead`.
 
 Every agent starts with no memory of your conversation. Your brief is all it knows, and its report is all you get back.
 
@@ -32,7 +32,7 @@ The primary also dispatches `red-thread:research-lead`, `red-thread:peer-review`
 | what a dependency, API, protocol or tool documents: a default, a signature, a deprecation, a change between versions; or what another project's issues report | `web-head` |
 | a claim that only running something can settle | `lab-rat` |
 | an independent thread that needs several lookups, when you want only its conclusion (primary only) | `research-lead` |
-| whether a conclusion follows from the case, before the owner accepts it, or whether a draft plan follows from its cases (primary only) | `peer-review` |
+| whether a conclusion follows from the case, before the owner accepts it, whether a draft plan follows from its cases, or whether the cut of an epic holds (primary only) | `peer-review` |
 | what the callers of a planned ticket will see: its signatures, types, error cases and test names, when the owner asked for the preview (primary only) | `blueprint` |
 | which of the installed agents, of any plugin, does each brief of a ticket, and with which skills and MCP tools (primary only) | `matchmaker` |
 
@@ -175,6 +175,19 @@ NAVIGATE: /abs/path/bin/redthread-navigate
 ```
 
 Required: PLAN, CASES, SCRIPT. For a ticket of an epic, add EPIC with the path of its epic.md: what a ticket below delivers and what another ticket carries is then no gap. It checks that each criterion follows from the findings that require it, that no decision on the boards is left without work, that its tasks can be done in the order written, and what the plan assumes without evidence, and it names the plan's risks itself, because the draft reaches it with none. It returns a table of findings, each with where it is in the plan, and a table of risks, each with a signal and the tasks it touches; each row carries a finding id or a `path:line`, and you drop any that has neither. Say nothing about how the plan was reached: a reviewer who hears the argument checks the argument, and its risks come out in your framing.
+
+For the cut of an epic, the epic skill sends EPIC and CASES, and no PLAN:
+
+```text
+EPIC: /abs/path/.red-thread/epics/20261127-stop-endless-retries/epic.md
+CASES:
+C1 /abs/path/.red-thread/20261126-retry-pool
+SCRIPT: /abs/path/bin/redthread-casefile
+TODAY: 2026-11-27
+NAVIGATE: /abs/path/bin/redthread-navigate
+```
+
+Required: EPIC, CASES, SCRIPT. It checks that each ticket follows from the findings its `why` names, that every decision is delivered or left out by name, that each worktree can be built while the others have not landed, that the repository passes after each ticket of a stack, and that each ticket owns the files its work has to change. It returns a table of findings, each with the ticket or the section and a finding id or a `path:line`, and you drop any that has neither. It names no risks, because those belong to the plan of each ticket. Say nothing about how the cut was reached.
 
 ## blueprint (primary only)
 
