@@ -1,5 +1,6 @@
 """Framing a case in a real git repository: its head, its languages and its exclusion."""
 
+import os
 from typing import TYPE_CHECKING
 
 import pytest
@@ -59,6 +60,25 @@ class TestFrameInGit:
         directory_harness.casefile.frame(FRAMING)
 
         assert directory_harness.git.run('status', '--porcelain') == ''
+
+
+class TestListFiles:
+    def test_a_name_that_is_not_ascii_is_listed_as_it_is(
+        self, git_repository: GitRepository
+    ) -> None:
+        git_repository.write('src/日本/queue.py', 'CAP = 5\n')
+        git_repository.commit('add a queue')
+
+        assert 'src/日本/queue.py' in git_repository.tree.list_files()
+
+    def test_a_name_that_is_not_utf_8_does_not_stop_the_listing(
+        self, git_repository: GitRepository
+    ) -> None:
+        name = os.fsdecode(b'caf\xe9.py')
+        git_repository.write(name, 'CAP = 5\n')
+        git_repository.commit('add a queue')
+
+        assert name in git_repository.tree.list_files()
 
 
 class TestWithoutGit:
