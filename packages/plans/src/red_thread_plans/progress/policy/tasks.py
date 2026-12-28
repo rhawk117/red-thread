@@ -26,65 +26,73 @@ class Run(DTO, frozen=True, kw_only=True, gc=False):
     agent: str = ''
     agent_id: str = ''
     is_launched: bool = False
+    is_replaced: bool = False
     has_failed: bool = False
+
+    @property
+    def is_working(self) -> bool:
+        return self.ended_at is None and self.is_launched and not self.is_replaced
 
 
 class RunLog(DTO, frozen=True, kw_only=True, gc=False):
     runs: tuple[Run, ...] = ()
-    replaced: frozenset[str] = frozenset()
 
     @property
-    def last(self) -> Run | None:
-        return self.runs[-1] if self.runs else None
+    def current(self) -> Run | None:
+        working = tuple(run for run in self.runs if run.is_working)
+        return next(reversed(working or self.runs), None)
 
     @property
-    def is_open(self) -> bool:
-        return self.last is not None and self.last.ended_at is None
-
-    def open(self, event: BriefEvent) -> RunLog:
-        ended = (run for run in self.runs if run.ended_at is not None)
-        is_launched = event.event != 'handed_out'
-        run = Run(
-            started_at=event.at,
-            agent=event.agent,
-            agent_id=event.agent_id,
-            is_launched=is_launched,
+    def counted(self) -> tuple[Run, ...]:
+        return tuple(
+            run
+            for run in self.runs
+            if run.ended_at is not None or run.is_working or run is self.current
         )
-        return self.replace_with(runs=(*ended, run))
+
+    def find_open(self, agent_id: str) -> Run | None:
+        is_known = any(run.agent_id == agent_id for run in self.runs)
+        wanted = agent_id if is_known else ''
+        unfinished = (run for run in reversed(self.runs) if run.ended_at is None)
+        return next((run for run in unfinished if run.agent_id == wanted), None)
+
+    def put_last(self, run: Run, former: Run | None = None) -> RunLog:
+        others = (other for other in self.runs if other is not former)
+        return self.replace_with(runs=(*others, run))
 
     def hand_out(self, event: BriefEvent) -> RunLog:
-        former = (run.agent_id for run in self.runs if run.agent_id)
-        return self.replace_with(replaced=self.replaced.union(former)).open(event)
-
-    def replace_last(self, run: Run) -> RunLog:
-        return self.replace_with(runs=(*self.runs[:-1], run))
+        kept = (run for run in self.runs if run.ended_at is not None or run.agent_id)
+        former = tuple(run.replace_with(is_replaced=True) for run in kept)
+        run = Run(started_at=event.at, agent=event.agent)
+        return self.replace_with(runs=(*former, run))
 
     def carry_on(self, event: BriefEvent) -> RunLog:
-        if self.last is None or not self.is_open:
-            return self.open(event)
-        agent_id = event.agent_id or self.last.agent_id
-        return self.replace_last(self.last.replace_with(is_launched=True, agent_id=agent_id))
+        former = self.find_open(event.agent_id)
+        run = former or Run(started_at=event.at, agent=event.agent)
+        known = run.replace_with(
+            agent_id=event.agent_id or run.agent_id, is_launched=True, is_replaced=False
+        )
+        return self.put_last(known, former)
 
     def close(self, event: BriefEvent) -> RunLog:
-        if self.last is None:
+        run = self.find_open(event.agent_id)
+        if run is None:
             return self
-        run = self.last.replace_with(
+
+        ended = run.replace_with(
             ended_at=event.at,
-            agent_id=event.agent_id or self.last.agent_id,
+            agent_id=event.agent_id or run.agent_id,
             has_failed=event.event == 'failed',
         )
-        return self.replace_last(run)
+        return self.put_last(ended, run)
 
     def add(self, event: BriefEvent) -> RunLog:
         if event.event == 'handed_out':
             return self.hand_out(event)
-
-        if event.agent_id in self.replaced:
-            return self
         return self.close(event) if event.event in ENDINGS else self.carry_on(event)
 
     def measure(self, now: datetime) -> timedelta | None:
-        spans = [(run.ended_at or now) - run.started_at for run in self.runs]
+        spans = [(run.ended_at or now) - run.started_at for run in self.counted]
         return sum(spans, timedelta()) if spans else None
 
 
@@ -104,16 +112,16 @@ class TaskPolicy:
         return reduce(RunLog.add, events, RunLog())
 
     def judge(self, name: str, log: RunLog) -> TaskState:
-        last = log.last
-        if last is not None and last.ended_at is None:
-            return 'running' if last.is_launched else 'handed_out'
+        current = log.current
+        if current is not None and current.ended_at is None:
+            return 'running' if current.is_launched else 'handed_out'
 
         if name in self.committed:
             return 'committed'
 
-        if last is None:
+        if current is None:
             return 'not_started'
-        return 'failed' if last.has_failed else 'returned'
+        return 'failed' if current.has_failed else 'returned'
 
     def report(self, name: str) -> TaskProgress:
         log = self.trace(name)
@@ -121,7 +129,7 @@ class TaskPolicy:
             name=name,
             title=self.briefs.titles.get(name, ''),
             state=self.judge(name, log),
-            agent='' if log.last is None else log.last.agent,
+            agent='' if log.current is None else log.current.agent,
             spent=log.measure(self.now),
         )
 

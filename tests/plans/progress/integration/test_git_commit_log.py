@@ -58,7 +58,19 @@ class TestGitCommitLog:
         self, branched: GitRepository, log: GitCommitLog, remote: str
     ) -> None:
         landed = self.commit(branched, 'feat: landed already')
+        branched.run('remote', 'add', remote, str(branched.root))
         branched.run('update-ref', f'refs/remotes/{remote}/{BASE}', landed)
         own = self.commit(branched, 'feat: not landed yet')
 
         assert [commit.sha for commit in log.list_commits(BASE, BRANCH)] == [own]
+
+    def test_a_pushed_branch_whose_name_ends_in_that_of_the_base_keeps_its_commits(
+        self, branched: GitRepository, log: GitCommitLog
+    ) -> None:
+        branch = f'feat/{BASE}'
+        branched.run('checkout', '--quiet', '-b', branch)
+        own = self.commit(branched, 'feat: count')
+        branched.run('remote', 'add', 'origin', str(branched.root))
+        branched.run('update-ref', f'refs/remotes/origin/{branch}', own)
+
+        assert [commit.sha for commit in log.list_commits(BASE, branch)] == [own]

@@ -3,12 +3,13 @@
 # ///
 """Hook that logs when a brief is handed to its agent, and when that agent starts and stops.
 
-A dispatch counts when its prompt says "Do the task in" and the path of a brief under
-.red-thread/briefs/, unless the prompt quotes that sentence or the agent is one of red-thread's
-own, because none of them builds. The events go into events.jsonl beside that brief, one JSON
-object to a line, with the time this hook ran. Later starts and stops of the same agent are found
-by its id in the logs of the repository's worktrees. The hook decides nothing and prints nothing.
-On input it cannot read, or a log it cannot write, it leaves the event out.
+A dispatch counts when a line of its prompt starts with "Do the task in" and the path of a brief
+under .red-thread/briefs/. Only the order to check out a commit may stand before it. So a prompt
+that quotes the sentence does not count, and neither does one to an agent of red-thread's own,
+because none of them builds. The events go into events.jsonl beside that brief, one JSON object to
+a line, with the time this hook ran. Later starts and stops of the same agent are found by its id
+in the logs of the repository's worktrees. The hook decides nothing and prints nothing. On input it
+cannot read, or a log it cannot write, it leaves the event out.
 """
 
 import json
@@ -29,9 +30,11 @@ if TYPE_CHECKING:
 
 LOG = 'events.jsonl'
 LOGS = f'.red-thread/briefs/*/{LOG}'
+FENCED = re.compile(r'^ {0,3}(`{3}|~{3}).*?(?:^ {0,3}\1|\Z)', re.MULTILINE | re.DOTALL)
 HANDED_OUT = re.compile(
-    r'(?<![`\'"“])Do the task in [`\'"]?'
-    r'(?P<home>/[^\n]*?/\.red-thread/briefs/[^/\n]+)/(?P<task>T[1-9]\d*)\.md(?![\w/])'
+    r'^ {0,3}(?:Run `git checkout --detach [^`\n]+` first[.,:]?\s+)?Do the task in [`\'"]?'
+    r'(?P<home>/[^\n]*?/\.red-thread/briefs/[^/\n]+)/(?P<task>T[1-9]\d*)\.md(?![\w/])',
+    re.MULTILINE,
 )
 DISPATCHES = {
     'PreToolUse': 'handed_out',
@@ -69,7 +72,7 @@ class Sighting:
 def read_payload(text: str) -> object:
     try:
         return json.loads(text)
-    except json.JSONDecodeError:
+    except ValueError, RecursionError:
         return None
 
 
@@ -83,7 +86,7 @@ def read_text(record: object, key: str) -> str:
 
 
 def find_handed_out(prompt: str) -> Assignment | None:
-    named = HANDED_OUT.search(prompt)
+    named = HANDED_OUT.search(FENCED.sub('', prompt))
     if named is None or not Path(named['home'], f'{named["task"]}.md').is_file():
         return None
 

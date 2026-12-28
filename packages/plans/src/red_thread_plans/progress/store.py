@@ -35,8 +35,12 @@ if TYPE_CHECKING:
     from red_thread_plans.issues.store import GhIssueTracker
     from red_thread_plans.progress.domain import BriefEvent, Commit
 
-PULL_FIELDS = 'url,state,baseRefName,createdAt,mergedAt,isDraft,isCrossRepository,commits'
+PULL_FIELDS = (
+    'url,state,baseRefName,createdAt,closedAt,mergedAt,mergeCommit,isDraft,'
+    'isCrossRepository,commits'
+)
 REPOSITORY = 'repos/{owner}/{repo}'
+REMOTES = 'refs/remotes/'
 WORKTREE = 'worktree '
 
 
@@ -100,10 +104,13 @@ class GhWorkTracker:
 class GitCommitLog:
     git: GitRunner
 
+    def list_copies(self, base: str) -> tuple[str, ...]:
+        remotes = (self.git.run_git('remote') or '').splitlines()
+        return (f'{HEADS}{base}', *(f'{REMOTES}{remote}/{base}' for remote in remotes))
+
     def list_commits(self, base: str, branch: str) -> tuple[Commit, ...]:
-        landed = (f'{HEADS}{base}', f'--remotes=*/{base}')
         shown = ('log', '--ignore-missing', f'--format={LOG_FORMAT}')
-        logged = self.git.run_git(*shown, f'{HEADS}{branch}', '--not', *landed)
+        logged = self.git.run_git(*shown, f'{HEADS}{branch}', '--not', *self.list_copies(base))
         return read_commit_log(logged or '')
 
 

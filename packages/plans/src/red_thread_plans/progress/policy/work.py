@@ -21,9 +21,9 @@ if TYPE_CHECKING:
 
 
 def is_given_up_before(pull: PullRequest, created: date) -> bool:
-    if pull.state != 'CLOSED' or pull.created_at is None:
+    if pull.state != 'CLOSED' or pull.closed_at is None:
         return False
-    return pull.created_at.astimezone(UTC).date() < created
+    return pull.closed_at.astimezone(UTC).date() < created
 
 
 def list_current_pulls(landing: LandingPolicy, plan: Frontmatter) -> tuple[PullRequest, ...]:

@@ -71,8 +71,8 @@ class Blocking:
 def pull_choice_cases() -> pytest.MarkDecorator:
     landed = create_pull(BASE, number=10)
     closed = create_pull(BASE, number=9, state='CLOSED', merged_at=None)
-    given_up = closed.replace_with(created_at=tell_time(LONG_AGO))
-    since = create_pull(BASE, number=6, state='CLOSED', merged_at=None, created_at=tell_time(1))
+    given_up = closed.replace_with(closed_at=tell_time(LONG_AGO))
+    since = closed.replace_with(created_at=tell_time(LONG_AGO), closed_at=tell_time(1))
     stacked = create_pull(BOTTOM, number=8)
     fork = create_pull(BASE, number=7, is_cross_repository=True)
     choices = (
@@ -83,7 +83,7 @@ def pull_choice_cases() -> pytest.MarkDecorator:
         PullChoice(name='stacked-over-closed', pulls=(closed, stacked), chosen=8),
         PullChoice(name='only-closed', pulls=(closed,), chosen=9),
         PullChoice(name='given-up-before-the-plan', pulls=(given_up,), chosen=None),
-        PullChoice(name='closed-since-the-plan', pulls=(given_up, since), chosen=6),
+        PullChoice(name='closed-since-the-plan', pulls=(since,), chosen=9),
         PullChoice(name='from-a-fork', pulls=(fork,), chosen=None),
     )
     return pytest.mark.parametrize('choice', as_params(choices))

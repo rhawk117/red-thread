@@ -90,6 +90,10 @@ def course_cases() -> pytest.MarkDecorator:
 def worded_prompt_cases() -> pytest.MarkDecorator:
     prompts = {
         'after-a-checkout': f'Run `git checkout --detach a1b2` first. {DISPATCH}{PATH}. Go.',
+        'on-the-line-after-a-checkout': (
+            f'Run `git checkout --detach a1b2` first.\n{DISPATCH}{PATH}. Go.'
+        ),
+        'after-a-code-block': f'Set it up:\n\n```sh\nmake sync\n```\n\n{DISPATCH}{PATH}.',
         'on-a-later-line': f'You build one task.\n{DISPATCH}{PATH}\n',
         'in-backticks': f'{DISPATCH}`{PATH}`.',
         'in-quotes': f'{DISPATCH}"{PATH}".',
@@ -108,6 +112,13 @@ def other_dispatch_cases() -> pytest.MarkDecorator:
         'relative-path': create_dispatch('PreToolUse', f'{DISPATCH}.{PATH}'),
         'prompt-is-no-text': create_dispatch('PreToolUse', ['Do the task']),
         'quoted': create_dispatch('PreToolUse', f'It was told: "{DISPATCH}{PATH}. Go."'),
+        'quoted-after-other-words': create_dispatch(
+            'PreToolUse', f'It was told: "You build one task. {DISPATCH}{PATH}. Go."'
+        ),
+        'in-a-markdown-quote': create_dispatch('PreToolUse', f'Its order:\n\n> {DISPATCH}{PATH}.'),
+        'in-a-code-block': create_dispatch(
+            'PreToolUse', f'Its order:\n\n```text\n{DISPATCH}{PATH}.\n```\n\nCheck it.'
+        ),
         'to-an-agent-that-never-builds': create_dispatch(
             'PreToolUse', f'{DISPATCH}{PATH}', agent='red-thread:peer-review'
         ),
@@ -125,6 +136,11 @@ def wired_event_cases() -> pytest.MarkDecorator:
 def unreadable_input_cases() -> pytest.MarkDecorator:
     texts = {'empty': '', 'not-json': 'no', 'a-list': '[1]', 'input-is-text': '{"tool_input": "a"}'}
     return pytest.mark.parametrize('text', as_labelled_params(texts))
+
+
+def unreadable_line_cases() -> pytest.MarkDecorator:
+    lines = {'nested-deeply': '[' * 200_000, 'a-long-number': '9' * 5_000, 'no-json': '{'}
+    return pytest.mark.parametrize('line', as_labelled_params(lines))
 
 
 @pytest.fixture
@@ -279,6 +295,18 @@ class TestDamagedLogs:
             'returned',
         ]
 
+    @unreadable_line_cases()
+    def test_a_line_that_json_refuses_hides_no_other(
+        self, progress_hook: ProgressHook, tree: BriefedTree, launched: Payload, line: str
+    ) -> None:
+        tree.log.write_text(f'{line}\n', encoding='utf-8')
+
+        progress_hook.send(launched, create_turn('SubagentStop', tree.root))
+
+        _, *lines = tree.log.read_text(encoding='utf-8').splitlines()
+        events = [decode_json(line, dict[str, str])['event'] for line in lines]
+        assert events == ['launched', 'returned']
+
     def test_logs_that_cannot_be_read_hide_no_other(
         self, progress_hook: ProgressHook, tree: BriefedTree, launched: Payload
     ) -> None:
@@ -307,14 +335,23 @@ class TestProgressWiring:
         assert (finished.code, finished.out) == (0, '')
         assert tree.list_events() == ['handed_out']
 
-    def test_an_older_python_the_owner_chose_for_uv_is_not_used(
+    def test_an_older_python_the_owner_chose_for_uv_is_used_for_no_event(
         self, progress_hook: ProgressHook, tree: BriefedTree, brief: Path
     ) -> None:
-        payload = create_dispatch('PreToolUse', write_prompt(brief))
+        prompt = write_prompt(brief)
+        payloads = {
+            'PreToolUse': create_dispatch('PreToolUse', prompt),
+            'PostToolUse': create_dispatch('PostToolUse', prompt, 'async_launched'),
+            'SubagentStop': create_turn('SubagentStop', tree.root),
+            'SubagentStart': create_turn('SubagentStart', tree.root),
+            'PostToolUseFailure': create_dispatch('PostToolUseFailure', prompt),
+        }
 
-        progress_hook.send_as_wired('PreToolUse', payload, UV_PYTHON='3.12')
+        for event, payload in payloads.items():
+            progress_hook.send_as_wired(event, payload, UV_PYTHON='3.12')
 
-        assert tree.list_events() == ['handed_out']
+        assert payloads.keys() == WIRED.keys()
+        assert tree.list_events() == ['handed_out', 'launched', 'returned', 'resumed', 'failed']
 
     @wired_event_cases()
     def test_no_event_waits_for_a_download_of_python(

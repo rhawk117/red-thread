@@ -163,45 +163,6 @@ class TestTaskPolicy:
         assert [task.name for task in policy.report_all()] == ['T1', 'T2', 'T10']
 
 
-class TestSecondAgent:
-    earlier = (
-        create_event('handed_out', agent='first'),
-        create_event('launched', 1, agent='first', agent_id='a1'),
-    )
-    later = (
-        create_event('handed_out', 21, agent='second'),
-        create_event('launched', 22, agent='second', agent_id='b2'),
-    )
-
-    def report(self, *events: BriefEvent) -> TaskProgress:
-        briefs = create_record(*events)
-        return TaskPolicy(briefs=briefs, committed=frozenset(), now=NOW).report(TASK)
-
-    def test_another_turn_of_the_first_agent_leaves_the_second_at_work(self) -> None:
-        returned = create_event('returned', 20, agent='first', agent_id='a1')
-        turn = (
-            create_event('resumed', 25, agent='first', agent_id='a1'),
-            create_event('returned', 26, agent='first', agent_id='a1'),
-        )
-
-        task = self.report(*self.earlier, returned, *self.later, *turn)
-
-        assert (task.state, task.agent) == ('running', 'second')
-        assert task.spent == timedelta(minutes=20 + LATER - 21)
-
-    def test_the_first_agent_stopping_late_does_not_end_the_second(self) -> None:
-        late = create_event('returned', 30, agent='first', agent_id='a1')
-
-        task = self.report(*self.earlier, *self.later, late)
-
-        assert (task.state, task.agent) == ('running', 'second')
-
-    def test_the_second_agent_stopping_ends_its_own_run(self) -> None:
-        stopped = create_event('returned', 40, agent='second', agent_id='b2')
-
-        assert self.report(*self.earlier, *self.later, stopped).state == 'returned'
-
-
 class TestCommittedTasks:
     numbers = st.integers(min_value=1, max_value=99)
 

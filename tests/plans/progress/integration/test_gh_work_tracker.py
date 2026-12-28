@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import pytest
+from red_thread_plans.issues.domain import MergeCommit
 from red_thread_plans.issues.errors import GhFailedError
 from red_thread_plans.issues.store import GhIssueTracker
 from red_thread_plans.progress.policy import name_committed_tasks
@@ -47,6 +48,16 @@ class TestGhWorkTracker:
             ('a1', AUTHORED_AT)
         ]
         assert name_committed_tasks(map(create_pulled_commit, pull.commits)) == {'T1', 'T2'}
+
+    def test_a_pull_request_says_when_it_was_closed_and_what_it_was_merged_as(
+        self, hub: FakeHub, tracker: GhWorkTracker
+    ) -> None:
+        hub.add_pull(Pull(branch=BRANCH, base='main', merge='c3'))
+
+        (pull,) = tracker.list_pulls(BRANCH)
+
+        assert pull.closed_at == pull.merged_at == datetime(2026, 12, 1, 10, tzinfo=UTC)
+        assert pull.merge_commit == MergeCommit(oid='c3')
 
     def test_every_pushed_branch_is_listed_by_its_name(
         self, hub: FakeHub, tracker: GhWorkTracker

@@ -98,12 +98,18 @@ class PullCommit(DTO, frozen=True, kw_only=True, gc=False, rename='camel'):
         return f'{self.message_headline}\n{self.message_body}'
 
 
+class MergeCommit(DTO, frozen=True, kw_only=True, gc=False):
+    oid: str
+
+
 class PullRequest(DTO, frozen=True, kw_only=True, gc=False, rename='camel'):
     url: str
     state: PullState
     base_ref_name: str
     created_at: datetime | None = None
+    closed_at: datetime | None = None
     merged_at: datetime | None = None
+    merge_commit: MergeCommit | None = None
     is_draft: bool = False
     is_cross_repository: bool = False
     commits: tuple[PullCommit, ...] = ()

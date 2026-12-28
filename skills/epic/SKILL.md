@@ -93,11 +93,16 @@ The owner sees neither tool output nor your thinking. What a step tells you to s
 For the owner who asks how far the epic is, run `EPICS status` and put the table it prints in a message of yours, because on a phone they can open no file. Give the path of `status.html` once, for the machine you run on. After the table, name what they can act on, and nothing the table says already:
 
 - A ticket that merged: run `EPICS close --epic 'EPIC'`, which only prints. When it has a command or a note for that ticket, offer step 11.
-- A ticket that is ready to start: give its commands, as in step 10. When `EPICS close` still names the ticket below it, do step 11 first, to its last publish: until then the issue names the merged branch as its base.
+- A ticket that is ready to start: give its commands, as in step 10. When the ticket below it has merged, look first whether its issue names the new base: run `EPICS publish --epic 'EPIC'` as well, which only prints too. When publish has a command for the ticket, or close has one for the ticket below, leave the start commands out and offer step 11, to its last publish: until then the issue names the merged branch as its base. While the ticket below is still in review, its branch is the base, and the issue is right as it is.
 - A ticket closed without merging: ask what became of the work.
 - A brief that failed, or that returned and was not committed: the session that builds the ticket has it. Name the ticket and the brief.
 
-When `EPICS status` refuses EPIC with a fault, a revision was left unfinished. With an `EPIC.accepted` beside it, run `EPICS status --epic 'EPIC.accepted'`, which shows the work on the cut the owner accepted. Give that table, then name the fault and offer to finish or undo the revision.
+Close and publish refuse an epic that is a draft or has no issue. For a draft, say that closing a ticket, and starting the one above a merged one, wait until the revision is finished or undone. For an epic without an issue, offer step 9.
+
+When `EPICS status` refuses EPIC with a fault, name the fault and read `status` in its frontmatter:
+
+- `draft`, with an `EPIC.accepted` beside it: a revision was left unfinished. Run `EPICS status --epic 'EPIC.accepted'`, give its table as the work on the cut the owner accepted, and offer to finish or undo the revision. When that file is refused as well, the fault is in a plan or a case, so go on as below.
+- Anything else: offer to mend what the fault names, and run status again once it is mended. Leave an `EPIC.accepted` alone here: beside an accepted EPIC it holds an older cut, and putting it back would undo what the owner accepted since.
 
 The times come from what was recorded, so say what they leave out when the owner draws a conclusion from one. A pull request that began as a draft counts as in review from the day it was opened. Without a log of its briefs, a ticket counts as building from its first commit. The log is written on the machine a brief was handed out on, so a ticket built in the cloud has no rows for its briefs. A brief whose agent was stopped, or whose dispatch was refused, stays `running` or `handed out` until it is handed out again. One whose session waits for the agent, as `claude -p` does, stays `handed out` until the agent is done.
 

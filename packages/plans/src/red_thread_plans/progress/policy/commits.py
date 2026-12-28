@@ -2,19 +2,36 @@
 
 from dataclasses import dataclass
 from datetime import UTC
+from functools import reduce
 from itertools import chain
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from datetime import datetime
 
     from red_thread_plans.epics.domain import EpicTicket
     from red_thread_plans.epics.policy import WorktreeStack
+    from red_thread_plans.issues.domain import PullRequest
     from red_thread_plans.issues.policy import LandingPolicy
     from red_thread_plans.progress.domain import Commit
 
 type Commits = tuple[Commit, ...]
+
+
+def find_merge(held: Commits, pull: PullRequest) -> Commit | None:
+    if pull.merge_commit is None:
+        return None
+    return next((commit for commit in held if commit.sha == pull.merge_commit.oid), None)
+
+
+def leave_out_merged(held: Commits, pull: PullRequest) -> Commits:
+    merge = find_merge(held, pull)
+    dates = frozenset(commit.authored_date for commit in pull.commits)
+    if merge is None or merge.authored_at in dates:
+        return tuple(commit for commit in held if commit.authored_at not in dates)
+
+    brought = frozenset((merge.sha, *(commit.oid for commit in pull.commits)))
+    return tuple(commit for commit in held if commit.sha not in brought)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -23,28 +40,21 @@ class CommitPolicy:
     landing: LandingPolicy
     commits: Mapping[str, Commits]
 
-    def list_branches_below(self, ticket: EpicTicket) -> frozenset[str]:
-        plans = (self.stack.plans.get(lower.slug) for lower in self.stack.list_lower(ticket))
-        return frozenset(plan.work_branch for plan in plans if plan is not None)
-
-    def list_times_merged_below(self, ticket: EpicTicket) -> frozenset[datetime]:
+    def find_branch(self, ticket: EpicTicket) -> str | None:
         plan = self.stack.plans.get(ticket.slug)
-        if plan is None:
-            return frozenset()
+        return None if plan is None else plan.work_branch
 
-        below = self.list_branches_below(ticket)
-        merged = (
-            pull.commits
-            for pull in self.landing.list_own(plan.work_branch)
-            if pull.merged_at is not None and pull.base_ref_name in below
+    def list_merged_into(self, ticket: EpicTicket) -> tuple[PullRequest, ...]:
+        target = self.find_branch(ticket)
+        branches = filter(None, map(self.find_branch, self.stack.list_upper(ticket)))
+        pulls = chain.from_iterable(map(self.landing.list_own, branches))
+        return tuple(
+            pull for pull in pulls if pull.merged_at is not None and pull.base_ref_name == target
         )
-        return frozenset(commit.authored_date for commit in chain.from_iterable(merged))
 
     def list_held(self, ticket: EpicTicket) -> Commits:
-        upper = map(self.list_times_merged_below, self.stack.list_upper(ticket))
-        taken_in = frozenset(chain.from_iterable(upper))
         held = self.commits.get(ticket.slug, ())
-        return tuple(commit for commit in held if commit.authored_at not in taken_in)
+        return reduce(leave_out_merged, self.list_merged_into(ticket), held)
 
     def list_own(self, ticket: EpicTicket) -> Commits:
         plan = self.stack.plans.get(ticket.slug)

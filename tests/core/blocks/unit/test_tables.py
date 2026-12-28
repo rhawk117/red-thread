@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from hypothesis import example, given
 from hypothesis import strategies as st
 from red_thread_core.documents import Table, TableRow, Text, parse_line
+from red_thread_core.packaged import read_asset
 
 from tests.core.writers.reading import read_markdown
 
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
 
 HEADERS = ('Ticket', 'Status')
 CELL = re.compile(r'(?:\\.|[^|\\])+')
+WRAPPER = re.compile(r'<div class="([^"]+)">\s*<table>')
 PIPE = r'\|'
 
 
@@ -43,6 +45,14 @@ class TestTable:
 
     def test_a_row_without_a_tone_carries_none(self) -> None:
         assert 'data-tone' not in render(create_table(('cap', 'waiting')))
+
+    def test_the_stylesheet_styles_the_table_and_the_tone_of_its_rows(self) -> None:
+        named = WRAPPER.match(render(create_table(('cap', ''), tone='good')))
+
+        assert named is not None
+        styles = read_asset('tailwind.css')
+        assert f'.{named[1]} > table {{' in styles
+        assert f'.{named[1]} td:first-child::before {{' in styles
 
     def test_html_shows_the_text_of_a_cell_as_text(self) -> None:
         assert '<td>&lt;b&gt;</td>' in render(create_table(('<b>', '')))

@@ -8,6 +8,7 @@ from red_thread_plans.issues.domain import (
     IssueDraft,
     IssueLink,
     IssueLinks,
+    MergeCommit,
     PullRequest,
     TrackedIssue,
 )
@@ -81,6 +82,8 @@ def create_pull(
     merged_at: datetime | None = MERGED_AT,
     is_cross_repository: bool = False,
     created_at: datetime | None = None,
+    closed_at: datetime | None = None,
+    merge: str | None = None,
     is_draft: bool = False,
     commits: tuple[PullCommit, ...] = (),
 ) -> PullRequest:
@@ -91,6 +94,8 @@ def create_pull(
         merged_at=merged_at,
         is_cross_repository=is_cross_repository,
         created_at=created_at,
+        closed_at=closed_at,
+        merge_commit=None if merge is None else MergeCommit(oid=merge),
         is_draft=is_draft,
         commits=commits,
     )

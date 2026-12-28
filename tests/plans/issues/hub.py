@@ -42,6 +42,8 @@ class Pull(DTO, frozen=True, kw_only=True, gc=False):
     state: str = 'MERGED'
     created_at: str = '2026-12-01T09:00:00Z'
     merged_at: str | None = '2026-12-01T10:00:00Z'
+    closed_at: str | None = None
+    merge: str | None = None
     is_draft: bool = False
     is_cross_repository: bool = False
     commits: tuple[HubCommit, ...] = ()
@@ -87,7 +89,9 @@ class FakeHub:
             'headRefName': pull.branch,
             'baseRefName': pull.base,
             'createdAt': pull.created_at,
+            'closedAt': pull.closed_at or pull.merged_at,
             'mergedAt': pull.merged_at,
+            'mergeCommit': None if pull.merge is None else {'oid': pull.merge},
             'isDraft': pull.is_draft,
             'isCrossRepository': pull.is_cross_repository,
             'commits': [commit.shown for commit in pull.commits],
