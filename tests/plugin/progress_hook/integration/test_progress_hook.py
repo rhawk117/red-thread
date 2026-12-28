@@ -120,7 +120,7 @@ def other_dispatch_cases() -> pytest.MarkDecorator:
             'PreToolUse', f'Its order:\n\n```text\n{DISPATCH}{PATH}.\n```\n\nCheck it.'
         ),
         'to-an-agent-that-never-builds': create_dispatch(
-            'PreToolUse', f'{DISPATCH}{PATH}', agent='red-thread:peer-review'
+            'PreToolUse', f'{DISPATCH}{PATH}', agent='red-thread:devils-advocate'
         ),
         'by-an-agent': {**by_an_agent, 'agent_id': 'a9'},
         'another-event': create_dispatch('Notification', f'{DISPATCH}{PATH}'),

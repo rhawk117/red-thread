@@ -33,7 +33,7 @@ def create_teams() -> dict[str, tuple[str, ...]]:
         'swarm:code-lens': (),
         'swarm:web-head': (),
         'swarm:lab-rat': (),
-        'peer-review': (),
+        'devils-advocate': (),
         'blueprint': (),
         'matchmaker': (),
     }

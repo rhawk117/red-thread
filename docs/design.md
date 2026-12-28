@@ -68,7 +68,7 @@ primary     target, thread list, your decisions    holds the rendered board, nev
 | lens scout | `agents/swarm/code-lens.md` | `claude-haiku-5-5` | 6,000 tokens of navigate output, read-only |
 | web scout | `agents/swarm/web-head.md` | `claude-haiku-5-5` | five tool calls, read-only |
 | lab scout | `agents/swarm/lab-rat.md` | `claude-sonnet-5-6` | one experiment per dispatch, in a git worktree |
-| skeptic | `agents/peer-review.md` | `claude-sonnet-5-6` | receives claims and citations, never the reasoning; read-only |
+| skeptic | `agents/devils-advocate.md` | `claude-sonnet-5-6` | receives claims and citations, never the reasoning; read-only |
 | drafter | `agents/blueprint.md` | `claude-opus-5-6` | the public surface of one ticket, checked in a git worktree that is thrown away; only when the owner asks |
 | router | `agents/matchmaker.md` | `claude-sonnet-5-6` | one agent per brief, picked from the files of the installed agents; read-only |
 
@@ -357,7 +357,7 @@ All scouts share one report contract, already used by `code-sense` and `web-head
 | `code-lens` (lens scout) | new: the `code-sense` contract over the navigate verbs `map`, `find` and `slice`, with a budget of tool output in place of five calls (section 8) |
 | `web-head` | the brief gains today's date. Since 2026-12-25 it also reads issues and pull requests of other projects; those of the repository under investigation stay with `code-sense`. A page without a version of its own counts as VERIFIED when the quoted sentence names the version or the answer does not depend on one |
 | `lab-rat` (lab scout, was `research-cell`) | new: one experiment per dispatch in a worktree, returns the command and its output. A script that needs a directory makes a temporary one with `tempfile.TemporaryDirectory()` and removes it at the end (2026-12-25), because the caller runs a copy of the script from another checkout. It is the one exception to keeping every scratch file in the worktree |
-| `peer-review` (skeptic) | new: tries to break each claim from its citation alone, against a four-question rubric. It is read-only, so the primary records its verdicts. When `check` lists a changed citation, that is the result for that claim; any other fault in the case stops the review |
+| `devils-advocate` (skeptic) | new: tries to break each claim from its citation alone, against a four-question rubric. It is read-only, so the primary records its verdicts. When `check` lists a changed citation, that is the result for that claim; any other fault in the case stops the review |
 
 Every agent file is rewritten against section 10 before it ships.
 
@@ -413,7 +413,7 @@ The strongest competitor is no tool. In the agentlens 0.2.0 evaluation (agentlen
 
 - `init` does not look for the tool, the board header does not show it and a lead's brief does not mention it. The case file has no `navigation_tool` field.
 - `code-lens` runs only `bin/redthread-navigate` (named in the briefing as NAVIGATE) and `rg`, with a budget of 6,000 tokens of output a question. The primary or a lead, through `skills/investigate/SKILL.md`, sends it questions about the structure of code in the six languages. Questions about behavior still go to `code-sense`.
-- `skills/agents/navigate` holds how to use navigate: the commands, addresses, output, recipes for common asks and every refusal with its next step. It is preloaded through the `skills` field into `code-lens`, `code-sense`, `lab-rat`, `peer-review` and `blueprint`, and each of them gets NAVIGATE in its brief. `code-lens` runs only navigate and `rg`; the other four use navigate first for structure in the six languages and keep their own tools for the rest.
+- `skills/agents/navigate` holds how to use navigate: the commands, addresses, output, recipes for common asks and every refusal with its next step. It is preloaded through the `skills` field into `code-lens`, `code-sense`, `lab-rat`, `devils-advocate` and `blueprint`, and each of them gets NAVIGATE in its brief. `code-lens` runs only navigate and `rg`; the other four use navigate first for structure in the six languages and keep their own tools for the rest.
 - `map` prints each symbol's signature line and `find` prints each definition's address, kind and span with no line text, so the scout cites only lines it saw in `slice` or `rg -n` output.
 
 ### Why not the other routes
@@ -1095,6 +1095,16 @@ The owner found `distill` a bad name and chose `debrief` in a dialog, over `writ
 | The word brief | it now sits close to `kick-off`'s briefs and to the `brief` lens, which the owner was told before choosing. The skill's `when_to_use` sends the briefs of a ticket to `kick-off` |
 | The old name | it has no alias, because no version has been released. The dated entries of this file keep it, because they record what was built under that name |
 
+### 2026-12-28: peer-review renamed to devils-advocate
+
+The owner asked for the name, which says what the agent does: it tries to break a claim, and its caller does not argue the case to it.
+
+| Subject | Choice |
+| --- | --- |
+| What changed | the agent file, its place in the roster, the name it is dispatched by (`red-thread:devils-advocate`) and every text that names it. Its model, tools, briefings, rubric and verdicts are the same |
+| The apostrophe | left out, because an agent's name holds only lowercase letters and hyphens |
+| The old name | the dated entries of this file keep it, as they keep `distill` |
+
 ## 13. Planning
 
 **Changed 2026-11-26** (section 12, "one ticket per plan, in Markdown"): a plan is now the Markdown plan of one ticket, `.red-thread/tickets/<plan-id>/plan.md`, started by `redthread-plan init` and checked by `redthread-plan check`. "The plan file" below describes it. The JSON plan record, its revisions, the plan page, worktrees and stacks in a plan, and the board's links to plans described further down are superseded, and their code is gone. They stay here as the record of what was built.
@@ -1124,7 +1134,7 @@ red-thread ends at a published ticket and its briefs. The implementation plugin 
 
 | Artifact | Record | The owner reads | Read by |
 | --- | --- | --- | --- |
-| Plan | `.red-thread/tickets/<plan-id>/plan.md`, one Markdown file per ticket, edited in place, beside the cases it rests on (changed 2026-11-26; until then `.red-thread/plans/<plan-id>/r<n>.json`) | the file itself | the owner and `peer-review` |
+| Plan | `.red-thread/tickets/<plan-id>/plan.md`, one Markdown file per ticket, edited in place, beside the cases it rests on (changed 2026-11-26; until then `.red-thread/plans/<plan-id>/r<n>.json`) | the file itself | the owner and `devils-advocate` |
 | Epic | `.red-thread/epics/<epic-id>/epic.md`, published as a parent issue | the file at the gate, then the issue and GitHub's sub-issue progress | the retrospective |
 | Ticket | a sub-issue, or an issue of its own for a plan with no epic: prose, then one fenced YAML block under a `red-thread ticket v1` summary | the issue | the implementation plugin, through `gh issue view` |
 | Brief | `.red-thread/briefs/<plan-id>/T<n>.md` in the ticket's worktree: YAML frontmatter, then the body | the message at the gate of `kick-off` | the subagent the brief names |
@@ -1202,9 +1212,9 @@ The dialog offers only handlings a senior engineer could pick, states the cost o
 
 ### Review
 
-Optional, asked at step 5. One `peer-review` pass in a fresh context that gets the plan and the rendered case, not the conversation. It checks that each criterion follows from the findings that require it, that no decision is left without a ticket, that worktrees do not collide, and what the plan assumes without evidence. A finding without a finding id or a `path:line` is dropped. The owner picks which findings change the plan. There is one pass and no debate round.
+Optional, asked at step 5. One `devils-advocate` pass in a fresh context that gets the plan and the rendered case, not the conversation. It checks that each criterion follows from the findings that require it, that no decision is left without a ticket, that worktrees do not collide, and what the plan assumes without evidence. A finding without a finding id or a `path:line` is dropped. The owner picks which findings change the plan. There is one pass and no debate round.
 
-**Built 2026-11-26:** `peer-review` takes a plan briefing, PLAN (the draft file) and CASES (one alias and case directory per line) in place of CASE and CONCLUSION, and returns a table of findings, each with its place in the plan, its check and its evidence. Its collision check looks for a dependency between worktrees that own different files, such as a shared interface, because the script already refuses two worktrees that own the same path.
+**Built 2026-11-26:** `devils-advocate` takes a plan briefing, PLAN (the draft file) and CASES (one alias and case directory per line) in place of CASE and CONCLUSION, and returns a table of findings, each with its place in the plan, its check and its evidence. Its collision check looks for a dependency between worktrees that own different files, such as a shared interface, because the script already refuses two worktrees that own the same path.
 
 **Changed 2026-11-26** (section 12, "game-plan, the review before the risks"): the review runs before the risk dialog, on a draft whose `risks` are empty, and a fifth check, Risks, names the plan's risks with a signal, the tickets and the evidence of each, in a second table. `risk-register` starts from those risks in the reviewer's words, so the risks are defined by a party that did not write the plan. The review stays optional, and the skill asks every run.
 
@@ -1212,7 +1222,7 @@ Optional, asked at step 5. One `peer-review` pass in a fresh context that gets t
 
 **Changed 2026-12-25**: for the ticket of an epic the reviewer reads `epic.md` as well, from EPIC in the briefing or from the plan's `epic`, so that it can tell work another ticket does from work the plan forgot.
 
-**Built 2026-12-28** (section 12, "the review of an epic"): the cut of an epic can be reviewed as well. `peer-review` takes EPIC and CASES without a PLAN and checks that each ticket follows from its findings, that every decision is delivered or left out by name, that the worktrees can be built at the same time, that the repository passes after each ticket of a stack, and that each ticket owns the files its work has to change. The `epic` skill offers it before the gate.
+**Built 2026-12-28** (section 12, "the review of an epic"): the cut of an epic can be reviewed as well. `devils-advocate` takes EPIC and CASES without a PLAN and checks that each ticket follows from its findings, that every decision is delivered or left out by name, that the worktrees can be built at the same time, that the repository passes after each ticket of a stack, and that each ticket owns the files its work has to change. The `epic` skill offers it before the gate.
 
 ### Course correction
 

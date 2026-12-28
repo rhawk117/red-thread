@@ -177,7 +177,7 @@ The skills dispatch these for you. Each has one job, and a hook refuses a red-th
 | `web-head` | Haiku 5.5 | reads official docs, changelogs and upstream issues |
 | `lab-rat` | Sonnet 5.6 | runs one experiment on one hypothesis, in a worktree of its own |
 | `research-lead` | Sonnet 5.6 | runs one thread of a case that splits into several |
-| `peer-review` | Sonnet 5.6 | opens each citation and tries to break each claim, without being told how the case got there |
+| `devils-advocate` | Sonnet 5.6 | opens each citation and tries to break each claim, without being told how the case got there |
 | `blueprint` | Opus 5.6 | drafts and type-checks the interface of a planned ticket in a throwaway worktree |
 | `matchmaker` | Sonnet 5.6 | picks an installed agent for each brief |
 

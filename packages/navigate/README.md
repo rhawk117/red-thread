@@ -6,7 +6,7 @@ The package depends on `red-thread-core`, which reads its vendored queries from 
 
 ## Who uses it
 
-The `code-lens` scout runs only this tool and `rg`, with a budget of 6,000 tokens of output per question. `code-sense`, `lab-rat`, `peer-review` and `blueprint` reach for it first on structure questions in the six languages and keep their own tools for the rest. The `skills/agents/navigate` skill is preloaded into all five and covers the commands, addresses, recipes and refusals.
+The `code-lens` scout runs only this tool and `rg`, with a budget of 6,000 tokens of output per question. `code-sense`, `lab-rat`, `devils-advocate` and `blueprint` reach for it first on structure questions in the six languages and keep their own tools for the rest. The `skills/agents/navigate` skill is preloaded into all five and covers the commands, addresses, recipes and refusals.
 
 The agents call it through `bin/redthread-navigate`, which starts it the same way `bin/redthread-casefile` starts the case file:
 
