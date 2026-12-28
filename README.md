@@ -84,7 +84,7 @@ claude --plugin-dir ~/red-thread
 | Claude Code | running the skills, agents and hooks |
 | [uv](https://docs.astral.sh/uv/) | the plugin's scripts. It fetches Python 3.14 and their dependencies on the first run, and installs nothing into your project |
 | git | commits, worktrees and the local exclude file |
-| [GitHub CLI](https://cli.github.com/) 2.94 or later, logged in with `gh auth login` | publishing and closing plans and epics, reading the ticket that `kick-off` starts, filing a distilled issue, and letting the scouts read issues, pull requests and CI logs. The rest works without it |
+| [GitHub CLI](https://cli.github.com/) 2.94 or later, logged in with `gh auth login` | publishing and closing plans and epics, reading the ticket that `kick-off` starts, filing an issue with `debrief`, and letting the scouts read issues, pull requests and CI logs. The rest works without it |
 
 A command you type runs at once. When Claude loads one of these skills by itself, Claude Code may ask you first. A `Skill(...)` allow rule in `/permissions` skips that question ([how to write one](https://code.claude.com/docs/en/skills)).
 
@@ -111,7 +111,7 @@ flowchart LR
     ask["Your question"] --> scouts["Scouts bring<br>cited facts"]
     scouts --> gate{"You decide"}
     gate -->|dig further| scouts
-    gate -->|enough| distill["distill<br>a write-up"]
+    gate -->|enough| debrief["debrief<br>a write-up"]
     gate -->|enough| plan["game-plan or epic<br>GitHub issues"]
     plan --> kick["kick-off<br>briefs for agents"]
 ```
@@ -119,7 +119,7 @@ flowchart LR
 1. **Frame.** `investigate` agrees three things with you: the target, the kind of case (`root-cause`, `claim`, `research` or `survey`) and the bar the answer must meet.
 2. **Research.** Each round sends scouts for facts and writes what they find into `.red-thread/<case-id>/`.
 3. **Gate.** You see what is known, what is still open and what another round would change. Then you steer.
-4. **Distill.** `distill` turns the case into a brief, a GitHub issue, a handoff or a report. A script assembles it from the case file, so every line keeps its citation.
+4. **Debrief.** `debrief` turns the case into a brief, a GitHub issue, a handoff or a report. A script assembles it from the case file, so every line keeps its citation.
 5. **Plan.** `game-plan` writes the plan of one ticket, and `epic` cuts larger work into several. With your approval both become GitHub issues that a plain Claude Code session can build from.
 6. **Kick off.** `kick-off` reads a ticket back from its issue, cuts it into briefs against the code as it is now, and picks one of your installed agents for each.
 
@@ -131,7 +131,7 @@ You can stop after any step. Plenty of questions only need the first three.
 | --- | --- |
 | `/red-thread:investigate` | you want to understand something before you change it |
 | `/red-thread:debug` | something is broken and you want it working |
-| `/red-thread:distill` | a case is done and somebody else has to read it |
+| `/red-thread:debrief` | a case is done and somebody else has to read it |
 | `/red-thread:game-plan` | a case holds what you need and the work fits one ticket |
 | `/red-thread:epic` | the work is more than one pull request, or you want to know how far it is |
 | `/red-thread:kick-off` | a published ticket is about to be built |
@@ -217,7 +217,7 @@ make quality   # every hook, then the tests of CI's quality job
 | `hooks/roster.py` | denies a red-thread agent's dispatch outside its roster |
 | `hooks/progress.py` | logs, beside a brief, when it is handed out and when its agent starts and stops |
 | `packages/core` | what the other packages share: the page and its writers, redaction, the file formats and the command-line scaffolding |
-| `packages/casefile` | creates, checks and renders a case file, and writes the outputs of `distill`: `init`, `check`, `render` and `export` |
+| `packages/casefile` | creates, checks and renders a case file, and writes the outputs of `debrief`: `init`, `check`, `render` and `export` |
 | `packages/plans` | starts and checks a plan, an epic or a brief, writes the issue bodies and prints the `gh` commands. For an epic, `status` and `watch` show how far each ticket is |
 | `packages/navigate` | code navigation for `code-lens`: `map`, `find` and `slice` over six languages |
 | `bin/` | how the skills and agents run those packages, without installing anything into your project: `redthread-casefile`, `redthread-plan`, `redthread-epic`, `redthread-brief` and `redthread-navigate` |

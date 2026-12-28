@@ -1,5 +1,5 @@
 ---
-name: distill
+name: debrief
 argument-hint: '[brief|issue|handoff|report]'
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/redthread-casefile *)
@@ -10,14 +10,14 @@ description: >-
   file script assembles the output from the ledger, so every line is a finding's own words with its
   citation; you choose and rank what goes in.
 when_to_use: >-
-  Use after an investigation, or when the user says "write this up", "make a brief for the next
-  session", "hand this off", "create an issue from what we found", "open a GitHub issue for this",
+  Use after an investigation, or when the user says "write this up", "debrief me", "make a brief for
+  the next session", "hand this off", "create an issue from what we found", "open a GitHub issue for this",
   "give me a report on the root cause", or "summarize the research so we can plan". Also use with
   no case open, to turn this conversation's findings into a case first. Not for finding out more
-  (that is investigate).
+  (that is investigate), and not for the briefs of a ticket (that is kick-off).
 ---
 
-# Distill
+# Debrief
 
 You turn a case file into one output for one reader. You choose which findings go in and in what order. The script writes every line from the ledger. The only prose you write is a title and a goal, because a summary written from memory drifts from the record and the reader cannot tell where.
 

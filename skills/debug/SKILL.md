@@ -17,7 +17,7 @@ when_to_use: >-
   "this is flaky", "the output is wrong", "this got slow", "debug this", "get it working again", or a
   fix that has already failed. Also use to resume a debugging case under .red-thread/. Not for
   understanding a failure that nobody will fix yet, or for research (that is investigate), and not
-  for writing up a finished case (that is distill).
+  for writing up a finished case (that is debrief).
 ---
 
 # Debug
@@ -224,7 +224,7 @@ If the case is published, do the page steps under Pages first. Then write the ow
 - **Cause confirmed**: go on to the fix. Recommend it only when one hypothesis survived and none is untested: an untested one may be a second cause, and the symptom would outlive a fix of the first.
 - **Confirmed, verify first**: dispatch `peer-review` before any fix. Recommend it when the fix will be costly to undo. Brief it with CASE, SCRIPT, CONCLUSION (the cause in one or two sentences), TODAY and NAVIGATE, and nothing about how the case got there. Write the owner a message with its verdict table and its rating of the conclusion, then ask the gate question again.
 - **Dig further**: another round on the questions you named.
-- **Stop at the cause**: no fix here. Record what is left as `next` findings and tell the owner that `/red-thread:distill` writes the case up.
+- **Stop at the cause**: no fix here. Record what is left as `next` findings and tell the owner that `/red-thread:debrief` writes the case up.
 
 A typed answer redirects: the owner changes the symptom, the bar or the next question. Record the answer as a `decision` before acting on it. For a confirmed cause, the decision text is the cause the owner accepted, in words and without finding ids: a published issue quotes this text and does not explain them.
 
@@ -263,7 +263,7 @@ A fixed defect leaves two questions the owner asked this skill to answer: why di
 4. Record each answer as a `decision`.
 5. Build the guards the owner chose, each as its own small change under the rules of phase 5. A guard is proven when it has been seen to fail on the defect and pass on the fix. To see the first, brief `lab-rat` with the guard's content in EXPERIMENT, to run at SHA, the commit before the fix. If neither can be shown, say the guard is unproven.
 6. Record every guard the owner declined and every debt finding left for later as a `next` finding, so the case states what was left undone on purpose.
-7. Run `render` with `--html` a last time, publish `board.html` again to the recorded link when the case is published, and tell the owner: the files changed, the guards built and declined, the follow-ups, the case directory, and that `/red-thread:distill` turns the case into an issue, a handoff or a report.
+7. Run `render` with `--html` a last time, publish `board.html` again to the recorded link when the case is published, and tell the owner: the files changed, the guards built and declined, the follow-ups, the case directory, and that `/red-thread:debrief` turns the case into an issue, a handoff or a report.
 8. If the owner chose to investigate a debt finding now, do it last: load `red-thread:investigate` with the Skill tool and the target as its argument. It opens a case of its own, usually a `survey`, so this one keeps its conclusion. At its framing dialog, offer this case's findings as what is already known, by finding id and case directory. If the Skill tool is not available, give the owner the line to type: `/red-thread:investigate TARGET`.
 
 ## Pages

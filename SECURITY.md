@@ -84,7 +84,7 @@ Plans live in `.red-thread/tickets/` and epics in `.red-thread/epics/`, under th
 
 `redthread-epic status` and `redthread-epic watch` read issues, pull requests, branches and commits through `gh` and write `status.html` and `status.json` beside the epic. The titles in the page go through the same secret patterns. Neither file leaves the machine, and neither command changes anything on GitHub. The page loads the same stylesheet build and diagram library from cdnjs as the board, and loads itself again every minute while it is open.
 
-An issue filed from a case with `distill` is different. It quotes findings too, and `export` replaces the known secret patterns in the file that becomes its body. The session types the title and runs `gh issue create` itself, after the owner approves. No script checks that title, so read it before you approve.
+An issue filed from a case with `debrief` is different. It quotes findings too, and `export` replaces the known secret patterns in the file that becomes its body. The session types the title and runs `gh issue create` itself, after the owner approves. No script checks that title, so read it before you approve.
 
 ## Guidance for users
 

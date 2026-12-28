@@ -6,7 +6,7 @@ It depends on msgspec, which decodes the frontmatter and each finding's YAML blo
 
 ## Who uses it
 
-The `investigate` and `distill` skills call it through `bin/redthread-casefile`, and so do the agents: `research-lead` appends its rounds to its own thread file and runs `check` until it passes, and `peer-review` runs `render` and `check` to test a conclusion against the record. The `debug`, `game-plan`, `epic`, `cross-examine` and `course-correction` skills append to `case.md` the same way. The launcher runs:
+The `investigate` and `debrief` skills call it through `bin/redthread-casefile`, and so do the agents: `research-lead` appends its rounds to its own thread file and runs `check` until it passes, and `peer-review` runs `render` and `check` to test a conclusion against the record. The `debug`, `game-plan`, `epic`, `cross-examine` and `course-correction` skills append to `case.md` the same way. The launcher runs:
 
 ```sh
 uv run --no-config --no-project --python 3.14 --with-editable <plugin>/packages/casefile -- python -P -m red_thread_casefile "$@"

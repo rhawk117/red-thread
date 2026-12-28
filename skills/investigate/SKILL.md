@@ -16,7 +16,7 @@ when_to_use: >-
   in", "look into", or when a plan or a ticket depends on a fact that no case holds yet, also when
   one lookup would answer it. Also use to resume a case that already exists under .red-thread/. Not
   for making the change itself, not for a failure the user wants fixed now (that is debug), and not
-  for writing up a finished case (that is distill).
+  for writing up a finished case (that is debrief).
 ---
 
 # Investigate
@@ -196,7 +196,7 @@ Steps 1 and 2 are for a published case. They need a tool that publishes an HTML 
 
 Then:
 
-- Sufficient: tell the owner the case directory and that `/red-thread:distill` turns it into a brief, an issue, a handoff or a report. Tell them too that git ignores `.red-thread/` on purpose, and the outputs in it: they share the result by sending or posting a brief, an issue or a report, and a handoff only together with the case directory. Stop.
+- Sufficient: tell the owner the case directory and that `/red-thread:debrief` turns it into a brief, an issue, a handoff or a report. Tell them too that git ignores `.red-thread/` on purpose, and the outputs in it: they share the result by sending or posting a brief, an issue or a report, and a handoff only together with the case directory. Stop.
 - Sufficient, verify first: brief `peer-review` with CASE, SCRIPT, CONCLUSION (the one or two sentences the owner is about to accept), TODAY, NAVIGATE, and nothing about how the case got there, because a reviewer who hears the argument checks the argument instead of the evidence. Write the owner a message with its verdict table and its rating of the conclusion, then ask the gate question again. Retire a BROKEN or WEAKENED claim only after the owner agrees: write an `open` finding that states what the review found, with the claim's finding id in `supersedes`.
 - Dig further: the next round.
 - Stop here: record what is left as `next` findings, one per step, so whoever resumes the case knows where to start. Stop.

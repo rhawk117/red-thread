@@ -20,7 +20,7 @@ when_to_use: >-
   work here", "revise the plan", "publish the plan", "close the ticket". Also use to revise a plan
   already under .red-thread/tickets/, or to plan one ticket of an epic. Not for work of several
   tickets (that is epic), not for finding out more (that is investigate), not for a single write-up
-  (that is distill), and not for doing the work.
+  (that is debrief), and not for doing the work.
 ---
 
 # Game plan

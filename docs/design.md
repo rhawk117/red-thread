@@ -273,7 +273,7 @@ Routes not chosen:
 
 **Changed 2026-11-25:** a third user-facing skill, `debug`, takes a failure to a fix. It keeps its record in a `root-cause` case and hands technical debt back to `investigate` (section 12).
 
-**Changed since:** the owner can call eight skills: `investigate`, `distill`, `debug`, `cross-examine`, `game-plan`, `course-correction`, `epic` and `kick-off`. Section 12 records when each was added, and section 13 describes the last four with planning.
+**Changed since:** the owner can call eight skills: `investigate`, `debrief` (called `distill` until 2026-12-28), `debug`, `cross-examine`, `game-plan`, `course-correction`, `epic` and `kick-off`. Section 12 records when each was added, and section 13 describes the last four with planning.
 
 ### Round zero
 
@@ -312,9 +312,9 @@ Choices: **sufficient**, **sufficient, verify first** (runs the skeptic), **dig 
 | research | the docs for the pinned version, and the call sites that depend on it | both halves cited | a web scout paired with a code scout |
 | survey | orientation, then a thread per area | coverage the owner sets at framing | each finding says what, where, why it happened and what to do |
 
-## 6. The distill skill
+## 6. The debrief skill
 
-`distill` projects the ledger through a lens. Each lens is a template with a hard line budget.
+`debrief` projects the ledger through a lens. Each lens is a template with a hard line budget.
 
 | Lens | Reader | Notes |
 | --- | --- | --- |
@@ -327,14 +327,14 @@ Rules:
 
 - `check` always runs first.
 - The skeptic runs only when the owner chose it at the gate.
-- With no case open, `distill` first builds a ledger from the conversation, and any claim it cannot cite becomes `open`.
+- With no case open, `debrief` first builds a ledger from the conversation, and any claim it cannot cite becomes `open`.
 - The brief carries its own reading instructions, so it works for a person, for an agent without the plugin, and inside a GitHub issue.
 
 `export` takes an optional JSON selection on standard input (named a "plan" until 2026-11-25, renamed when the plan record took the word, section 13): `title`, `goal`, `include` (finding ids, most important first) and `blocking` (open finding ids). The model chooses and ranks. The script writes each finding's own text, citation and finding id, flags leads and changed citations, redacts every text it writes (a word of a secret that the case id repeats is written as `redacted`), and writes nothing when the output is over budget. It refuses a selected finding whose kind the lens has no section for, because the output would leave it out without a word. The skill writes the selection to `selection.json` in the case directory, because Claude Code refuses JSON in a shell heredoc. A budget counts lines that carry text: brief 60, issue 80, handoff 40, report 200. The last three were set while building. **Decided 2026-11-21:** the owner accepted them as built. A budget that a real case shows to be wrong is reported, not changed on the spot.
 
 **Added 2026-12-25:** the selection key `omit` holds the ids of decisions to leave out, such as a thread split, another round or a review that only steered the investigation. A lens with a part for decisions shows every decision that `omit` does not name, also when `include` does not name it, so none is left out by accident. The `issue` lens has no such part, so there `omit` changes nothing. `export` refuses an id that is not a live decision of the case, and prints the ids it left out in one line, which the session passes on to the owner. When `include` and `omit` name the same decision, `omit` wins. When an output is over its budget and shows decisions, the error gives their number and names `omit`, because no `include` makes them fewer.
 
-A brief carries the open findings whose answer could change the plan, not every open finding. Its goal says how many were left out and that they are in the case file, and the session tells the owner the same. The goal may name a finding in plain words with its finding id. Distill appends to the ledger only what it does not hold yet. Git ignores the outputs too: a brief, an issue or a report is shared by sending or posting it, and a handoff needs the case directory with it.
+A brief carries the open findings whose answer could change the plan, not every open finding. Its goal says how many were left out and that they are in the case file, and the session tells the owner the same. The goal may name a finding in plain words with its finding id. Debrief appends to the ledger only what it does not hold yet. Git ignores the outputs too: a brief, an issue or a report is shared by sending or posting it, and a handoff needs the case directory with it.
 
 Brief template (Decided):
 
@@ -1085,6 +1085,16 @@ The owner answered two questions in a dialog.
 | The choices made without a dialog | confirmed as they stand: the three entries of 2026-12-25, and the review and the progress of an epic of 2026-12-28. The message before the dialog named the six that show most in use (who changes GitHub, when a ticket is published, what happens with the lights off, who builds, the models, the progress hook) and pointed here for the rest, about 80 rows. Any of them can still change |
 | The retrospective | red-thread owns it, and it is built after the first real epic. The events and the close step it needs are here already, and a real epic shows which friction is worth recording. Rejected: building it now, when what counts as friction would be a guess; a general retrospective skill that reads session records, which knows nothing about plans, briefs or issues; and the implementation plugin, which does not exist yet |
 
+### 2026-12-28: distill renamed to debrief
+
+The owner found `distill` a bad name and chose `debrief` in a dialog, over `write-up`, `case-closed` and `tell-the-story`.
+
+| Subject | Choice |
+| --- | --- |
+| What changed | the directory, the command (`/red-thread:debrief`) and every text that names the skill. The steps, the four lenses and their budgets are the same |
+| The word brief | it now sits close to `kick-off`'s briefs and to the `brief` lens, which the owner was told before choosing. The skill's `when_to_use` sends the briefs of a ticket to `kick-off` |
+| The old name | it has no alias, because no version has been released. The dated entries of this file keep it, because they record what was built under that name |
+
 ## 13. Planning
 
 **Changed 2026-11-26** (section 12, "one ticket per plan, in Markdown"): a plan is now the Markdown plan of one ticket, `.red-thread/tickets/<plan-id>/plan.md`, started by `redthread-plan init` and checked by `redthread-plan check`. "The plan file" below describes it. The JSON plan record, its revisions, the plan page, worktrees and stacks in a plan, and the board's links to plans described further down are superseded, and their code is gone. They stay here as the record of what was built.
@@ -1162,7 +1172,7 @@ The plans package is the only writer of a plan. `revise` reads one JSON document
 
 ### The game-plan skill
 
-1. Start from a case. Run `check` first, as `distill` does, so a plan is not cut from changed citations.
+1. Start from a case. Run `check` first, as `debrief` does, so a plan is not cut from changed citations.
 2. Draft the tickets from the case's decisions and knowns. Stay at intent, acceptance and ownership: task detail waits for the ticket to start.
 3. Offer the interface preview.
 4. Put each risk to the owner.
