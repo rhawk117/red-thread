@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from red_thread_plans.progress.domain import EVENT_FILE
 
 from tests.casefile.ledger.git_repository import GitRepository, create_empty_repository
 from tests.codec import JSON, decode_json
@@ -27,6 +28,13 @@ PATH = 'PATH'
 DISPATCH_FILE = Path('skills/kick-off/references/brief.md')
 DISPATCH = 'Do the task in '
 WAITING = timedelta(minutes=5)
+WIRED: dict[str, list[str | None]] = {
+    'PreToolUse': ['Agent'],
+    'PostToolUse': ['Agent'],
+    'PostToolUseFailure': ['Agent'],
+    'SubagentStart': [None],
+    'SubagentStop': [None],
+}
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -99,11 +107,19 @@ def other_dispatch_cases() -> pytest.MarkDecorator:
         'a-path-that-goes-on': create_dispatch('PreToolUse', f'{DISPATCH}{PATH}/../ticket.md'),
         'relative-path': create_dispatch('PreToolUse', f'{DISPATCH}.{PATH}'),
         'prompt-is-no-text': create_dispatch('PreToolUse', ['Do the task']),
+        'quoted': create_dispatch('PreToolUse', f'It was told: "{DISPATCH}{PATH}. Go."'),
+        'to-an-agent-that-never-builds': create_dispatch(
+            'PreToolUse', f'{DISPATCH}{PATH}', agent='red-thread:peer-review'
+        ),
         'by-an-agent': {**by_an_agent, 'agent_id': 'a9'},
         'another-event': create_dispatch('Notification', f'{DISPATCH}{PATH}'),
         'unknown-agent': create_turn('SubagentStop', Path()),
     }
     return pytest.mark.parametrize('payload', as_labelled_params(dispatches))
+
+
+def wired_event_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize('event', [pytest.param(event, id=event) for event in WIRED])
 
 
 def unreadable_input_cases() -> pytest.MarkDecorator:
@@ -244,17 +260,42 @@ class TestLogThatCannotBeWritten:
         assert list(tree.log.iterdir()) == []
 
 
+class TestDamagedLogs:
+    @pytest.fixture
+    def launched(self, brief: Path) -> Payload:
+        return create_dispatch('PostToolUse', write_prompt(brief), 'async_launched')
+
+    def test_a_line_cut_short_costs_no_later_event(
+        self, progress_hook: ProgressHook, tree: BriefedTree, launched: Payload
+    ) -> None:
+        tree.log.write_text('{"at": "2026-12-01T09', encoding='utf-8')
+
+        progress_hook.send(launched, create_turn('SubagentStop', tree.root))
+
+        cut, *lines = tree.log.read_text(encoding='utf-8').splitlines()
+        assert cut == '{"at": "2026-12-01T09'
+        assert [decode_json(line, dict[str, str])['event'] for line in lines] == [
+            'launched',
+            'returned',
+        ]
+
+    def test_logs_that_cannot_be_read_hide_no_other(
+        self, progress_hook: ProgressHook, tree: BriefedTree, launched: Payload
+    ) -> None:
+        briefs = tree.log.parent.parent
+        for name in ('20200101-before', '20990101-after'):
+            briefs.joinpath(name, EVENT_FILE).mkdir(parents=True)
+
+        progress_hook.send(launched, create_turn('SubagentStop', tree.root))
+
+        assert tree.list_events() == ['launched', 'returned']
+
+
 class TestProgressWiring:
     def test_the_hook_runs_around_the_agent_tool_and_at_each_turn_of_an_agent(
         self, progress_hook: ProgressHook
     ) -> None:
-        assert progress_hook.wiring.find_matchers(progress_hook.script) == {
-            'PreToolUse': ['Agent'],
-            'PostToolUse': ['Agent'],
-            'PostToolUseFailure': ['Agent'],
-            'SubagentStart': [None],
-            'SubagentStop': [None],
-        }
+        assert progress_hook.wiring.find_matchers(progress_hook.script) == WIRED
 
     def test_the_wired_command_logs_a_dispatch(
         self, progress_hook: ProgressHook, tree: BriefedTree, brief: Path
@@ -265,3 +306,36 @@ class TestProgressWiring:
 
         assert (finished.code, finished.out) == (0, '')
         assert tree.list_events() == ['handed_out']
+
+    def test_an_older_python_the_owner_chose_for_uv_is_not_used(
+        self, progress_hook: ProgressHook, tree: BriefedTree, brief: Path
+    ) -> None:
+        payload = create_dispatch('PreToolUse', write_prompt(brief))
+
+        progress_hook.send_as_wired('PreToolUse', payload, UV_PYTHON='3.12')
+
+        assert tree.list_events() == ['handed_out']
+
+    @wired_event_cases()
+    def test_no_event_waits_for_a_download_of_python(
+        self, progress_hook: ProgressHook, event: str
+    ) -> None:
+        command = progress_hook.wiring.find_command(event, progress_hook.script)
+
+        assert '--no-python-downloads' in ' '.join(command)
+
+    @wired_event_cases()
+    def test_without_uv_nothing_is_held_up(
+        self, progress_hook: ProgressHook, programs: Path, event: str
+    ) -> None:
+        finished = progress_hook.send_as_wired(event, {}, PATH=str(programs))
+
+        assert (finished.code, finished.out) == (0, '')
+
+    @wired_event_cases()
+    def test_without_a_python_for_uv_nothing_is_held_up(
+        self, progress_hook: ProgressHook, failing_uv: Path, event: str
+    ) -> None:
+        finished = progress_hook.send_as_wired(event, {}, PATH=str(failing_uv))
+
+        assert (finished.code, finished.out) == (0, '')

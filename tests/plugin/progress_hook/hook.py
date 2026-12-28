@@ -31,8 +31,10 @@ def write_prompt(brief: Path) -> str:
     return f'Do the task in {brief}. Read that file first.'
 
 
-def create_dispatch(event: str, prompt: object, status: str | None = None) -> Payload:
-    tool_input = {'description': 'Count', 'prompt': prompt, 'subagent_type': CODER}
+def create_dispatch(
+    event: str, prompt: object, status: str | None = None, agent: str = CODER
+) -> Payload:
+    tool_input = {'description': 'Count', 'prompt': prompt, 'subagent_type': agent}
     payload: Payload = {'hook_event_name': event, 'tool_name': 'Agent', 'tool_input': tool_input}
     if status is not None:
         payload['tool_response'] = {'status': status, 'agentId': AGENT_ID}
@@ -88,19 +90,18 @@ class ProgressHook:
     def wiring(self) -> HookWiring:
         return HookWiring(root=self.root)
 
-    @property
-    def runner(self) -> ChildRunner:
-        env = {**os.environ, 'CLAUDE_PROJECT_DIR': str(self.project)}
+    def create_runner(self, **changes: str) -> ChildRunner:
+        env = {**os.environ, 'CLAUDE_PROJECT_DIR': str(self.project), **changes}
         return ChildRunner(cwd=self.root, env=env)
 
     def send_text(self, text: str) -> Finished:
-        return self.runner.run(sys.executable, str(self.script), stdin=text)
+        return self.create_runner().run(sys.executable, str(self.script), stdin=text)
 
     def send(self, *payloads: Payload) -> None:
         for payload in payloads:
             finished = self.send_text(JSON.encode_text(payload))
             assert (finished.code, finished.out, finished.err) == (0, '', '')
 
-    def send_as_wired(self, event: str, payload: Payload) -> Finished:
+    def send_as_wired(self, event: str, payload: Payload, **changes: str) -> Finished:
         command = self.wiring.find_command(event, self.script)
-        return self.runner.run(*command, stdin=JSON.encode_text(payload))
+        return self.create_runner(**changes).run(*command, stdin=JSON.encode_text(payload))

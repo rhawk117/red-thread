@@ -52,6 +52,7 @@ TONES: Mapping[TicketState | TaskState, Tone] = {
     'closed': 'flag',
     'failed': 'flag',
 }
+NAMED_STATES: tuple[TaskState, ...] = ('running', 'failed', 'returned')
 NO_TICKETS = 'no tickets'
 ALL_FINISHED = 'nothing is left to wait for'
 
@@ -88,14 +89,20 @@ def tally_states(tickets: Sequence[TicketProgress]) -> str:
     return ', '.join(named) or NO_TICKETS
 
 
-def count_tasks(tasks: Sequence[TaskProgress]) -> str:
+def name_tasks(tasks: Sequence[TaskProgress], state: TaskState) -> str:
+    names = ' and '.join(task.name for task in tasks if task.state == state)
+    return f'{names} {state}' if names else ''
+
+
+def count_tasks(ticket: TicketProgress) -> str:
+    tasks = ticket.tasks
     if not tasks:
         return ''
 
     committed = sum(task.state == 'committed' for task in tasks)
-    running = ', '.join(task.name for task in tasks if task.state == 'running')
     counted = f'{committed} of {len(tasks)} committed'
-    return f'{counted}, {running} running' if running else counted
+    named = () if ticket.state == 'merged' else NAMED_STATES
+    return ', '.join((counted, *filter(None, (name_tasks(tasks, state) for state in named))))
 
 
 def write_change(slug: str, before: TicketState | None, after: TicketState) -> str:

@@ -82,7 +82,9 @@ class TestWatch:
         assert (update.before[COUNT], update.progress.states[COUNT]) == ('in_review', 'merged')
 
     def test_a_finished_epic_is_not_waited_for(self, under_way: MemoryProgress) -> None:
-        under_way.epic.tracker.pulls.update({slug: (create_pull(BASE),) for slug in STACK_ORDER})
+        pulls = under_way.epic.tracker.pulls
+        pulls.update({slug: (create_pull(BASE),) for slug in STACK_ORDER})
+        pulls[STACK_ORDER[-1]] = (create_pull(BASE, state='CLOSED', merged_at=None),)
         watch(under_way)
 
         update, waited = watch(under_way)

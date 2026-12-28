@@ -1,0 +1,116 @@
+"""CommitPolicy: which commits of a stacked branch are the work of which ticket."""
+
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+import pytest
+from red_thread_plans.epics.policy import WorktreeStack
+from red_thread_plans.issues.policy import LandingPolicy
+from red_thread_plans.progress.policy import CommitPolicy
+
+from tests.params import as_params
+from tests.plans.epics.builders import BASE, create_epic_frontmatter
+from tests.plans.epics.memory import create_ticket_plan
+from tests.plans.issues.builders import create_pull
+from tests.plans.progress.builders import create_commit, create_pull_commit, create_ticket
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from red_thread_plans.issues.domain import PullRequest
+    from red_thread_plans.progress.domain import Commit
+
+BOTTOM, MIDDLE, TOP = SLUGS = ('count-attempts', 'cap-attempts', 'log-attempts')
+MINUTES_PER_WEEK = 7 * 24 * 60
+OLD = create_commit(minutes=-MINUTES_PER_WEEK, sha='old')
+COUNT = create_commit(sha='count')
+CAP = create_commit(minutes=5, sha='cap')
+LOG = create_commit(minutes=9, sha='log')
+COUNT_AMENDED = COUNT.replace_with(sha='count-amended', message='feat: count each')
+CAP_REBASED = CAP.replace_with(sha='cap-rebased')
+CAP_MERGED = create_pull(BOTTOM, commits=(create_pull_commit('feat: cap', 5, sha='cap'),))
+LOG_MERGED = create_pull(MIDDLE, commits=(create_pull_commit('feat: log', 9, sha='log'),))
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class Branches:
+    name: str
+    commits: Mapping[str, tuple[Commit, ...]]
+    own: Mapping[str, tuple[Commit, ...]]
+    pulls: Mapping[str, tuple[PullRequest, ...]] = field(default_factory=dict)
+    marks: tuple[pytest.MarkDecorator, ...] = ()
+
+    @property
+    def policy(self) -> CommitPolicy:
+        plans = {slug: create_ticket_plan(slug) for slug in SLUGS}
+        created = {plan.work_branch: plan.created for plan in plans.values()}
+        tickets = tuple(map(create_ticket, SLUGS))
+        return CommitPolicy(
+            stack=WorktreeStack(epic=create_epic_frontmatter(), tickets=tickets, plans=plans),
+            landing=LandingPolicy(target=BASE, pulls=self.pulls, created=created),
+            commits=self.commits,
+        )
+
+    def share_out(self) -> dict[str, tuple[Commit, ...]]:
+        policy = self.policy
+        shared = {ticket.slug: policy.list_own(ticket) for ticket in policy.stack.tickets}
+        return {slug: commits for slug, commits in shared.items() if commits}
+
+
+def branches_cases() -> pytest.MarkDecorator:
+    branches = (
+        Branches(name='nothing-built', commits={}, own={}),
+        Branches(
+            name='older-than-the-plan', commits={BOTTOM: (COUNT, OLD)}, own={BOTTOM: (COUNT,)}
+        ),
+        Branches(
+            name='cut-from-the-branch-below',
+            commits={BOTTOM: (COUNT,), MIDDLE: (CAP, COUNT)},
+            own={BOTTOM: (COUNT,), MIDDLE: (CAP,)},
+        ),
+        Branches(
+            name='nothing-of-its-own-yet',
+            commits={BOTTOM: (COUNT,), MIDDLE: (COUNT,)},
+            own={BOTTOM: (COUNT,)},
+        ),
+        Branches(
+            name='branch-below-amended-since',
+            commits={BOTTOM: (COUNT_AMENDED,), MIDDLE: (COUNT,)},
+            own={BOTTOM: (COUNT_AMENDED,)},
+        ),
+        Branches(
+            name='merged-into-the-branch-below',
+            commits={BOTTOM: (CAP, COUNT), MIDDLE: (CAP, COUNT)},
+            pulls={MIDDLE: (CAP_MERGED,)},
+            own={BOTTOM: (COUNT,), MIDDLE: (CAP,)},
+        ),
+        Branches(
+            name='rebased-into-the-branch-below',
+            commits={BOTTOM: (CAP_REBASED, COUNT), MIDDLE: (CAP, COUNT)},
+            pulls={MIDDLE: (CAP_MERGED,)},
+            own={BOTTOM: (COUNT,), MIDDLE: (CAP,)},
+        ),
+        Branches(
+            name='merged-from-the-top-down',
+            commits={BOTTOM: (LOG, CAP, COUNT), MIDDLE: (LOG, CAP, COUNT), TOP: (LOG, CAP, COUNT)},
+            pulls={MIDDLE: (CAP_MERGED,), TOP: (LOG_MERGED,)},
+            own={BOTTOM: (COUNT,), MIDDLE: (CAP,), TOP: (LOG,)},
+        ),
+    )
+    return pytest.mark.parametrize('branches', as_params(branches))
+
+
+class TestCommitPolicy:
+    @branches_cases()
+    def test_each_commit_counts_for_the_ticket_it_was_written_for(self, branches: Branches) -> None:
+        assert branches.share_out() == branches.own
+
+    def test_a_ticket_without_a_plan_has_no_commits(self) -> None:
+        policy = Branches(name='', commits={TOP: (LOG,)}, own={}).policy
+        unplanned = policy.stack.tickets[-1]
+        plans = {slug: policy.stack.plans[slug] for slug in (BOTTOM, MIDDLE)}
+        stack = WorktreeStack(epic=policy.stack.epic, tickets=policy.stack.tickets, plans=plans)
+
+        without = CommitPolicy(stack=stack, landing=policy.landing, commits=policy.commits)
+
+        assert without.list_own(unplanned) == ()

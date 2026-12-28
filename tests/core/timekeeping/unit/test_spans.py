@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from time import perf_counter
 
 import pytest
 from hypothesis import given
@@ -71,9 +72,11 @@ class TestLocalMinute:
 
 
 class TestSystemPause:
-    def test_the_system_pause_is_a_pause(self) -> None:
+    def test_the_system_pause_is_a_pause_that_waits(self) -> None:
         pause = SystemPause()
+        started = perf_counter()
 
-        pause.wait(0)
+        pause.wait(0.02)
 
         assert isinstance(pause, Pause)
+        assert perf_counter() - started >= 0.02

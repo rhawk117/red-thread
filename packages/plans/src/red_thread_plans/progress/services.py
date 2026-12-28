@@ -18,7 +18,12 @@ from red_thread_plans.progress.domain import (
     TicketEvidence,
 )
 from red_thread_plans.progress.pages import render_status_page
-from red_thread_plans.progress.policy import TicketPolicy, WorkFinder
+from red_thread_plans.progress.policy import (
+    CommitPolicy,
+    TicketPolicy,
+    WorkFinder,
+    list_current_pulls,
+)
 from red_thread_plans.progress.schemas import create_pulled_commit
 
 if TYPE_CHECKING:
@@ -30,7 +35,9 @@ if TYPE_CHECKING:
 
     from red_thread_plans.domain import Frontmatter
     from red_thread_plans.epics.domain import EpicTicket
+    from red_thread_plans.epics.policy import WorktreeStack
     from red_thread_plans.epics.services import EpicPlanner, SoundEpic
+    from red_thread_plans.issues.domain import PullRequest
     from red_thread_plans.progress.domain import Commit, TicketState
     from red_thread_plans.progress.store import (
         BriefRecords,
@@ -39,7 +46,14 @@ if TYPE_CHECKING:
         WorkTracker,
     )
 
+type Pulls = tuple[PullRequest, ...]
+type Commits = dict[str, tuple[Commit, ...]]
+
 MISSED_READS = 3
+
+
+def list_planned(epic: SoundEpic) -> tuple[tuple[WorktreeStack, EpicTicket], ...]:
+    return tuple((stack, ticket) for stack, ticket in epic.placed if ticket.slug in epic.plans)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -51,20 +65,19 @@ class ProgressReader:
     patterns: SecretPatterns
     clock: Clock
 
-    def list_known_commits(
-        self, plan: Frontmatter, base: str, landing: LandingPolicy
-    ) -> tuple[Commit, ...]:
-        branch = plan.work_branch
-        pulled = chain.from_iterable(pull.commits for pull in landing.list_own(branch))
-        return (*map(create_pulled_commit, pulled), *self.commits.list_commits(base, branch))
+    def list_known_commits(self, base: str, plan: Frontmatter, pulls: Pulls) -> tuple[Commit, ...]:
+        pulled = chain.from_iterable(pull.commits for pull in pulls)
+        local = self.commits.list_commits(base, plan.work_branch)
+        return (*map(create_pulled_commit, pulled), *local)
 
     def add_remote_commits(
-        self, epic: SoundEpic, known: Mapping[str, tuple[Commit, ...]]
-    ) -> dict[str, tuple[Commit, ...]]:
+        self, epic: SoundEpic, landing: LandingPolicy, known: Commits
+    ) -> Commits:
         unseen = {
-            slug: epic.plans[slug].work_branch
-            for slug, commits in known.items()
-            if not commits and not epic.plans[slug].is_done
+            ticket.slug: epic.plans[ticket.slug].work_branch
+            for stack, ticket in list_planned(epic)
+            if not epic.plans[ticket.slug].is_done
+            and not CommitPolicy(stack=stack, landing=landing, commits=known).list_own(ticket)
         }
         pushed = self.tracker.list_branches() if unseen else frozenset()
         base = epic.document.frontmatter.base
@@ -74,6 +87,15 @@ class ProgressReader:
             if branch in pushed
         }
         return {**known, **found}
+
+    def list_commits(self, epic: SoundEpic, landing: LandingPolicy) -> Commits:
+        base = epic.document.frontmatter.base
+        plans = {ticket.slug: epic.plans[ticket.slug] for _, ticket in list_planned(epic)}
+        known = {
+            slug: self.list_known_commits(base, plan, landing.list_own(plan.work_branch))
+            for slug, plan in plans.items()
+        }
+        return self.add_remote_commits(epic, landing, known)
 
     def read_briefs(self, ticket: EpicTicket) -> BriefRecord:
         if ticket.plan is None:
@@ -86,25 +108,21 @@ class ProgressReader:
         )
 
     def is_issue_closed(self, plan: Frontmatter, landing: LandingPolicy) -> bool:
-        has_pull = bool(landing.list_own(plan.work_branch))
-        if plan.issue is None or plan.is_done or has_pull:
+        if plan.issue is None or plan.is_done or list_current_pulls(landing, plan):
             return False
         return self.tracker.find_issue(plan.issue).is_closed
 
     def gather(self, epic: SoundEpic, landing: LandingPolicy) -> dict[str, TicketEvidence]:
-        planned = {
-            ticket.slug: ticket for ticket in epic.document.live if ticket.slug in epic.plans
-        }
-        base = epic.document.frontmatter.base
-        known = {slug: self.list_known_commits(epic.plans[slug], base, landing) for slug in planned}
-        commits = self.add_remote_commits(epic, known)
+        commits = self.list_commits(epic, landing)
         return {
-            slug: TicketEvidence(
+            ticket.slug: TicketEvidence(
                 briefs=self.read_briefs(ticket),
-                commits=commits[slug],
-                is_issue_closed=self.is_issue_closed(epic.plans[slug], landing),
+                commits=CommitPolicy(stack=stack, landing=landing, commits=commits).list_own(
+                    ticket
+                ),
+                is_issue_closed=self.is_issue_closed(epic.plans[ticket.slug], landing),
             )
-            for slug, ticket in planned.items()
+            for stack, ticket in list_planned(epic)
         }
 
     def read(self) -> EpicProgress:
@@ -115,7 +133,9 @@ class ProgressReader:
         evidence = self.gather(epic, landing)
         now = self.clock.now()
         works = (
-            WorkFinder(stack=stack, landing=landing, evidence=evidence).find(ticket)
+            WorkFinder(stack=stack, landing=landing).find(
+                ticket, evidence.get(ticket.slug, TicketEvidence())
+            )
             for stack, ticket in epic.placed
         )
         return EpicProgress(

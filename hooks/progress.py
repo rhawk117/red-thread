@@ -4,10 +4,11 @@
 """Hook that logs when a brief is handed to its agent, and when that agent starts and stops.
 
 A dispatch counts when its prompt says "Do the task in" and the path of a brief under
-.red-thread/briefs/. The events go into events.jsonl beside that brief, one JSON object to a line,
-with the time this hook ran. Later starts and stops of the same agent are found by its id in the
-logs of the repository's worktrees. The hook decides nothing and prints nothing. On input it
-cannot read, or a log it cannot write, it leaves the event out.
+.red-thread/briefs/, unless the prompt quotes that sentence or the agent is one of red-thread's
+own, because none of them builds. The events go into events.jsonl beside that brief, one JSON
+object to a line, with the time this hook ran. Later starts and stops of the same agent are found
+by its id in the logs of the repository's worktrees. The hook decides nothing and prints nothing.
+On input it cannot read, or a log it cannot write, it leaves the event out.
 """
 
 import json
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
 LOG = 'events.jsonl'
 LOGS = f'.red-thread/briefs/*/{LOG}'
 HANDED_OUT = re.compile(
-    r'Do the task in [`\'"]?'
+    r'(?<![`\'"“])Do the task in [`\'"]?'
     r'(?P<home>/[^\n]*?/\.red-thread/briefs/[^/\n]+)/(?P<task>T[1-9]\d*)\.md(?![\w/])'
 )
 DISPATCHES = {
@@ -40,7 +41,9 @@ DISPATCHES = {
 TURNS = {'SubagentStart': 'resumed', 'SubagentStop': 'returned'}
 WORKTREE = 'worktree '
 GIT_SECONDS = 5
-APPENDING = os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW
+OWN_AGENTS = 'red-thread:'
+LINE_END = b'\n'
+APPENDING = os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -105,9 +108,15 @@ def list_logs(directories: tuple[str, ...]) -> Iterator[Path]:
     return chain.from_iterable(root.glob(LOGS) for root in roots)
 
 
+def read_lines(log: Path) -> list[str]:
+    try:
+        return log.read_text(encoding='utf-8', errors='replace').splitlines()
+    except OSError:
+        return []
+
+
 def find_in_log(log: Path, agent_id: str) -> Assignment | None:
-    lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
-    events = map(read_payload, lines)
+    events = map(read_payload, read_lines(log))
     tasks = (
         read_text(event, 'task') for event in events if read_text(event, 'agent_id') == agent_id
     )
@@ -122,12 +131,16 @@ def find_dispatch(payload: object) -> Sighting | None:
     if assignment is None or event is None or read_text(payload, 'agent_id'):
         return None
 
+    agent = read_text(tool_input, 'subagent_type')
+    if agent.casefold().startswith(OWN_AGENTS):
+        return None
+
     response = read_field(payload, 'tool_response')
     has_ended = read_text(response, 'status') == 'completed'
     return Sighting(
         assignment=assignment,
         event='returned' if has_ended else event,
-        agent=read_text(tool_input, 'subagent_type'),
+        agent=agent,
         agent_id=read_text(response, 'agentId'),
     )
 
@@ -148,10 +161,16 @@ def find_turn(payload: object) -> Sighting | None:
     return Sighting(assignment=assignment, event=event, agent=agent, agent_id=agent_id)
 
 
+def has_torn_line(descriptor: int) -> bool:
+    size = os.fstat(descriptor).st_size
+    return size > 0 and os.pread(descriptor, 1, size - 1) != LINE_END
+
+
 def append(sighting: Sighting) -> None:
     descriptor = os.open(sighting.assignment.log, APPENDING, 0o644)
-    with os.fdopen(descriptor, 'a', encoding='utf-8') as log:
-        log.write(sighting.line)
+    with os.fdopen(descriptor, 'ab') as log:
+        start = LINE_END if has_torn_line(descriptor) else b''
+        log.write(start + sighting.line.encode())
 
 
 def main() -> int:

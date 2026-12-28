@@ -92,14 +92,16 @@ The owner sees neither tool output nor your thinking. What a step tells you to s
 
 For the owner who asks how far the epic is, run `EPICS status` and put the table it prints in a message of yours, because on a phone they can open no file. Give the path of `status.html` once, for the machine you run on. After the table, name what they can act on, and nothing the table says already:
 
-- A ticket that is merged and not closed yet: offer step 11.
-- A ticket that is ready to start: give its commands, as in step 10. When the ticket below it is not merged yet, its branch is cut from that ticket's branch.
+- A ticket that merged: run `EPICS close --epic 'EPIC'`, which only prints. When it has a command or a note for that ticket, offer step 11.
+- A ticket that is ready to start: give its commands, as in step 10. When `EPICS close` still names the ticket below it, do step 11 first, to its last publish: until then the issue names the merged branch as its base.
 - A ticket closed without merging: ask what became of the work.
 - A brief that failed, or that returned and was not committed: the session that builds the ticket has it. Name the ticket and the brief.
 
-The times come from what was recorded, so say what they leave out when the owner draws a conclusion from one. A pull request that began as a draft counts as in review from the day it was opened. Without a log of its briefs, a ticket counts as building from its first commit. The log is written on the machine a brief was handed out on, so a ticket built in the cloud has no rows for its briefs. A brief whose agent was stopped, or whose dispatch was refused, stays `running` or `handed out` until it is handed out again.
+When `EPICS status` refuses EPIC with a fault, a revision was left unfinished. With an `EPIC.accepted` beside it, run `EPICS status --epic 'EPIC.accepted'`, which shows the work on the cut the owner accepted. Give that table, then name the fault and offer to finish or undo the revision.
 
-To keep the page up to date, run `EPICS watch` as a Bash command with `run_in_background`, one watch for each epic. Tell the owner that it reads GitHub every five minutes, that it stops when this session ends, and that the page loads itself again while it is open. Use another number of minutes when they name one. When it ends:
+The times come from what was recorded, so say what they leave out when the owner draws a conclusion from one. A pull request that began as a draft counts as in review from the day it was opened. Without a log of its briefs, a ticket counts as building from its first commit. The log is written on the machine a brief was handed out on, so a ticket built in the cloud has no rows for its briefs. A brief whose agent was stopped, or whose dispatch was refused, stays `running` or `handed out` until it is handed out again. One whose session waits for the agent, as `claude -p` does, stays `handed out` until the agent is done.
+
+To keep the page up to date, run `EPICS watch` as a Bash command with `run_in_background`, one watch for each epic. When you do not know whether one still runs, start it: a second one only tells you twice. Tell the owner that it reads GitHub every five minutes, that it stops when this session ends, and that the page loads itself again while it is open. Use another number of minutes when they name one. When it ends:
 
 - **With tickets that moved on:** tell the owner which, in a sentence each, then the table and what they can act on. Start it again, unless it says that nothing is left to wait for.
 - **With an error:** it gave up after three reads in a row that failed, or the first one failed. Say what it names, and start it again once that is mended.

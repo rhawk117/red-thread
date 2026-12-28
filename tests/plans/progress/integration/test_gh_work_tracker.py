@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 import pytest
 from red_thread_plans.issues.errors import GhFailedError
 from red_thread_plans.issues.store import GhIssueTracker
+from red_thread_plans.progress.policy import name_committed_tasks
+from red_thread_plans.progress.schemas import create_pulled_commit
 from red_thread_plans.progress.store import PULL_FIELDS, GhWorkTracker, WorkTracker
 
 from tests.plans.issues.hub import FakeHub, HubCommit, Pull
@@ -14,7 +16,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 BRANCH = 'feat/cap-attempts'
-COMMIT = HubCommit(sha='a1', message='feat: count (T1)\n\nEach job.', date='2026-12-01T08:30:00Z')
+COMMIT = HubCommit(sha='a1', message='feat: count (T1)\n\nAnd T2.', date='2026-12-01T08:30:00Z')
 AUTHORED_AT = datetime(2026, 12, 1, 8, 30, tzinfo=UTC)
 
 
@@ -44,7 +46,7 @@ class TestGhWorkTracker:
         assert [(commit.oid, commit.authored_date) for commit in pull.commits] == [
             ('a1', AUTHORED_AT)
         ]
-        assert 'T1' in pull.commits[0].message
+        assert name_committed_tasks(map(create_pulled_commit, pull.commits)) == {'T1', 'T2'}
 
     def test_every_pushed_branch_is_listed_by_its_name(
         self, hub: FakeHub, tracker: GhWorkTracker

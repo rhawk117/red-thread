@@ -29,6 +29,14 @@ if TYPE_CHECKING:
 ROW = '| '
 
 
+def interval_cases() -> pytest.MarkDecorator:
+    intervals = (
+        pytest.param((), 300, id='by-default'),
+        pytest.param(('--every', '2'), 120, id='chosen'),
+    )
+    return pytest.mark.parametrize(('options', 'seconds'), intervals)
+
+
 @pytest.fixture
 def published(
     epics: EpicHarness, hub: FakeHub, runner: ChildRunner, stacked: StackedEpic
@@ -114,14 +122,17 @@ class TestStatus:
 
 
 class TestWatch:
-    def watch(self, plans: Plans, terminal: Terminal, pause: ScriptedPause, epic: Path) -> str:
+    def watch(
+        self, plans: Plans, terminal: Terminal, pause: ScriptedPause, epic: Path, *options: str
+    ) -> str:
         harness = EpicHarness(
             root=epic.parents[3], terminal=terminal, epics=Epics(plans=plans, pause=pause)
         )
-        result = harness.run('watch', '--epic', str(epic), '--every', '2')
+        result = harness.run('watch', '--epic', str(epic), *options)
         assert (result.code, result.err) == (0, '')
         return result.out
 
+    @interval_cases()
     def test_a_watch_ends_when_a_pull_request_opens_and_names_the_ticket(
         self,
         plans: Plans,
@@ -129,12 +140,14 @@ class TestWatch:
         hub: FakeHub,
         published: StackedEpic,
         bottom_open: Pull,
+        options: tuple[str, ...],
+        seconds: int,
     ) -> None:
         pause = ScriptedPause(happenings=iter((partial(hub.add_pull, bottom_open),)))
 
-        printed = self.watch(plans, terminal, pause, published.epic)
+        printed = self.watch(plans, terminal, pause, published.epic, *options)
 
-        assert pause.waited == [120]
+        assert pause.waited == [seconds]
         assert f'{BOTTOM}: in review, was ready to start\n' in printed
         assert f'{TOP}: ready to start, was waiting\n' in printed
 

@@ -8,7 +8,7 @@ import pytest
 from red_thread_plans.progress.domain import TicketEvidence
 from red_thread_plans.progress.policy import TicketPolicy, TicketWork
 
-from tests.params import as_params
+from tests.params import as_labelled_params, as_params
 from tests.plans.epics.memory import create_ticket_plan
 from tests.plans.issues.builders import create_pull, name_issue, name_pull
 from tests.plans.progress.builders import (
@@ -72,6 +72,11 @@ def standing_cases() -> pytest.MarkDecorator:
             work=PUBLISHED.replace_with(evidence=TicketEvidence(is_issue_closed=True)),
             state='closed',
         ),
+        Standing(
+            name='issue-closed-after-a-commit',
+            work=PUBLISHED.replace_with(evidence=COMMITTED.replace_with(is_issue_closed=True)),
+            state='closed',
+        ),
         Standing(name='brief-handed-out', work=STARTED, state='building', building=LATER),
         Standing(
             name='commit-made',
@@ -126,6 +131,21 @@ def standing_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('standing', as_params(standings))
 
 
+def first_sign_cases() -> pytest.MarkDecorator:
+    events = (create_event('handed_out', 5), create_event('returned', 10))
+    commits = (create_commit(minutes=45), create_commit(minutes=15))
+    first = create_commit()
+    signs = {
+        'a-brief': TicketEvidence(
+            briefs=create_record(create_event('handed_out'), *events), commits=commits
+        ),
+        'a-commit': TicketEvidence(
+            briefs=create_record(*events), commits=(*commits, first, create_commit(minutes=30))
+        ),
+    }
+    return pytest.mark.parametrize('evidence', as_labelled_params(signs))
+
+
 def report(work: TicketWork) -> TicketProgress:
     return TicketPolicy(work=work, now=NOW).report()
 
@@ -150,6 +170,12 @@ class TestTicketPolicy:
         work = PUBLISHED.replace_with(evidence=late, pull=create_open_pull(minutes=20))
 
         assert report(work).building == timedelta()
+
+    @first_sign_cases()
+    def test_building_starts_at_the_first_brief_or_commit(self, evidence: TicketEvidence) -> None:
+        work = PUBLISHED.replace_with(evidence=evidence, pull=create_open_pull(minutes=50))
+
+        assert report(work).building == timedelta(minutes=50)
 
     def test_a_ticket_links_its_issue_and_its_pull_request(self) -> None:
         ticket = report(STARTED.replace_with(pull=create_open_pull(number=12)))

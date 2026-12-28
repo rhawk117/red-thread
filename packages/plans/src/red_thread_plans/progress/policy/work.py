@@ -14,12 +14,21 @@ from red_thread_plans.issues.policy import sort_merged
 from red_thread_plans.progress.domain import TicketEvidence
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-    from datetime import datetime
+    from datetime import date, datetime
 
     from red_thread_plans.epics.policy import WorktreeStack
     from red_thread_plans.issues.policy import LandingPolicy
-    from red_thread_plans.progress.domain import Commit
+
+
+def is_given_up_before(pull: PullRequest, created: date) -> bool:
+    if pull.state != 'CLOSED' or pull.created_at is None:
+        return False
+    return pull.created_at.astimezone(UTC).date() < created
+
+
+def list_current_pulls(landing: LandingPolicy, plan: Frontmatter) -> tuple[PullRequest, ...]:
+    own = landing.list_own(plan.work_branch)
+    return tuple(pull for pull in own if not is_given_up_before(pull, plan.created))
 
 
 class TicketWork(DTO, frozen=True, kw_only=True, gc=False):
@@ -41,7 +50,6 @@ class TicketWork(DTO, frozen=True, kw_only=True, gc=False):
 class WorkFinder:
     stack: WorktreeStack
     landing: LandingPolicy
-    evidence: Mapping[str, TicketEvidence]
 
     def find_pull(self, ticket: EpicTicket) -> PullRequest | None:
         plan = self.stack.plans.get(ticket.slug)
@@ -49,25 +57,11 @@ class WorkFinder:
             return None
 
         branch = plan.work_branch
-        own = self.landing.list_own(branch)
+        current = list_current_pulls(self.landing, plan)
         unsettled = self.landing.list_unsettled(branch)
         opened = (pull for pull in unsettled if pull.state == 'OPEN')
         landed = filter(None, (self.landing.find_landed(branch),))
-        return next(chain(opened, landed, sort_merged(own), own), None)
-
-    def list_lower_commits(self, ticket: EpicTicket) -> frozenset[str]:
-        lower = (self.evidence.get(other.slug) for other in self.stack.list_lower(ticket))
-        held = chain.from_iterable(other.commits for other in lower if other is not None)
-        return frozenset(commit.sha for commit in held)
-
-    def list_commits(self, ticket: EpicTicket, plan: Frontmatter) -> tuple[Commit, ...]:
-        evidence = self.evidence.get(ticket.slug, TicketEvidence())
-        lower = self.list_lower_commits(ticket)
-        return tuple(
-            commit
-            for commit in evidence.commits
-            if commit.sha not in lower and commit.authored_at.astimezone(UTC).date() >= plan.created
-        )
+        return next(chain(opened, landed, sort_merged(current), current), None)
 
     def has_work_to_build_on(self, ticket: EpicTicket) -> bool:
         pull = self.find_pull(ticket)
@@ -78,17 +72,16 @@ class WorkFinder:
         unbuilt = (lower for lower in beneath if not self.has_work_to_build_on(lower))
         return next((lower.slug for lower in unbuilt), None)
 
-    def find(self, ticket: EpicTicket) -> TicketWork:
+    def find(self, ticket: EpicTicket, evidence: TicketEvidence) -> TicketWork:
         plan = self.stack.plans.get(ticket.slug)
         if plan is None:
             return TicketWork(ticket=ticket)
 
-        evidence = self.evidence.get(ticket.slug, TicketEvidence())
         return TicketWork(
             ticket=ticket,
             plan=plan,
             pull=self.find_pull(ticket),
-            evidence=evidence.replace_with(commits=self.list_commits(ticket, plan)),
+            evidence=evidence,
             has_landed=self.landing.get_landing_problem(plan.work_branch) is None,
             waits_for=self.find_blocker(ticket),
         )

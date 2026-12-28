@@ -21,7 +21,7 @@
             "command": "sh",
             "args": [
               "-c",
-              "uv run --quiet --no-config --script \"$1\" || true",
+              "uv run --quiet --no-config --no-python-downloads --python '>=3.14' --script \"$1\" || true",
               "sh",
               "${CLAUDE_PLUGIN_ROOT}/hooks/progress.py"
             ],
@@ -39,7 +39,7 @@
             "command": "sh",
             "args": [
               "-c",
-              "uv run --quiet --no-config --script \"$1\" || true",
+              "uv run --quiet --no-config --no-python-downloads --python '>=3.14' --script \"$1\" || true",
               "sh",
               "${CLAUDE_PLUGIN_ROOT}/hooks/progress.py"
             ],
@@ -57,7 +57,7 @@
             "command": "sh",
             "args": [
               "-c",
-              "uv run --quiet --no-config --script \"$1\" || true",
+              "uv run --quiet --no-config --no-python-downloads --python '>=3.14' --script \"$1\" || true",
               "sh",
               "${CLAUDE_PLUGIN_ROOT}/hooks/progress.py"
             ],
@@ -74,7 +74,7 @@
             "command": "sh",
             "args": [
               "-c",
-              "uv run --quiet --no-config --script \"$1\" || true",
+              "uv run --quiet --no-config --no-python-downloads --python '>=3.14' --script \"$1\" || true",
               "sh",
               "${CLAUDE_PLUGIN_ROOT}/hooks/progress.py"
             ],
@@ -91,7 +91,7 @@
             "command": "sh",
             "args": [
               "-c",
-              "uv run --quiet --no-config --script \"$1\" || true",
+              "uv run --quiet --no-config --no-python-downloads --python '>=3.14' --script \"$1\" || true",
               "sh",
               "${CLAUDE_PLUGIN_ROOT}/hooks/progress.py"
             ],

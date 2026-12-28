@@ -32,6 +32,9 @@ class WorktreeStack:
     def list_lower(self, ticket: EpicTicket) -> tuple[EpicTicket, ...]:
         return self.tickets[: self.tickets.index(ticket)]
 
+    def list_upper(self, ticket: EpicTicket) -> tuple[EpicTicket, ...]:
+        return self.tickets[self.tickets.index(ticket) + 1 :]
+
     def list_undone_lower(self, ticket: EpicTicket) -> tuple[EpicTicket, ...]:
         return tuple(lower for lower in self.list_lower(ticket) if not self.is_done(lower))
 

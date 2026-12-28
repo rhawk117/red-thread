@@ -13,6 +13,10 @@ BRANCH = 'cap-attempts'
 MESSAGE = 'feat: count (T1)\n\nOne line\nand another.'
 
 
+def remote_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize('remote', ['origin', 'upstream'])
+
+
 class TestGitCommitLog:
     @pytest.fixture
     def branched(self, git_repository: GitRepository) -> GitRepository:
@@ -49,11 +53,12 @@ class TestGitCommitLog:
     def test_a_branch_that_is_not_here_lists_none(self, log: GitCommitLog) -> None:
         assert log.list_commits(BASE, 'elsewhere') == ()
 
-    def test_what_the_remote_base_already_has_is_left_out(
-        self, branched: GitRepository, log: GitCommitLog
+    @remote_cases()
+    def test_what_a_remote_base_already_has_is_left_out(
+        self, branched: GitRepository, log: GitCommitLog, remote: str
     ) -> None:
         landed = self.commit(branched, 'feat: landed already')
-        branched.run('update-ref', f'refs/remotes/origin/{BASE}', landed)
+        branched.run('update-ref', f'refs/remotes/{remote}/{BASE}', landed)
         own = self.commit(branched, 'feat: not landed yet')
 
         assert [commit.sha for commit in log.list_commits(BASE, BRANCH)] == [own]

@@ -123,16 +123,23 @@ class TestTallies:
     def test_an_epic_without_tickets_says_so(self) -> None:
         assert tally_states(()) == NO_TICKETS
 
-    def test_briefs_are_counted_with_those_running_now(self) -> None:
+    def test_briefs_are_counted_and_those_not_committed_yet_are_named(self) -> None:
         tasks = (
             create_task('committed'),
             create_task('running', 'T2'),
             create_task('running', 'T3'),
+            create_task('failed', 'T4'),
+            create_task('returned', 'T5'),
+            create_task('not_started', 'T6'),
         )
+        ticket = create_ticket_progress(state='in_review', tasks=tasks)
 
-        assert count_tasks(tasks) == '1 of 3 committed, T2, T3 running'
-        assert count_tasks(tasks[:1]) == '1 of 1 committed'
-        assert not count_tasks(())
+        counted = '1 of 6 committed'
+        assert count_tasks(ticket) == f'{counted}, T2 and T3 running, T4 failed, T5 returned'
+        assert count_tasks(ticket.replace_with(state='merged')) == counted
+
+    def test_a_ticket_without_briefs_counts_none(self) -> None:
+        assert not count_tasks(create_ticket_progress())
 
 
 class TestChanges:

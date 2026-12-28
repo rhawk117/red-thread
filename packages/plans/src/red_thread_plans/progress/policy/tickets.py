@@ -35,9 +35,6 @@ class TicketPolicy:
         return 'merged' if self.work.has_landed else 'stacked'
 
     def judge_unstarted(self, plan: Frontmatter) -> TicketState:
-        if self.work.evidence.is_issue_closed:
-            return 'closed'
-
         if plan.status == 'draft':
             return 'planning'
 
@@ -56,6 +53,9 @@ class TicketPolicy:
 
         if pull is not None:
             return self.judge_pull(pull)
+
+        if self.work.evidence.is_issue_closed:
+            return 'closed'
         return self.judge_unstarted(plan) if self.work.started_at is None else 'building'
 
     def measure_building(self) -> timedelta | None:

@@ -1,4 +1,4 @@
-"""WorkFinder: which pull request, which commits and which lower ticket belong to a ticket."""
+"""WorkFinder: which pull request a ticket has, and which lower ticket it waits for."""
 
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -14,7 +14,6 @@ from tests.plans.epics.builders import BASE, create_epic_frontmatter
 from tests.plans.epics.memory import create_ticket_plan
 from tests.plans.issues.builders import create_pull, name_pull
 from tests.plans.progress.builders import (
-    create_commit,
     create_open_pull,
     create_ticket,
     tell_time,
@@ -31,16 +30,12 @@ BOTTOM = 'count-attempts'
 MIDDLE = 'cap-attempts'
 TOP = 'log-attempts'
 SLUGS = (BOTTOM, MIDDLE, TOP)
-MINUTES_PER_WEEK = 7 * 24 * 60
-OLD = create_commit(minutes=-MINUTES_PER_WEEK, sha='old')
-SHARED = create_commit(sha='shared')
-OWN = create_commit(minutes=5, sha='own')
+LONG_AGO = -7 * 24 * 60
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class Stack:
     pulls: Mapping[str, tuple[PullRequest, ...]] = field(default_factory=dict)
-    evidence: Mapping[str, TicketEvidence] = field(default_factory=dict)
     statuses: Mapping[str, Status] = field(default_factory=dict)
 
     def find(self, slug: str) -> TicketWork:
@@ -53,9 +48,8 @@ class Stack:
         finder = WorkFinder(
             stack=WorktreeStack(epic=create_epic_frontmatter(), tickets=tickets, plans=plans),
             landing=LandingPolicy(target=BASE, pulls=self.pulls, created=created),
-            evidence=self.evidence,
         )
-        return finder.find(tickets[SLUGS.index(slug)])
+        return finder.find(tickets[SLUGS.index(slug)], TicketEvidence())
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -77,6 +71,8 @@ class Blocking:
 def pull_choice_cases() -> pytest.MarkDecorator:
     landed = create_pull(BASE, number=10)
     closed = create_pull(BASE, number=9, state='CLOSED', merged_at=None)
+    given_up = closed.replace_with(created_at=tell_time(LONG_AGO))
+    since = create_pull(BASE, number=6, state='CLOSED', merged_at=None, created_at=tell_time(1))
     stacked = create_pull(BOTTOM, number=8)
     fork = create_pull(BASE, number=7, is_cross_repository=True)
     choices = (
@@ -86,6 +82,8 @@ def pull_choice_cases() -> pytest.MarkDecorator:
         PullChoice(name='landed-over-stacked', pulls=(stacked, landed), chosen=10),
         PullChoice(name='stacked-over-closed', pulls=(closed, stacked), chosen=8),
         PullChoice(name='only-closed', pulls=(closed,), chosen=9),
+        PullChoice(name='given-up-before-the-plan', pulls=(given_up,), chosen=None),
+        PullChoice(name='closed-since-the-plan', pulls=(given_up, since), chosen=6),
         PullChoice(name='from-a-fork', pulls=(fork,), chosen=None),
     )
     return pytest.mark.parametrize('choice', as_params(choices))
@@ -116,10 +114,6 @@ def blocking_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('blocking', as_params(blockings))
 
 
-def list_shas(work: TicketWork) -> list[str]:
-    return [commit.sha for commit in work.evidence.commits]
-
-
 class TestWorkFinder:
     @pull_choice_cases()
     def test_the_pull_request_that_says_most_about_the_ticket_is_chosen(
@@ -138,22 +132,6 @@ class TestWorkFinder:
 
     def test_the_lowest_ticket_waits_for_nothing(self) -> None:
         assert Stack().find(BOTTOM).waits_for is None
-
-    def test_a_commit_of_a_lower_ticket_is_not_work_on_this_one(self) -> None:
-        evidence = {
-            BOTTOM: TicketEvidence(commits=(SHARED,)),
-            MIDDLE: TicketEvidence(commits=(OWN, SHARED)),
-        }
-
-        stack = Stack(evidence=evidence)
-
-        assert list_shas(stack.find(MIDDLE)) == ['own']
-        assert list_shas(stack.find(BOTTOM)) == ['shared']
-
-    def test_a_commit_older_than_the_plan_is_not_its_work(self) -> None:
-        stack = Stack(evidence={BOTTOM: TicketEvidence(commits=(OWN, OLD))})
-
-        assert list_shas(stack.find(BOTTOM)) == ['own']
 
     def test_a_merge_into_the_ticket_below_lands_once_that_branch_does(self) -> None:
         above = {MIDDLE: (create_pull(BOTTOM, merged_at=tell_time(10)),)}

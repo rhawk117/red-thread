@@ -33,6 +33,7 @@ class BriefEvent(DTO, frozen=True, kw_only=True, gc=False):
     event: EventName
     task: str
     agent: str = ''
+    agent_id: str = ''
 
 
 class BriefRecord(DTO, frozen=True, kw_only=True, gc=False):

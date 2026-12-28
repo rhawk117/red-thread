@@ -57,7 +57,7 @@ def create_ticket_row(ticket: TicketProgress) -> TableRow:
         describe_ticket(ticket),
         write_cell(write_span(ticket.building)),
         write_cell(write_span(ticket.review)),
-        write_cell(count_tasks(ticket.tasks)),
+        write_cell(count_tasks(ticket)),
     )
     return TableRow(cells=cells, tone=find_tone(ticket.state))
 

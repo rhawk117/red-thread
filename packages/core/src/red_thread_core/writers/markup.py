@@ -99,7 +99,7 @@ def write_table(table: Table) -> Element:
     headers = element('tr').nest(*map(write_header_cell, table.headers))
     rows = element('tbody').nest(*map(write_row, table.rows))
     listed = element('table').nest(element('thead').nest(headers), rows)
-    return element('div').with_attributes({'class': 'table'}).nest(listed)
+    return element('div').with_attributes({'class': 'listing-table'}).nest(listed)
 
 
 def name_section_anchor(title: str) -> str:

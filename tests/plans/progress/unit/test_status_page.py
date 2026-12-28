@@ -4,7 +4,8 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
-from red_thread_core.documents import Table
+from red_thread_core.documents import Table, Text
+from red_thread_core.timekeeping import write_local_minute
 from red_thread_plans.progress.domain import TaskProgress
 from red_thread_plans.progress.pages import (
     RELOAD_SECONDS,
@@ -18,10 +19,10 @@ from red_thread_plans.progress.pages import (
 from tests.casefile.pages.html_reading import find_tags
 from tests.plans.epics.builders import BASE, EPIC_ID, TITLE
 from tests.plans.issues.builders import name_issue, name_pull
-from tests.plans.progress.builders import create_progress, create_ticket_progress
+from tests.plans.progress.builders import NOW, create_progress, create_ticket_progress
 
 if TYPE_CHECKING:
-    from red_thread_core.documents import Section
+    from red_thread_core.documents import Document, Section
     from red_thread_plans.progress.domain import EpicProgress
 
 MARKUP = '<script>alert(1)</script>'
@@ -35,6 +36,11 @@ def create_task(title: str = 'Count') -> TaskProgress:
 
 def list_titles(sections: tuple[Section, ...]) -> list[str]:
     return [section.title for section in sections]
+
+
+def list_tables(document: Document) -> list[Table]:
+    blocks = (block for section in document.sections for block in section.blocks)
+    return [block for block in blocks if isinstance(block, Table)]
 
 
 @pytest.fixture
@@ -62,13 +68,38 @@ class TestStatusPage:
 
         assert list_titles(document.sections) == ['Tickets', 'Briefs of cap-attempts']
         assert list_titles(document.appendix) == ['Briefs of count-attempts']
+        assert [section.folded for section in document.sections] == [False, False]
         assert [section.folded for section in document.appendix] == [True]
 
-    def test_each_row_has_a_cell_for_every_header(self, progress: EpicProgress) -> None:
+    def test_the_summary_says_when_it_was_read(self, progress: EpicProgress) -> None:
         document = StatusPage(progress=progress).compose()
-        blocks = (block for section in document.sections for block in section.blocks)
 
-        tables = [block for block in blocks if isinstance(block, Table)]
+        assert document.summary == (
+            (
+                Text(
+                    value='1 in review, 1 building, 1 being planned, read '
+                    f'{write_local_minute(NOW)}'
+                ),
+            ),
+        )
+
+    def test_the_colour_of_a_row_follows_its_state(self) -> None:
+        tasks = tuple(create_task().replace_with(state=state) for state in ('failed', 'committed'))
+        progress = create_progress(
+            create_ticket_progress(state='merged'),
+            create_ticket_progress(state='closed'),
+            create_ticket_progress(state='building', tasks=tasks),
+        )
+
+        tables = list_tables(StatusPage(progress=progress).compose())
+
+        assert [[row.tone for row in table.rows] for table in tables] == [
+            ['good', 'flag', 'active'],
+            ['flag', 'good'],
+        ]
+
+    def test_each_row_has_a_cell_for_every_header(self, progress: EpicProgress) -> None:
+        tables = list_tables(StatusPage(progress=progress).compose())
 
         assert [table.headers for table in tables] == [TICKET_HEADERS, TASK_HEADERS]
         assert all(len(row.cells) == len(table.headers) for table in tables for row in table.rows)
@@ -76,11 +107,11 @@ class TestStatusPage:
     def test_the_page_reloads_and_links_the_issue_and_the_pull_request(
         self, progress: EpicProgress
     ) -> None:
-        page = render_status_page(progress)
+        page = render_status_page(progress.replace_with(issue=name_issue(1)))
 
         links = {link['href'] for link in find_tags(page, 'a')}
         assert f'<meta http-equiv="refresh" content="{RELOAD_SECONDS}">' in page
-        assert {name_issue(2), name_issue(3), name_pull(12)} <= links
+        assert {name_issue(1), name_issue(2), name_issue(3), name_pull(12)} <= links
         assert all(fact in page for fact in (EPIC_ID, BASE, TITLE))
 
     def test_a_title_with_markup_is_shown_as_text(self) -> None:

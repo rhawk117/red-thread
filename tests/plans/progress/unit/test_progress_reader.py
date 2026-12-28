@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import pytest
 from red_thread_plans.progress.domain import BriefRecord
 
-from tests.plans.epics.builders import BASE, STACK_BASES, STACK_ORDER
+from tests.plans.epics.builders import BASE, STACK_BASES, STACK_ORDER, TITLE
 from tests.plans.epics.memory import DOCS, EPIC_PATH, FINISHED, name_plan
 from tests.plans.issues.builders import create_pull
 from tests.plans.progress.builders import (
@@ -16,15 +16,29 @@ from tests.plans.progress.builders import (
     create_open_pull,
     create_pull_commit,
     create_record,
+    tell_time,
 )
 
 if TYPE_CHECKING:
-    from red_thread_plans.progress.domain import EpicProgress, TicketProgress
+    from red_thread_plans.issues.domain import PullRequest
+    from red_thread_plans.progress.domain import Commit, EpicProgress, TicketProgress
 
     from tests.plans.progress.memory import MemoryProgress
 
 COUNT, CAP, LOG, _ = STACK_ORDER
 SECRET = 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'
+
+
+GIVEN_UP = create_pull(BASE, state='CLOSED', merged_at=None, created_at=tell_time(-7 * 24 * LATER))
+
+
+def earlier_work_cases() -> pytest.MarkDecorator:
+    works = (
+        pytest.param((), (), id='nothing'),
+        pytest.param((create_commit(),), (), id='a-commit'),
+        pytest.param((), (GIVEN_UP,), id='a-pull-request-before-the-plan'),
+    )
+    return pytest.mark.parametrize(('commits', 'pulls'), works)
 
 
 def find_ticket(progress: EpicProgress, slug: str) -> TicketProgress:
@@ -55,16 +69,27 @@ class TestPublishedEpic:
 
         assert DOCS not in under_way.reader.read().states
 
-    def test_a_closed_issue_without_a_pull_request_ends_its_ticket(
-        self, under_way: MemoryProgress
+    @earlier_work_cases()
+    def test_a_closed_issue_ends_its_ticket_whatever_was_done_before(
+        self, under_way: MemoryProgress, commits: tuple[Commit, ...], pulls: tuple[PullRequest, ...]
     ) -> None:
-        progress = under_way.reader.read()
-        url = find_ticket(progress, DOCS).issue
+        url = find_ticket(under_way.reader.read(), DOCS).issue
         assert url is not None
         issues = under_way.epic.tracker.issues
         issues[url] = issues[url].replace_with(state='CLOSED')
+        under_way.commits.branches[DOCS] = commits
+        under_way.epic.tracker.pulls[DOCS] = pulls
 
-        assert under_way.reader.read().states[DOCS] == 'closed'
+        ticket = find_ticket(under_way.reader.read(), DOCS)
+
+        assert (ticket.state, ticket.pull) == ('closed', None)
+
+    def test_a_pull_request_given_up_before_the_plan_does_not_end_its_ticket(
+        self, under_way: MemoryProgress
+    ) -> None:
+        under_way.epic.tracker.pulls[DOCS] = (GIVEN_UP,)
+
+        assert under_way.reader.read().states[DOCS] == 'ready'
 
 
 class TestStartedTickets:
@@ -90,6 +115,18 @@ class TestStartedTickets:
 
         assert under_way.reader.read().states[COUNT] == 'building'
         assert under_way.compared == [f'{BASE}...{COUNT}']
+
+    def test_github_is_asked_when_the_branch_here_holds_only_the_work_below(
+        self, under_way: MemoryProgress
+    ) -> None:
+        shared, own = create_commit(), create_commit(minutes=30, sha='b2')
+        under_way.commits.branches.update({COUNT: (shared,), CAP: (shared,)})
+        under_way.pushed[CAP] = (own, shared)
+
+        ticket = find_ticket(under_way.reader.read(), CAP)
+
+        assert (ticket.state, ticket.building) == ('building', timedelta(minutes=LATER - 30))
+        assert under_way.compared == [f'{BASE}...{CAP}']
 
     def test_the_commits_of_a_pull_request_time_the_building(
         self, under_way: MemoryProgress
@@ -140,3 +177,13 @@ class TestSecrets:
 
         assert SECRET not in task.title
         assert task.title.startswith('Use ')
+
+    def test_a_secret_in_the_title_of_the_epic_is_not_shown(
+        self, under_way: MemoryProgress
+    ) -> None:
+        under_way.epic.edit(EPIC_PATH, (f'title: {TITLE}', f'title: Use {SECRET}'))
+
+        title = under_way.reader.read().title
+
+        assert SECRET not in title
+        assert title.startswith('Use ')

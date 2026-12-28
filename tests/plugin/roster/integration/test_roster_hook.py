@@ -1,6 +1,5 @@
 """hooks/roster.py and its wiring in hooks/hooks.json, run as a child process."""
 
-import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -133,23 +132,6 @@ class TestRosterWiring:
 
 class TestRosterThatCannotStart:
     payload = JSON.encode_text(create_payload(LEAD, SKEPTIC))
-
-    @pytest.fixture
-    def programs(self, tmp_path: Path) -> Path:
-        shell = shutil.which('sh')
-        if shell is None:
-            pytest.skip('the hook needs sh')
-        directory = tmp_path.joinpath('bin')
-        directory.mkdir()
-        directory.joinpath('sh').symlink_to(shell)
-        return directory
-
-    @pytest.fixture
-    def failing_uv(self, programs: Path) -> Path:
-        script = programs.joinpath('uv')
-        script.write_text('#!/bin/sh\necho "No interpreter found" >&2\nexit 2\n', encoding='utf-8')
-        script.chmod(0o755)
-        return programs
 
     def test_without_uv_the_dispatch_goes_ahead(
         self, roster_hook: RosterHook, programs: Path

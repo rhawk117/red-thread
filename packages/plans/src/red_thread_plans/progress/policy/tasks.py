@@ -24,12 +24,14 @@ class Run(DTO, frozen=True, kw_only=True, gc=False):
     started_at: datetime
     ended_at: datetime | None = None
     agent: str = ''
+    agent_id: str = ''
     is_launched: bool = False
     has_failed: bool = False
 
 
 class RunLog(DTO, frozen=True, kw_only=True, gc=False):
     runs: tuple[Run, ...] = ()
+    replaced: frozenset[str] = frozenset()
 
     @property
     def last(self) -> Run | None:
@@ -42,26 +44,43 @@ class RunLog(DTO, frozen=True, kw_only=True, gc=False):
     def open(self, event: BriefEvent) -> RunLog:
         ended = (run for run in self.runs if run.ended_at is not None)
         is_launched = event.event != 'handed_out'
-        run = Run(started_at=event.at, agent=event.agent, is_launched=is_launched)
-        return RunLog(runs=(*ended, run))
+        run = Run(
+            started_at=event.at,
+            agent=event.agent,
+            agent_id=event.agent_id,
+            is_launched=is_launched,
+        )
+        return self.replace_with(runs=(*ended, run))
+
+    def hand_out(self, event: BriefEvent) -> RunLog:
+        former = (run.agent_id for run in self.runs if run.agent_id)
+        return self.replace_with(replaced=self.replaced.union(former)).open(event)
 
     def replace_last(self, run: Run) -> RunLog:
-        return RunLog(runs=(*self.runs[:-1], run))
+        return self.replace_with(runs=(*self.runs[:-1], run))
 
     def carry_on(self, event: BriefEvent) -> RunLog:
         if self.last is None or not self.is_open:
             return self.open(event)
-        return self.replace_last(self.last.replace_with(is_launched=True))
+        agent_id = event.agent_id or self.last.agent_id
+        return self.replace_last(self.last.replace_with(is_launched=True, agent_id=agent_id))
 
     def close(self, event: BriefEvent) -> RunLog:
         if self.last is None:
             return self
-        has_failed = event.event == 'failed'
-        return self.replace_last(self.last.replace_with(ended_at=event.at, has_failed=has_failed))
+        run = self.last.replace_with(
+            ended_at=event.at,
+            agent_id=event.agent_id or self.last.agent_id,
+            has_failed=event.event == 'failed',
+        )
+        return self.replace_last(run)
 
     def add(self, event: BriefEvent) -> RunLog:
         if event.event == 'handed_out':
-            return self.open(event)
+            return self.hand_out(event)
+
+        if event.agent_id in self.replaced:
+            return self
         return self.close(event) if event.event in ENDINGS else self.carry_on(event)
 
     def measure(self, now: datetime) -> timedelta | None:

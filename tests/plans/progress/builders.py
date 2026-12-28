@@ -33,9 +33,14 @@ NOW = tell_time(LATER)
 
 
 def create_event(
-    event: EventName, minutes: int = 0, *, task: str = 'T1', agent: str = CODER
+    event: EventName,
+    minutes: int = 0,
+    *,
+    task: str = 'T1',
+    agent: str = CODER,
+    agent_id: str = '',
 ) -> BriefEvent:
-    return BriefEvent(at=tell_time(minutes), event=event, task=task, agent=agent)
+    return BriefEvent(at=tell_time(minutes), event=event, task=task, agent=agent, agent_id=agent_id)
 
 
 def create_record(*events: BriefEvent, **titles: str) -> BriefRecord:

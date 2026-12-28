@@ -37,7 +37,6 @@ if TYPE_CHECKING:
 
 PULL_FIELDS = 'url,state,baseRefName,createdAt,mergedAt,isDraft,isCrossRepository,commits'
 REPOSITORY = 'repos/{owner}/{repo}'
-REMOTE_HEADS = 'refs/remotes/origin/'
 WORKTREE = 'worktree '
 
 
@@ -102,7 +101,7 @@ class GitCommitLog:
     git: GitRunner
 
     def list_commits(self, base: str, branch: str) -> tuple[Commit, ...]:
-        landed = (f'{HEADS}{base}', f'{REMOTE_HEADS}{base}')
+        landed = (f'{HEADS}{base}', f'--remotes=*/{base}')
         shown = ('log', '--ignore-missing', f'--format={LOG_FORMAT}')
         logged = self.git.run_git(*shown, f'{HEADS}{branch}', '--not', *landed)
         return read_commit_log(logged or '')
