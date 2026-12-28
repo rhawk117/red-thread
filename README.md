@@ -39,15 +39,14 @@ All four claims were correct when they were recorded. Then somebody edited line 
 
 ## Try it
 
-You need [uv](https://docs.astral.sh/uv/) and git. No marketplace lists the plugin yet, so load it from a clone:
+You need [uv](https://docs.astral.sh/uv/) and git. In Claude Code:
 
-```sh
-git clone https://github.com/rhawk117/red-thread ~/red-thread
-cd path/to/your-repository
-claude --plugin-dir ~/red-thread
+```text
+/plugin marketplace add rhawk117/rygentic
+/plugin install red-thread@rygentic
 ```
 
-Then ask it something you have been wondering about in that repository:
+Then start a new session in one of your repositories and ask it something you have been wondering about:
 
 ```text
 /red-thread:investigate why does the retry queue stall under load
@@ -62,7 +61,20 @@ If something is broken right now, start from the failure instead:
 ```
 
 > [!TIP]
-> Give `--plugin-dir` each time you start a session. Running `/red-thread:investigate` on a target that already has a case resumes that case.
+> Running `/red-thread:investigate` on a target that already has a case resumes that case.
+
+<details>
+<summary><b>Run it from a clone instead</b></summary>
+
+Start Claude Code in the repository you want to investigate, and give it the path of the clone each time you start a session:
+
+```sh
+git clone https://github.com/rhawk117/red-thread ~/red-thread
+cd path/to/your-repository
+claude --plugin-dir ~/red-thread
+```
+
+</details>
 
 <details>
 <summary><b>Requirements and permissions</b></summary>
