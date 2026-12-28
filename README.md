@@ -25,25 +25,17 @@ Ask Claude why something breaks and you get an answer that sounds right. Sometim
 
 red-thread keeps those two apart. Every claim goes into a case file with the line, URL or command it came from. When the code changes under a claim, the board tells you:
 
-```text
-# 20261228-retry-queue-stall
-Target: Why does the retry queue stall under load?
-Bar: One cause that survived an experiment, with its line
-Kind: root-cause | Round: 2 | HEAD: cba852a
-Findings: 4 live, 1 retired
+<div align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.png">
+<img src="docs/images/board-light.png" width="800" alt="The Known section of a case board. Four findings, each with its citation. The citation src/worker.py:11 is marked changed and src/worker.py:7 is marked ok. Two more findings cite the command that was run.">
+</picture>
 
-## Known (2)
-- [e1] A job that times out goes back on the queue it came from (`src/worker.py:11`; code-sense; citation changed)
-- [e4] Two dead jobs out of ten took 992 of 1000 turns (`python3 scripts/replay.py 1000`; lab-rat)
+<sub>A small sample case, filled in by hand and drawn by the plugin's own script.</sub>
 
-## Hypotheses (1)
-- [e2] Jobs that always time out are retried for ever and use up the workers' turns (refuted if: such a job leaves the queue after some number of attempts; primary)
+</div>
 
-## Ruled out (1)
-- [e5] VERIFIED: More workers do not help. With four times the turns, the two dead jobs took 3992 of 4000 (retires: e3; `python3 scripts/replay.py 4000`; lab-rat)
-```
-
-This is a small sample case, filled in by hand and printed by the plugin's own script. The fact `e1` was correct when it was recorded. Then somebody edited line 11, so it now reads `citation changed` and no longer counts as evidence. The idea that the pool was too small is still on record as a dead end, with the command that ruled it out, so the next session doesn't have to try it again.
+All four claims were correct when they were recorded. Then somebody edited line 11, so the first one now reads `changed` and no longer counts as evidence. The same board lists what is still open and what was ruled out, with the command that ruled it out, so the next session doesn't have to try it again.
 
 ## Try it
 
@@ -98,7 +90,7 @@ A command you type runs at once. When Claude loads one of these skills by itself
 | Reading files fills the conversation | Scouts read in their own context and send back claims with citations |
 | A plan rests on something nobody verified | Each criterion of a plan names a decision or a verified fact in a case, and the script refuses a plan that names no case |
 
-The first real case was about red-thread itself: how does a citation become a flag on the board? The answer was that on the text board it never did. A scout confirmed the bug by experiment, no test had covered it, and the board above now prints the flag because of that case. It took five headless turns and $5.17 on 2026-11-21, and one of those turns was a new session on a different model that resumed from the case file alone. [docs/design.md](docs/design.md) has the full record, including what went wrong.
+The first real case was about red-thread itself: how does a citation become a flag on the board? The answer was that on the text board it never did. A scout confirmed the bug by experiment, no test had covered it, and it now prints the flag because of that case. It took five headless turns and $5.17 on 2026-11-21, and one of those turns was a new session on a different model that resumed from the case file alone. [docs/design.md](docs/design.md) has the full record, including what went wrong.
 
 ## How it works
 
