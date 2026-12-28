@@ -1,6 +1,6 @@
 # red-thread: agent instructions
 
-red-thread is a Claude Code plugin for investigation with a human gate. The `investigate` skill runs research rounds through scouts and records what they find in a case file. The `debrief` skill turns a case file into a brief, an issue, a handoff or a report. The `debug` skill takes a failure to a confirmed cause, a fix the owner approves and a decision on preventing it, and keeps its record in a case file. The `game-plan` skill turns one or more cases into the checked plan of one ticket that the owner accepts, a Markdown file under `.red-thread/tickets/`, the `epic` skill cuts work of several tickets into worktrees and stacks, the `kick-off` skill cuts a published ticket into briefs and routes each to an installed agent, and the `course-correction` skill adapts a plan when its work hits a fork in the road. Plans and epics are published as GitHub issues and closed once their work has landed. `docs/design.md` holds the design, the owner's decisions and the build status: read it before changing a skill, an agent or the case file format.
+red-thread is a Claude Code plugin for investigation with a human gate. The `investigate` skill runs research rounds through scouts and records what they find in a case file. The `debrief` skill turns a case file into a brief, an issue, a handoff or a report. The `debug` skill takes a failure to a confirmed cause, a fix the owner approves and a decision on preventing it, and keeps its record in a case file. The `game-plan` skill turns one or more cases into the checked plan of one ticket that the owner accepts, a Markdown file under `.red-thread/tickets/`, the `epic` skill cuts work of several tickets into worktrees and stacks, the `kick-off` skill cuts a published ticket into briefs and routes each to an installed agent, and the `course-correction` skill adapts a plan when its work hits a fork in the road. Plans and epics are published as GitHub issues and closed once their work has landed.
 
 ## Commands
 
@@ -42,7 +42,7 @@ Python 3.14 (`requires-python` in `pyproject.toml`), uv, ruff, ty, pytest with H
 
 - Commit subjects follow Conventional Commits as the history does: `type(scope): subject`, with the subject in lowercase imperative and no closing period.
 - The plugin version lives in both `pyproject.toml` and `.claude-plugin/plugin.json`. Keep the two equal: `tests/plugin/manifest` fails when they differ.
-- An agent file or a skill is a prompt for one model. Write it for the model that will read it, and state what changed and why in `docs/design.md` when the change alters a decision recorded there.
+- An agent file or a skill is a prompt for one model. Write it for the model that will read it, and say in the commit message what changed and why.
 
 ## Boundaries
 

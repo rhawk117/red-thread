@@ -102,7 +102,7 @@ A command you type runs at once. When Claude loads one of these skills by itself
 | Reading files fills the conversation | Scouts read in their own context and send back claims with citations |
 | A plan rests on something nobody verified | Each criterion of a plan names a decision or a verified fact in a case, and the script refuses a plan that names no case |
 
-The first real case was about red-thread itself: how does a citation become a flag on the board? The answer was that on the text board it never did. A scout confirmed the bug by experiment, no test had covered it, and it now prints the flag because of that case. It took five headless turns and $5.17 on 2026-11-21, and one of those turns was a new session on a different model that resumed from the case file alone. [docs/design.md](docs/design.md) has the full record, including what went wrong.
+The first real case was about red-thread itself: how does a citation become a flag on the board? The answer was that on the text board it never did. A scout confirmed the bug by experiment, no test had covered it, and it now prints the flag because of that case. It took five headless turns and $5.17 on 2026-11-21, and one of those turns was a new session on a different model that resumed from the case file alone.
 
 ## How it works
 
@@ -204,7 +204,6 @@ make quality   # every hook, then the tests of CI's quality job
 - `uv run pytest -q -m integration` runs the tests of CI's integration job. The tests of the page's script need Node and skip without it. The same job also validates the plugin with `claude plugin validate --strict .`.
 - Tests live in `tests/<tree>/<concept>/<tier>/`, and the directory sets the tier: `unit`, `integration`, `smoke` or `e2e`.
 - `.claude/CLAUDE.md` lists every command, the layout, the conventions and what to verify before calling work done. `.claude/rules/` holds the Python and testing rules.
-- `docs/design.md` holds the design, each decision with its date, and the build status. Read it before changing a skill, an agent or the case file format.
 
 <details>
 <summary><b>What is in the repository</b></summary>

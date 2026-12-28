@@ -2,7 +2,7 @@
 
 Code navigation for the red-thread plugin. It answers structure questions about a repository (what is in it, where a name is defined and used, what a symbol's code says) with output small enough for a scout to read and precise enough to cite. It reads Python, JavaScript, TypeScript and TSX, Go, Rust and Terraform.
 
-The package depends on `red-thread-core`, which reads its vendored queries from `src/red_thread_navigate/assets/queries/`, and on tree-sitter and the grammar wheels for JavaScript, TypeScript, Go, Rust and Terraform, all pinned with `==`. Python uses the standard library `ast`. `docs/design.md` section 8 holds the design and the reasons for it.
+The package depends on `red-thread-core`, which reads its vendored queries from `src/red_thread_navigate/assets/queries/`, and on tree-sitter and the grammar wheels for JavaScript, TypeScript, Go, Rust and Terraform, all pinned with `==`. Python uses the standard library `ast`.
 
 ## Who uses it
 
@@ -89,8 +89,6 @@ Each language has a backend chosen by file suffix, behind one symbol model.
 - JavaScript, TypeScript and TSX, Go, Rust and Terraform use tree-sitter with a query for each language vendored in this package, so a grammar upgrade can't change the output without a change here. A parse stops after 2 seconds. A file with a syntax error keeps the symbols that parsed, and a note gives the line of the first error.
 - Terraform is parsed with the HCL grammar and names blocks the way Terraform references them (`aws_vpc.this`, `data.aws_ami.x`, `module.vpc`, `var.region`, `output.id`, `local.name`), with the references between blocks.
 - Go and Rust count a use of a type as a reference to it, so `find` and the `map` counts include type uses.
-
-The design document covers the finer points: how decorators and Rust attributes fall inside or outside a span, which Rust positions count as a type reference, and how JavaScript assignments become symbols.
 
 ## Development
 
