@@ -7,7 +7,7 @@ description: >-
 
 # Meet the team
 
-red-thread has eight agents. Four scouts each answer one question or run one experiment. `research-lead` runs one thread of a case with the scouts as its team. `peer-review` checks a case before the owner accepts its conclusion, or a draft plan or epic before its gate. `blueprint` drafts the interface of a planned ticket. `matchmaker` picks who builds a ticket whose work is about to start. This file is for whoever dispatches them: the primary, which is the session running `investigate`, `debug`, `game-plan`, `epic`, `kick-off` or `course-correction`, and `research-lead`.
+red-thread has eight agents. Four scouts each answer one question or run one experiment. `research-lead` runs one thread of a case with the scouts as its team. `devils-advocate` checks a case before the owner accepts its conclusion, or a draft plan or epic before its gate. `blueprint` drafts the interface of a planned ticket. `matchmaker` picks who builds a ticket whose work is about to start. This file is for whoever dispatches them: the primary, which is the session running `investigate`, `debug`, `game-plan`, `epic`, `kick-off` or `course-correction`, and `research-lead`.
 
 Every agent starts with no memory of your conversation. Your brief is all it knows, and its report is all you get back.
 
@@ -19,9 +19,9 @@ A hook refuses a dispatch outside this roster.
 | --- | --- | --- |
 | the primary | all eight | the names below |
 | `research-lead` | the four scouts | `red-thread:swarm:code-sense`, `red-thread:swarm:code-lens`, `red-thread:swarm:web-head`, `red-thread:swarm:lab-rat` |
-| a scout, `peer-review`, `blueprint` or `matchmaker` | nobody | |
+| a scout, `devils-advocate`, `blueprint` or `matchmaker` | nobody | |
 
-The primary also dispatches `red-thread:research-lead`, `red-thread:peer-review`, `red-thread:blueprint` and `red-thread:matchmaker`, which carry no folder. A bare name such as `code-sense` is not found.
+The primary also dispatches `red-thread:research-lead`, `red-thread:devils-advocate`, `red-thread:blueprint` and `red-thread:matchmaker`, which carry no folder. A bare name such as `code-sense` is not found.
 
 ## Which agent takes the question
 
@@ -32,7 +32,7 @@ The primary also dispatches `red-thread:research-lead`, `red-thread:peer-review`
 | what a dependency, API, protocol or tool documents: a default, a signature, a deprecation, a change between versions; or what another project's issues report | `web-head` |
 | a claim that only running something can settle | `lab-rat` |
 | an independent thread that needs several lookups, when you want only its conclusion (primary only) | `research-lead` |
-| whether a conclusion follows from the case, before the owner accepts it, whether a draft plan follows from its cases, or whether the cut of an epic holds (primary only) | `peer-review` |
+| whether a conclusion follows from the case, before the owner accepts it, whether a draft plan follows from its cases, or whether the cut of an epic holds (primary only) | `devils-advocate` |
 | what the callers of a planned ticket will see: its signatures, types, error cases and test names, when the owner asked for the preview (primary only) | `blueprint` |
 | which of the installed agents, of any plugin, does each brief of a ticket, and with which skills and MCP tools (primary only) | `matchmaker` |
 
@@ -143,7 +143,7 @@ Required: QUESTION, CASE, THREAD, SCRIPT, NAVIGATE. Give DECISION, ROUND and TOD
 - Its report carries `status` (ANSWERED, PARTIAL, BLOCKED or HANDOFF), the finding ids it wrote, and Answer, Evidence, Gaps, Assumptions and Next step. It has written its own findings, so write none for it, apart from the `ruled_out` that retires a hypothesis of `case.md` it refuted: a thread can retire only its own findings. Read the findings by rendering the case.
 - It lives for two rounds. For the second, send the follow-up question and the new ROUND to the same lead with SendMessage. A third returns HANDOFF with a brief for a fresh lead.
 
-## peer-review (primary only)
+## devils-advocate (primary only)
 
 Tries to break each claim a conclusion rests on, from the claim and its citation alone. Read-only.
 

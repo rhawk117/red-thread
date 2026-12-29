@@ -20,7 +20,7 @@ when_to_use: >-
   work here", "revise the plan", "publish the plan", "close the ticket". Also use to revise a plan
   already under .red-thread/tickets/, or to plan one ticket of an epic. Not for work of several
   tickets (that is epic), not for finding out more (that is investigate), not for a single write-up
-  (that is distill), and not for doing the work.
+  (that is debrief), and not for doing the work.
 ---
 
 # Game plan
@@ -73,12 +73,12 @@ The owner sees neither tool output nor your thinking. What a step tells you to s
 
    Whether a fresh reviewer should check the plan and name its risks before the risk dialog:
 
-   - **Review it (recommended)**: one `red-thread:peer-review` run and a list of findings to sort. Its risks come from a reader who never heard the reasoning behind the plan, so they are not shaped by it.
+   - **Review it (recommended)**: one `red-thread:devils-advocate` run and a list of findings to sort. Its risks come from a reader who never heard the reasoning behind the plan, so they are not shaped by it.
    - **Skip the review**: no agent run and no findings to sort. You write the risks, from your own reading of the plan and the interview, and the risk dialog says they were not reviewed.
 
    The interface comes first, so that the review reads it. Dispatch `red-thread:blueprint` with its briefing from meet-the-team. When it returns, write the owner a message before you open the next dialog: how far the surface was checked (types checked, syntax only, or not checked), then the whole Interface text as it came back. Settle each choice it lists that the plan had left open as a question, recorded as a `decision`. Then write the text under Interface and run `PLANNER check --plan PLAN`.
 
-   On a review, dispatch `red-thread:peer-review` with the plan briefing from meet-the-team: PLAN (its absolute path), CASES, SCRIPT, TODAY and NAVIGATE, and nothing about how the plan was reached, because a reviewer who hears the argument checks the argument. Drop a finding or a risk that names no finding id and no `path:line`. Put the findings in a message, each in your own words with its evidence, and then ask the owner as a multi-select which ones change the plan. A review often lists more than four: split them over several questions in the same call, as cross-examine says under "Stack the options evenly". Apply those, and record any new choice as a `decision` first. Keep the reviewer's risks, in its words, for step 8. There is one review and no second round.
+   On a review, dispatch `red-thread:devils-advocate` with the plan briefing from meet-the-team: PLAN (its absolute path), CASES, SCRIPT, TODAY and NAVIGATE, and nothing about how the plan was reached, because a reviewer who hears the argument checks the argument. Drop a finding or a risk that names no finding id and no `path:line`. Put the findings in a message, each in your own words with its evidence, and then ask the owner as a multi-select which ones change the plan. A review often lists more than four: split them over several questions in the same call, as cross-examine says under "Stack the options evenly". Apply those, and record any new choice as a `decision` first. Keep the reviewer's risks, in its words, for step 8. There is one review and no second round.
 8. **Put each risk to the owner.** Load the `red-thread:risk-register` skill and follow it: it starts from the reviewer's risks when there was a review, adds what the interview left open, and puts each risk to the owner. Write each risk and its handling under Risks, with `(not reviewed)` at the end of the `- R<n>:` line of each risk no reviewer named, then run both checks again.
 9. **Gate.** Ask no design question in this dialog. When one is still open, settle it first, write the answer into PLAN and look at the risks again (step 8). Then show the plan as plan.md says under "Showing the plan", and ask in one AskUserQuestion call:
    - "Is this a lights on or off kind of task?" Lights on: the owner is in the loop while the ticket is built and iterated on, and is there to step in when something goes wrong and to choose at each fork in the road. Lights off: the owner is not available, so whoever runs the work adapts how it is done and stops for anything that would change what the plan promises. In the question, name each risk handled by you intervening, by what it is and its id: with the lights off, work on its tasks waits for the owner. Recommend on when there is such a risk or a criterion rests on a `known` that nobody could check at this commit, and off otherwise.

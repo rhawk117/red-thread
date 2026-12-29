@@ -1,4 +1,4 @@
-# The lenses distill writes from a case file, each a list of parts in the order they appear.
+# The lenses debrief writes from a case file, each a list of parts in the order they appear.
 # A part shows the live findings of one kind, or one fixed block: goal, pointers or reading.
 # A selection narrows what a part shows: include picks the findings, and omit names the decisions to
 # leave out. A lens with a part for decisions shows every other decision, also when include does not

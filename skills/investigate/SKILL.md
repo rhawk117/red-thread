@@ -16,7 +16,7 @@ when_to_use: >-
   in", "look into", or when a plan or a ticket depends on a fact that no case holds yet, also when
   one lookup would answer it. Also use to resume a case that already exists under .red-thread/. Not
   for making the change itself, not for a failure the user wants fixed now (that is debug), and not
-  for writing up a finished case (that is distill).
+  for writing up a finished case (that is debrief).
 ---
 
 # Investigate
@@ -44,9 +44,9 @@ If that line is empty, take the target from the conversation.
 | `web-head` | QUESTION, SUBJECT (package name), LEAD (a URL or a search phrase), TODAY; optional VERSION | cited URLs from official docs, changelogs, upstream source and the issues of other projects |
 | `lab-rat` | HYPOTHESIS, REFUTE (the observation that would prove it wrong), SCOPE, NAVIGATE; optional EXPERIMENT | one experiment run in its own worktree: the command, the deciding output, and whether the hypothesis survived |
 | `research-lead` | QUESTION, DECISION, CASE, THREAD, ROUND, SCRIPT, NAVIGATE, TODAY; optional KNOWN, SCOPE, SKIP | a short report that points at the findings it stored in its thread |
-| `peer-review` | CASE, SCRIPT, CONCLUSION, TODAY, NAVIGATE; optional FINDING_IDS | a verdict per claim, and whether the conclusion follows |
+| `devils-advocate` | CASE, SCRIPT, CONCLUSION, TODAY, NAVIGATE; optional FINDING_IDS | a verdict per claim, and whether the conclusion follows |
 
-The Agent tool lists them with the plugin prefix. The four scouts also carry their folder, as in `red-thread:swarm:code-sense`; `research-lead` and `peer-review` do not, as in `red-thread:research-lead`. Each one starts with no memory of this conversation, so a brief stands alone: use the field names above exactly, put one question in each brief, and say what to skip. TODAY is today's date; if you do not know it, run `date -u +%F`.
+The Agent tool lists them with the plugin prefix. The four scouts also carry their folder, as in `red-thread:swarm:code-sense`; `research-lead` and `devils-advocate` do not, as in `red-thread:research-lead`. Each one starts with no memory of this conversation, so a brief stands alone: use the field names above exactly, put one question in each brief, and say what to skip. TODAY is today's date; if you do not know it, run `date -u +%F`.
 
 Before the first dispatch of a case, load the `red-thread:meet-the-team` skill with the Skill tool. It has an example brief for each agent, each agent's budget and limits, and what to do with each verdict.
 
@@ -187,7 +187,7 @@ Steps 1 and 2 are for a published case. They need a tool that publishes an HTML 
 3. Write the owner a message before you open the dialog. Say, from the rendered board: what is now known, what is still open, which citations have changed or gone and how many check did not open, what one more round would change, and which comments you recorded. Give each point in plain words with its finding id after it, not file contents. Keep it under 15 lines and end with the path of `board.html`.
 4. Recommend one choice, then ask with AskUserQuestion. The question gives the conclusion that **Sufficient** accepts, in one or two sentences, in words and without finding ids, because the owner can accept only what they have read. The choices:
    - **Sufficient**: the bar is met.
-   - **Sufficient, verify first**: dispatch `peer-review` before accepting.
+   - **Sufficient, verify first**: dispatch `devils-advocate` before accepting.
    - **Dig further**: run another round on the questions you named.
    - **Stop here**: end without meeting the bar.
 
@@ -196,8 +196,8 @@ Steps 1 and 2 are for a published case. They need a tool that publishes an HTML 
 
 Then:
 
-- Sufficient: tell the owner the case directory and that `/red-thread:distill` turns it into a brief, an issue, a handoff or a report. Tell them too that git ignores `.red-thread/` on purpose, and the outputs in it: they share the result by sending or posting a brief, an issue or a report, and a handoff only together with the case directory. Stop.
-- Sufficient, verify first: brief `peer-review` with CASE, SCRIPT, CONCLUSION (the one or two sentences the owner is about to accept), TODAY, NAVIGATE, and nothing about how the case got there, because a reviewer who hears the argument checks the argument instead of the evidence. Write the owner a message with its verdict table and its rating of the conclusion, then ask the gate question again. Retire a BROKEN or WEAKENED claim only after the owner agrees: write an `open` finding that states what the review found, with the claim's finding id in `supersedes`.
+- Sufficient: tell the owner the case directory and that `/red-thread:debrief` turns it into a brief, an issue, a handoff or a report. Tell them too that git ignores `.red-thread/` on purpose, and the outputs in it: they share the result by sending or posting a brief, an issue or a report, and a handoff only together with the case directory. Stop.
+- Sufficient, verify first: brief `devils-advocate` with CASE, SCRIPT, CONCLUSION (the one or two sentences the owner is about to accept), TODAY, NAVIGATE, and nothing about how the case got there, because a reviewer who hears the argument checks the argument instead of the evidence. Write the owner a message with its verdict table and its rating of the conclusion, then ask the gate question again. Retire a BROKEN or WEAKENED claim only after the owner agrees: write an `open` finding that states what the review found, with the claim's finding id in `supersedes`.
 - Dig further: the next round.
 - Stop here: record what is left as `next` findings, one per step, so whoever resumes the case knows where to start. Stop.
 - Redirect: record the new target or bar as a `decision`, then carry on from the step it changes.

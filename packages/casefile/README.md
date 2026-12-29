@@ -2,11 +2,11 @@
 
 The case file behind the red-thread plugin. A case file is Markdown with YAML frontmatter that records what an investigation found. The skills and the leads write its findings by hand; this package creates the file, checks every finding and citation, renders the board at every gate, and assembles the final outputs from the findings. It writes no finding itself.
 
-It depends on msgspec, which decodes the frontmatter and each finding's YAML block into strict Structs, on cyclopts, which reads the command line, and on `red-thread-core` (`packages/core`), which holds the document tree, the page and its assets, redaction, the source tree and page store, and the clock and time text (`timekeeping.py`). This package adds what only a case file knows: the case file format, its rules, the board and the lenses, and the finding list block the core page renders. `docs/design.md` section 4 holds the format, the rules and the decisions behind them.
+It depends on msgspec, which decodes the frontmatter and each finding's YAML block into strict Structs, on cyclopts, which reads the command line, and on `red-thread-core` (`packages/core`), which holds the document tree, the page and its assets, redaction, the source tree and page store, and the clock and time text (`timekeeping.py`). This package adds what only a case file knows: the case file format, its rules, the board and the lenses, and the finding list block the core page renders.
 
 ## Who uses it
 
-The `investigate` and `distill` skills call it through `bin/redthread-casefile`, and so do the agents: `research-lead` appends its rounds to its own thread file and runs `check` until it passes, and `peer-review` runs `render` and `check` to test a conclusion against the record. The `debug`, `game-plan`, `epic`, `cross-examine` and `course-correction` skills append to `case.md` the same way. The launcher runs:
+The `investigate` and `debrief` skills call it through `bin/redthread-casefile`, and so do the agents: `research-lead` appends its rounds to its own thread file and runs `check` until it passes, and `devils-advocate` runs `render` and `check` to test a conclusion against the record. The `debug`, `game-plan`, `epic`, `cross-examine` and `course-correction` skills append to `case.md` the same way. The launcher runs:
 
 ```sh
 uv run --no-config --no-project --python 3.14 --with-editable <plugin>/packages/casefile -- python -P -m red_thread_casefile "$@"
@@ -63,7 +63,7 @@ An issue has no Pointers part, because its readers cannot open `.red-thread/`, w
 
 ## Findings and their rules
 
-A finding is a `### e<n>` heading over one fenced `yaml` block, under a `## Round N · YYYY-MM-DD · HEAD` heading that gives it its round, date and commit. Its `kind` is `known`, `open`, `decision`, `hypothesis`, `ruled_out`, `resource` or `next`. Most carry a citation in `cite` (a `path:line`, a `URL#heading` or a command) and the cited text in `quote`. Optional fields hold a symbol address, a mermaid diagram, the caveat an inference rests on, the observation that would refute a hypothesis, and the earlier findings this one retires. The design document lists every field and shows a whole case file.
+A finding is a `### e<n>` heading over one fenced `yaml` block, under a `## Round N · YYYY-MM-DD · HEAD` heading that gives it its round, date and commit. Its `kind` is `known`, `open`, `decision`, `hypothesis`, `ruled_out`, `resource` or `next`. Most carry a citation in `cite` (a `path:line`, a `URL#heading` or a command) and the cited text in `quote`. Optional fields hold a symbol address, a mermaid diagram, the caveat an inference rests on, the observation that would refute a hypothesis, and the earlier findings this one retires. `skills/investigate/SKILL.md` shows how a round is written and lists every field.
 
 A live finding whose `rests_on` names a retired finding is flagged on the board, on its page and in the outputs, such as `rests on retired T2.e11`. Only the ids the note names are followed: of a range such as `T2.e3-T2.e5` or `T2.e3-e5` those are the two ends. `check` does not fail for it. Verify such a finding again, or retire it too.
 

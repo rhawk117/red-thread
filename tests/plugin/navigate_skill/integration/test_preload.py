@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 def navigating_agent_cases() -> pytest.MarkDecorator:
-    names = ('swarm/code-lens', 'swarm/code-sense', 'swarm/lab-rat', 'peer-review')
+    names = ('swarm/code-lens', 'swarm/code-sense', 'swarm/lab-rat', 'devils-advocate')
     return pytest.mark.parametrize('agent', [pytest.param(name, id=name) for name in names])
 
 

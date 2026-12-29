@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from _pytest.mark import ParameterSet
 
 LEAD = 'red-thread:research-lead'
-SKEPTIC = 'red-thread:peer-review'
+SKEPTIC = 'red-thread:devils-advocate'
 DRAFTER = 'red-thread:blueprint'
 MATCHMAKER = 'red-thread:matchmaker'
 SCOUTS = (
@@ -42,8 +42,8 @@ def allowed_pairing_params() -> list[ParameterSet]:
     ]
     untouched = [
         Pairing(name='lead-to-an-agent-outside-the-plugin', caller=LEAD, callee='general-purpose'),
-        Pairing(name='lead-to-another-plugin', caller=LEAD, callee='other-plugin:peer-review'),
-        Pairing(name='lead-to-a-bare-name', caller=LEAD, callee='peer-review'),
+        Pairing(name='lead-to-another-plugin', caller=LEAD, callee='other-plugin:devils-advocate'),
+        Pairing(name='lead-to-a-bare-name', caller=LEAD, callee='devils-advocate'),
         Pairing(name='outside-caller-to-the-lead', caller='general-purpose', callee=LEAD),
         Pairing(
             name='other-plugin-caller-to-a-scout', caller='other:research-lead', callee=SKEPTIC
@@ -79,9 +79,9 @@ def refused_pairing_params() -> list[ParameterSet]:
 
 def respelled_skeptic_params() -> list[ParameterSet]:
     pairings = (
-        Pairing(name='capitals', caller=LEAD, callee='Red-Thread:Peer-Review'),
-        Pairing(name='underscores', caller=LEAD, callee='red_thread:peer_review'),
-        Pairing(name='spaces', caller=LEAD, callee=' red thread:peer review'),
+        Pairing(name='capitals', caller=LEAD, callee='Red-Thread:Devils-Advocate'),
+        Pairing(name='underscores', caller=LEAD, callee='red_thread:devils_advocate'),
+        Pairing(name='spaces', caller=LEAD, callee=' red thread:devils advocate'),
         Pairing(name='caller-in-capitals', caller='RED-THREAD:RESEARCH-LEAD', callee=SKEPTIC),
         Pairing(name='caller-with-an-underscore', caller='research_lead', callee=SKEPTIC),
     )
@@ -99,7 +99,7 @@ def unreadable_input_params() -> list[ParameterSet]:
             id='tool-input-is-text',
         ),
         pytest.param(
-            '{"agent_type": 7, "tool_input": {"subagent_type": ["red-thread:peer-review"]}}',
+            '{"agent_type": 7, "tool_input": {"subagent_type": ["red-thread:devils-advocate"]}}',
             id='names-are-not-text',
         ),
     ]

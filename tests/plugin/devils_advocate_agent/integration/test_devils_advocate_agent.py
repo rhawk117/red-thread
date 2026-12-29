@@ -15,7 +15,7 @@ def report_example_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('review', [pytest.param(name, id=name) for name in names])
 
 
-class TestPeerReviewAgent:
+class TestDevilsAdvocateAgent:
     briefing_block = re.compile(r'^`{3}text\n(.*?)^`{3}$', re.DOTALL | re.MULTILINE)
     briefing_field = re.compile(r'^([A-Z_]+):', re.MULTILINE)
     described_field = re.compile(r'\b([A-Z_]+):')
@@ -26,12 +26,12 @@ class TestPeerReviewAgent:
 
     @pytest.fixture
     def agent_text(self, repository_root: Path) -> str:
-        return repository_root.joinpath('agents', 'peer-review.md').read_text(encoding='utf-8')
+        return repository_root.joinpath('agents', 'devils-advocate.md').read_text(encoding='utf-8')
 
     @pytest.fixture
     def briefings(self, repository_root: Path) -> tuple[str, ...]:
         skill = repository_root.joinpath('skills', 'agents', 'meet-the-team', 'SKILL.md')
-        section = skill.read_text(encoding='utf-8').partition('\n## peer-review')[2]
+        section = skill.read_text(encoding='utf-8').partition('\n## devils-advocate')[2]
         return tuple(self.briefing_block.findall(section.partition('\n## ')[0]))
 
     def find_defined_checks(self, agent_text: str, review: str) -> list[str]:

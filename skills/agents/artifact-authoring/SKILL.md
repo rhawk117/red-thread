@@ -2,12 +2,12 @@
 name: artifact-authoring
 user-invocable: false
 description: >-
-  How to word what a red-thread agent writes for a reader who was not there: a case file finding, a report up the chain, a gate summary for the owner, a distill title and goal, and a handoff. Read before writing any of them. Preloaded into research-lead and loaded by name from investigate, debug, distill, game-plan, epic and course-correction; not a command you run.
+  How to word what a red-thread agent writes for a reader who was not there: a case file finding, a report up the chain, a gate summary for the owner, a debrief title and goal, and a handoff. Read before writing any of them. Preloaded into research-lead and loaded by name from investigate, debug, debrief, game-plan, epic and course-correction; not a command you run.
 ---
 
 # Artifact authoring
 
-An artifact is anything you write that outlives your turn and is read by someone who was not there: a finding in the case file, a report to whoever dispatched you, the summary the owner reads at a gate, the title and goal of a distilled output, a brief that hands the work on. Your own instructions fix each artifact's shape: its fields, its sections and its budget. This file is about the words that go inside that shape.
+An artifact is anything you write that outlives your turn and is read by someone who was not there: a finding in the case file, a report to whoever dispatched you, the summary the owner reads at a gate, the title and goal of a debrief, a brief that hands the work on. Your own instructions fix each artifact's shape: its fields, its sections and its budget. This file is about the words that go inside that shape.
 
 A dispatch brief is the one artifact this file leaves to another: the meet-the-team skill's "Writing a brief" section covers it, and the handoff section below adds only what a handoff carries.
 
@@ -76,7 +76,7 @@ The owner steers the case from this message, which the primary sends before the 
 
 Done when the owner could choose without opening a report, and could find the evidence for any sentence by its finding id.
 
-## A distill title and goal
+## A debrief title and goal
 
 These are read first, by the reader the lens file names, and they are the only prose in the output that the ledger did not write.
 
